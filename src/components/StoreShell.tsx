@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { type ReactNode, useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
-import { WalletHeader } from "./WalletHeader";
+
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
 import { Dock } from "@/components/ui/dock";
@@ -198,11 +198,11 @@ export function StoreShell({ children, dock }: StoreShellProps) {
       return pathname === t.href || pathname.startsWith(`${t.href}/`);
     })?.key;
 
-  // The home header persists everywhere EXCEPT profile / admin / owner — and
-  // the home itself, which shows the wallet-style header (greeting card +
-  // balance) instead of the plain one.
+  // The identity header persists everywhere EXCEPT profile / admin / owner,
+  // which get the brand header with a back action. The wallet deliberately
+  // does NOT live in the header — it has its own page (/store/wallet),
+  // reached from the profile's wallet card.
   const homeHeader = !(
-    pathname === "/store" ||
     pathname?.startsWith("/store/profile") ||
     pathname?.startsWith("/store/admin") ||
     pathname?.startsWith("/store/owner")
@@ -220,14 +220,12 @@ export function StoreShell({ children, dock }: StoreShellProps) {
             }
             style={{ backgroundColor: "var(--background)" }}
           >
-            {/* The store home shows the wallet-style header (greeting card +
-                balance) — owned HERE, in the one global header, so a header
-                change applies to every page. Pages never render their own. */}
-            {!homeHeader && pathname === "/store" ? (
-              <WalletHeader />
-            ) : homeHeader ? (
-              /* The HOME header persists on every store page except profile,
-                 admin and owner: greeting + real profile + notifications. */
+            {/* The one global header, owned HERE so a header change applies
+                to every page. Pages never render their own. */}
+            {homeHeader ? (
+              /* The identity header persists on every store page except
+                 profile, admin and owner: greeting + real profile +
+                 notifications. */
               <div className="flex items-center gap-3">
                 <HubIdentity />
                 <NotificationBell />

@@ -93,10 +93,10 @@ export function ProfileClient({
   const [success, setSuccess] = useState<string | null>(null);
   const [ordersCount, setOrdersCount] = useState(0);
   // Reference-style profile stats: total spent, top-ups and orders are REAL
-  // counts from the order history; the wallet balance reads the stored wallet,
-  // which does not exist yet (0 until the wallet feature lands), and reviews
-  // have no feature behind them yet either.
+  // counts from the order history; the wallet balance is the stored wallet's
+  // real ZAR balance (null until it loads — unlinked web guests have none).
   const [spentStars, setSpentStars] = useState(0);
+  const [wallet, setWallet] = useState<{ balanceCents: number; currency: string } | null>(null);
   const [topUpCount, setTopUpCount] = useState(0);
   const [wishlistCount, setWishlistCount] = useState(0);
   const [editingCpm2Id, setEditingCpm2Id] = useState(false);
@@ -153,6 +153,15 @@ export function ProfileClient({
         if (wishlistRes.ok) {
           const wishlistData = await wishlistRes.json();
           setWishlistCount(Array.isArray(wishlistData.items) ? wishlistData.items.length : 0);
+        }
+
+        // Real wallet balance for the profile's wallet card. The wallet API
+        // refuses unlinked guests — that just leaves the card link-only.
+        try {
+          const w = await vantaApi.wallet();
+          setWallet(w.wallet);
+        } catch {
+          setWallet(null);
         }
       }
     } catch {
@@ -1304,14 +1313,13 @@ export function ProfileClient({
                 Wallet balance
               </p>
               <p className="mt-1 flex items-center gap-1.5 text-xl font-bold text-foreground">
-                <StarIcon className="h-5 w-5 text-gold" />
-                0
+                {wallet ? formatPrice(wallet.balanceCents, wallet.currency) : "—"}
               </p>
               <Link
-                href="/store/support"
+                href="/store/wallet"
                 className="mt-2 inline-flex min-h-8 items-center text-xs font-bold uppercase tracking-[0.16em] text-primary hover:underline"
               >
-                Top up
+                Open wallet
               </Link>
             </div>
 

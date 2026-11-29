@@ -4,6 +4,7 @@ import fs from "node:fs";
 
 import {
   DEFAULT_PALETTE,
+  FLEET_DEFAULT_PALETTE,
   PALETTES,
   PALETTE_BASE,
   PALETTE_IDS,
@@ -237,6 +238,30 @@ describe("theme palettes", () => {
         );
       }
     }
+  });
+
+  it("keeps the two apps' theme switchers independent", () => {
+    // VANTA (store) and Fleet Ledger are separate apps sharing one origin,
+    // so their theme choices must never cross over: picking a palette or
+    // flipping night/paper in one app writes ONLY that app's storage keys.
+    // useTheme.ts cannot be imported under plain node (next/navigation),
+    // so lock the namespacing at the source, the same way globals.css is
+    // locked above.
+    const hook = fs.readFileSync(new URL("../src/hooks/useTheme.ts", import.meta.url), "utf8");
+    // The route decides the app scope.
+    assert.match(hook, /startsWith\("\/store"\) \? "store" : "fleet"/);
+    // Mode and palette keys are suffixed with the scope, so the store's
+    // keys can never collide with the fleet's.
+    assert.match(hook, /`\$\{LEGACY_MODE_KEY\}:\$\{scope\}`/);
+    assert.match(hook, /`\$\{LEGACY_PALETTE_KEY\}:\$\{scope\}`/);
+    // Writes always go through the scoped keys.
+    assert.match(hook, /localStorage\.setItem\(modeKey\(scope\)/);
+    assert.match(hook, /localStorage\.setItem\(paletteKey\(scope\)/);
+    // The landings differ per app: store keeps the house Vanta identity,
+    // fleet opens in Neon. A stored choice always beats the fallback.
+    assert.match(hook, /startsWith\("\/store"\) \? DEFAULT_PALETTE : FLEET_DEFAULT_PALETTE/);
+    assert.notEqual(DEFAULT_PALETTE, FLEET_DEFAULT_PALETTE);
+    assert.ok(PALETTE_IDS.includes(FLEET_DEFAULT_PALETTE));
   });
 
   it("removes the old green accent from the stylesheet", () => {

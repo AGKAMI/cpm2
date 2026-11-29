@@ -114,6 +114,13 @@
 
   /* Improved contrast for muted text on dark surfaces */
   --color-ink-mid: #a8a292;
+
+  /* Tone 2 — the palette counterpoint (`secondary` in src/lib/themes.ts).
+     Registered here so Tailwind generates the bg/text/border/stroke
+     utilities for it; without a @theme token those classes silently
+     generate nothing and double-tone palettes render as single-tone.
+     The [data-palette] blocks below override this default per palette. */
+  --color-blueprint: oklch(0.8430 0.1079 90.7259);
 }
 @utility tabular-nums {
   font-variant-numeric: tabular-nums;
@@ -127,6 +134,11 @@
    generate these utilities reliably, so we enforce them explicitly. */
 .bg-primary { background-color: var(--primary) !important; }
 .bg-racing { background-color: var(--color-racing) !important; }
+/* SVG strokes for the garage gauge — same explicit enforcement as .bg-racing:
+   Tailwind only generates these from @theme tokens, and --color-racing /
+   --oxblood live outside it, so without these the gauge arcs paint nothing. */
+.stroke-racing { stroke: var(--color-racing) !important; }
+.stroke-oxblood { stroke: var(--oxblood) !important; }
 .text-primary-foreground { color: var(--primary-foreground) !important; }
 .text-primary { color: var(--primary) !important; }
 .border-primary { border-color: var(--primary) !important; }

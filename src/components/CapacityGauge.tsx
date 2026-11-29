@@ -68,7 +68,7 @@ export function CapacityGauge({
               fill="none"
               strokeWidth="8"
               strokeLinecap="round"
-              className="stroke-brass"
+              className="stroke-blueprint"
             />
           ) : null}
           <path
@@ -94,7 +94,7 @@ export function CapacityGauge({
       <div className="min-w-0 leading-tight">
         <span className={`num whitespace-nowrap text-[12px] ${atCapacity ? "text-racing" : "text-ink"}`}>
           {cars}/{capacity}
-          {slots > 0 ? <span className="text-racing"> +{slots}</span> : null}
+          {slots > 0 ? <span className="text-blueprint"> +{slots}</span> : null}
         </span>
         <span className={`num whitespace-nowrap text-[10px] text-ink-faint`}>
           {slotless

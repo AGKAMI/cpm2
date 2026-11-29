@@ -34,13 +34,21 @@ export function Field({ label, hint, error, children, htmlFor, meter }: FieldPro
   );
 }
 
+/** Tone names map to REAL utility classes — interpolating the raw tone
+ *  ("racing"/"blueprint"/"brass") as a class name paints nothing. */
+const METER_TONE_CLASS: Record<"brass" | "racing" | "blueprint", string> = {
+  brass: "bg-[var(--brand-gold)]",
+  racing: "bg-racing",
+  blueprint: "bg-blueprint",
+};
+
 function Meter({ value, max, tone }: { value: number; max: number; tone: "brass" | "racing" | "blueprint" }) {
   const ratio = max > 0 ? Math.min(1, Math.max(0, value / max)) : 0;
   const near = ratio >= 0.8;
   return (
     <div className="h-[3px] w-full overflow-hidden rounded-full bg-background">
       <div
-        className={`h-full transition-[width] duration-500 ${near ? "bg-destructive" : tone}`}
+        className={`h-full transition-[width] duration-500 ${near ? "bg-destructive" : METER_TONE_CLASS[tone]}`}
         style={{ width: `${ratio * 100}%` }}
       />
     </div>

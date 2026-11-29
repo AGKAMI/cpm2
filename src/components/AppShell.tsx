@@ -358,7 +358,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   className="h-8 w-8 shrink-0 rounded-lg object-contain"
                 />
                 <span className="hidden truncate text-[15px] font-semibold uppercase leading-none tracking-[0.22em] text-foreground sm:block" translate="no">
-                  Fleet <span className="text-primary">Ledger</span>
+                  Fleet <span className="text-blueprint">Ledger</span>
                 </span>
               </Link>
             </div>

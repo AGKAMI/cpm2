@@ -59,7 +59,7 @@ export function AppSelection() {
           description="Track every account, every balance, every car. Two games, two registers."
           label="Open register"
           href="/fleet/cpm2"
-          iconSrc="/cpm-logo.png"
+          iconSrc="/fleet-card-icon.png"
           primary={fleetColors.primary}
           deep={fleetColors.deep}
           secondary={fleetColors.secondary}

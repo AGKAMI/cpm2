@@ -19,6 +19,7 @@ import { Uploader } from "@/components/ui/Uploader";
 import { StagedProgress } from "@/components/ui/StagedProgress";
 import { useToast } from "@/components/ui/Toaster";
 import { LIMITS, GARAGE_RULES, formatNumber } from "@/lib/constants";
+import { downloadImage } from "@/lib/utils";
 
 const STEPS = { cash: 1_000_000, coins: 1_000, cars: 1 } as const;
 
@@ -444,15 +445,21 @@ export default function AccountPage() {
               >
                 ×
               </button>
-              <a
-                href={img.imageUrl}
-                download={`account-${id}-image-${index + 1}.${img.imageUrl.split(".").pop() ?? "jpg"}`}
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  const ext = img.imageUrl.split(".").pop() ?? "jpg";
+                  void downloadImage(img.imageUrl, `account-${id}-image-${index + 1}.${ext}`).catch(() =>
+                    toast.error("Download failed", "Could not save that image."),
+                  );
+                }}
                 className="absolute bottom-2 left-2 grid place-items-center p-1 hover:bg-ink hover:text-background transition-colors"
                 title="Download image"
                 aria-label={`Download image ${index + 1} of ${images.length}`}
               >
                 <DownloadIcon className="h-4 w-4" />
-              </a>
+              </button>
             </div>
           ))}
         </div>

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { AccountSummary } from "@/lib/types";
+import type { GameType } from "@/lib/constants";
 import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toaster";
 import { Modal } from "@/components/ui/Modal";
@@ -137,6 +138,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   const fleet = useFleet();
   const router = useRouter();
   const pathname = usePathname();
+  // "Add account" preselects the game of the register page the user is
+  // standing on (/fleet/cpm1 -> CPM1). Anywhere else, the modal keeps
+  // its own default.
+  const routeGame: GameType | undefined =
+    pathname === "/fleet/cpm1" ? "cpm1" : pathname === "/fleet/cpm2" ? "cpm2" : undefined;
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<AccountSummary | null>(null);
@@ -420,6 +426,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           key={`form-${formSession}`}
           open={formOpen}
           account={editing}
+          defaultGame={routeGame}
           onClose={() => {
             setFormOpen(false);
             setEditing(null);

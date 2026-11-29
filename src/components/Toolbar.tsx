@@ -2,6 +2,7 @@
 
 import type { RefObject } from "react";
 import { Button } from "@/components/ui/Button";
+import { SearchInput } from "@/components/SearchInput";
 
 export type FleetFilter = "all" | "full" | "slots" | "cash-cap" | "coin-cap";
 
@@ -40,30 +41,16 @@ export function FleetToolbar({
       <div className="flex flex-wrap items-end gap-x-5 gap-y-3">
       <div className="min-w-[200px] flex-1">
         <span className="label-caps">Search register</span>
-        <div className="relative mt-1">
-          <svg
-            viewBox="0 0 24 24"
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-faint"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8" aria-hidden="true"
-          >
-            <circle cx="11" cy="11" r="6.5" />
-            <path d="M16 16l4.5 4.5" strokeLinecap="round" />
-          </svg>
-          <input
-            id="fleet-search"
-            ref={searchRef}
-            name="q"
-            value={query}
-            onChange={(event) => onQuery(event.target.value)}
-            placeholder="email or notes"
-            aria-label="Search accounts"
-            autoComplete="off"
-            spellCheck={false}
-            className="field-rule num pl-10 text-[13px]"
-          />
-        </div>
+        <SearchInput
+          id="fleet-search"
+          name="q"
+          value={query}
+          onChange={onQuery}
+          placeholder="email or notes"
+          ariaLabel="Search accounts"
+          inputRef={searchRef}
+          className="mt-1"
+        />
       </div>
 
       <label className="block">

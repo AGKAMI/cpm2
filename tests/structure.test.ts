@@ -365,6 +365,15 @@ describe("mobile layout, eyebrow retirement and store gating", () => {
     assert.ok(admin.includes("Price drop:"), "putting a product on sale must notify like a new product");
   });
 
+  it("profile security policies open in a modal, not a new page", () => {
+    const profile = read("components/ProfileClient.tsx");
+    assert.ok(profile.includes("LEGAL_DOCS"), "the modal must render the shared legal content");
+    assert.ok(profile.includes("setOpenPolicy(p.slug)"), "policy rows must open the modal");
+    assert.ok(profile.includes("<Modal"), "policies must open in the shared modal");
+    assert.ok(profile.includes("activePolicy.body"), "the modal must render the selected document");
+    assert.ok(!profile.includes("href={`/store/profile/legal/${p.slug}`}"), "security-tab policies must not navigate away");
+  });
+
   it("orders page adopts the grouped purchase-history shape in our style", () => {
     const orders = read("components/OrdersClient.tsx");
     assert.ok(orders.includes("Your purchases."), "orders need the summary panel title");

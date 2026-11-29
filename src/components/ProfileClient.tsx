@@ -12,6 +12,8 @@ import { BackButton } from "@/components/ui/BackLink";
 
 import { Field, TextInput } from "@/components/ui/Field";
 import { ThemeGallery } from "@/components/ThemeGallery";
+import { Modal } from "@/components/ui/Modal";
+import { LEGAL_DOCS } from "@/lib/legal-docs";
 import { useToast } from "@/components/ui/Toaster";
 import { ProfileSkeleton } from "@/components/skeleton";
 import { vantaApi, formatPrice, type VantaCustomer, type TelegramUser } from "@/lib/store/client";
@@ -111,6 +113,10 @@ export function ProfileClient({
   const [adminRole, setAdminRole] = useState<"owner" | "admin" | null>(null);
   const [notificationsSaving, setNotificationsSaving] = useState(false);
   const [profileTab, setProfileTab] = useState<"account" | "appearance" | "security">("account");
+  // Security-tab policies open in a modal over the profile — no navigation
+  // away to a separate legal page (the standalone routes stay for direct
+  // links, e.g. the orders footer).
+  const [openPolicy, setOpenPolicy] = useState<string | null>(null);
 
   async function checkSession() {
     try {
@@ -674,6 +680,7 @@ export function ProfileClient({
   const telegramLinked = Boolean(customer?.telegramLinked || telegramUser);
   const photoUrl = telegramUser?.photoUrl ?? null;
   const isActive = ordersCount > 0;
+  const activePolicy = openPolicy ? LEGAL_DOCS[openPolicy] : undefined;
 
   return (
     <StoreShell>
@@ -1278,13 +1285,15 @@ export function ProfileClient({
             <ul className="flex flex-col">
               {POLICY_DOCS.map((p) => (
                 <li key={p.slug}>
-                  <a
-                    href={`/store/profile/legal/${p.slug}`}
-                    className="flex items-center justify-between gap-2 border-b border-border py-2.5 text-sm font-medium text-foreground hover:text-gold transition-colors"
+                  <button
+                    type="button"
+                    onClick={() => setOpenPolicy(p.slug)}
+                    aria-haspopup="dialog"
+                    className="flex w-full items-center justify-between gap-2 border-b border-border py-2.5 text-left text-sm font-medium text-foreground transition-colors hover:text-gold"
                   >
                     <span>{p.title}</span>
-                    <span aria-hidden="true" className="text-ink-faint text-xs">→</span>
-                  </a>
+                    <span aria-hidden="true" className="text-xs text-ink-faint">→</span>
+                  </button>
                 </li>
               ))}
             </ul>
@@ -1350,6 +1359,23 @@ export function ProfileClient({
       )}
 
       {/* Log out sits at the bottom of the account tab */}
+
+      {/* Policy reader — the Security tab's terms & policies open here,
+          over the profile, instead of navigating to a legal page. Content
+          is the same LEGAL_DOCS source the standalone pages render. */}
+      <Modal
+        open={!!activePolicy}
+        onClose={() => setOpenPolicy(null)}
+        title={activePolicy?.title ?? "Policy"}
+        subtitle={activePolicy ? `Version ${activePolicy.version}` : undefined}
+        width="max-w-2xl"
+      >
+        {activePolicy ? (
+          <div className="text-sm leading-7 text-ink-soft [&_h2]:text-foreground [&_p]:mb-4">
+            {activePolicy.body}
+          </div>
+        ) : null}
+      </Modal>
     </StoreShell>
   );
 }

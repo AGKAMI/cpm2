@@ -92,6 +92,48 @@ export function productsForCategory<T extends CategoryProduct>(
   );
 }
 
+export type StoreSection = "cars" | "services" | "accounts";
+
+/** The storefront section a product kind lives in. Cars are the default:
+ *  anything that is not an account or a service is a car listing. */
+export function sectionForKind(kind?: string | null): StoreSection {
+  if (kind === "account") return "accounts";
+  if (kind === "service") return "services";
+  return "cars";
+}
+
+type SectionProduct = CategoryProduct & {
+  kind?: string | null;
+  coverUrl?: string | null;
+};
+
+/**
+ * Where a category's products actually live, for LINKING: the section
+ * holding most of the category's visible products (published + covered).
+ * Category links that hardcode /cars route Mods (services) and Accounts
+ * into a section whose filter removes them, landing on an empty page.
+ * Falls back to cars — the default section — when the category has no
+ * visible products yet.
+ */
+export function sectionForCategory(
+  products: SectionProduct[],
+  category: { id: number; game?: ProductGame },
+): StoreSection {
+  const counts: Record<StoreSection, number> = {
+    cars: 0,
+    services: 0,
+    accounts: 0,
+  };
+  for (const p of productsForCategory(products, category)) {
+    if (!p.coverUrl) continue;
+    counts[sectionForKind(p.kind)] += 1;
+  }
+  const best = (Object.entries(counts) as [StoreSection, number][]).sort(
+    (a, b) => b[1] - a[1],
+  )[0];
+  return best && best[1] > 0 ? best[0] : "cars";
+}
+
 export type HubPromo = {
   id: number;
   discountPercent: number;

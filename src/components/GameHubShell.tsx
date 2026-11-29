@@ -6,7 +6,8 @@
  */
 
 import Link from "next/link";
-import type { VantaCategory } from "@/lib/store/client";
+import type { VantaCategory, VantaProduct } from "@/lib/store/client";
+import { sectionForCategory } from "@/lib/store/catalogue";
 import { BackLink } from "@/components/ui/BackLink";
 
 export type GameSection = {
@@ -70,6 +71,7 @@ export function GameHubShell({
   blurb,
   sections,
   categories = [],
+  products = [],
 }: {
   game: "cpm1" | "cpm2";
   title: string;
@@ -77,6 +79,9 @@ export function GameHubShell({
   sections: GameSection[];
   /** Already filtered to this game by the page — never show the other game's tree. */
   categories?: VantaCategory[];
+  /** Enriched products, used only to route each category tile to the
+   *  section its products live in (Mods are services, not cars). */
+  products?: VantaProduct[];
 }) {
   return (
     <div className="mx-auto w-full max-w-3xl px-4 pb-24">
@@ -110,7 +115,7 @@ export function GameHubShell({
             {categories.map((cat) => (
               <Link
                 key={cat.id}
-                href={`/store/${game}/cars?category=${encodeURIComponent(cat.slug)}`}
+                href={`/store/${game}/${sectionForCategory(products, cat)}?category=${encodeURIComponent(cat.slug)}`}
                 className="flex items-center gap-2 rounded-xl border border-border bg-background px-3 py-3 text-xs font-bold text-foreground transition-colors hover:border-primary/60"
               >
                 {cat.imageUrl ? (

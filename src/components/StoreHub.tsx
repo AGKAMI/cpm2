@@ -19,6 +19,7 @@ import { useRouter } from "next/navigation";
 import type { VantaProduct, VantaCategory } from "@/lib/store/client";
 import { formatPrice } from "@/lib/store/client";
 import { approxStarsForCents } from "@/lib/store/pricing";
+import { sectionForCategory } from "@/lib/store/catalogue";
 import { Modal } from "@/components/ui/Modal";
 
 /** The hub is NOT a shop window, so it does not take StoreHomeData -- it needs
@@ -327,7 +328,7 @@ export function StoreHub({ products, categories }: StoreHubData) {
               {gameCategories.map((cat) => (
                 <li key={cat.id}>
                   <Link
-                    href={`/store/${game}/cars?category=${encodeURIComponent(cat.slug)}`}
+                    href={`/store/${game}/${sectionForCategory(products, cat)}?category=${encodeURIComponent(cat.slug)}`}
                     className="flex items-center gap-2 rounded-xl border border-border bg-secondary px-3 py-2 text-xs font-bold text-foreground hover:border-primary/60"
                   >
                     {cat.imageUrl ? (

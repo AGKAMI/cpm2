@@ -1,7 +1,8 @@
 import { sweepExpiredReservationsThrottled } from "@/lib/store/jobs";
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
-import { GameSectionList, resolveSection } from "@/components/GameSectionList";
+import { notFound, redirect } from "next/navigation";
+import { GameSectionList, productsForSection, resolveSection } from "@/components/GameSectionList";
+import { productsForCategory } from "@/lib/store/catalogue";
 import { StoreShell } from "@/components/StoreShell";
 import {
   enrichProductsWithCovers,
@@ -44,6 +45,38 @@ export default async function Cpm1SectionPage({
   // Expire stale reservations on real traffic (throttled to once/60s
   // process-wide, idempotent per order). The queue/cron path never ran it.
   void sweepExpiredReservationsThrottled();
+
+  // Category links around the app point at /cars, but a category's products
+  // can all live in another section (Mods are services, Accounts are
+  // accounts). If this section holds none of the category's visible
+  // products and another section does, send the shopper where the
+  // products are instead of showing an empty page.
+  const activeCat = activeCategory
+    ? categories.find((c) => c.slug === activeCategory)
+    : undefined;
+  if (activeCat) {
+    const here = productsForCategory(
+      productsForSection(products, "cpm1", key),
+      activeCat,
+    ).length;
+    if (here === 0) {
+      const best = (["cars", "services", "accounts"] as const)
+        .filter((s) => s !== key)
+        .map((s) => ({
+          section: s,
+          count: productsForCategory(
+            productsForSection(products, "cpm1", s),
+            activeCat,
+          ).length,
+        }))
+        .sort((a, b) => b.count - a.count)[0];
+      if (best && best.count > 0) {
+        redirect(
+          `/store/cpm1/${best.section}?category=${encodeURIComponent(activeCat.slug)}`,
+        );
+      }
+    }
+  }
 
   return (
     <StoreShell>

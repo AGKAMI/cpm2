@@ -2,7 +2,7 @@ import { sweepExpiredReservationsThrottled } from "@/lib/store/jobs";
 import type { Metadata } from "next";
 import { GameHubShell } from "@/components/GameHubShell";
 import { StoreShell } from "@/components/StoreShell";
-import { listCategories } from "@/lib/store/products";
+import { enrichProductsWithCovers, listCategories, listProducts } from "@/lib/store/products";
 
 export const metadata: Metadata = {
   title: "CPM 2 - CPM STORE",
@@ -15,7 +15,12 @@ export default async function Cpm2HubPage() {
   // Expire stale reservations on real traffic (throttled to once/60s
   // process-wide, idempotent per order). The queue/cron path never ran it.
   void sweepExpiredReservationsThrottled();
-  const categories = await listCategories("cpm2").catch(() => []);
+  const [products, categories] = await Promise.all([
+    enrichProductsWithCovers(
+      await listProducts({ onlyPublished: true }).catch(() => []),
+    ).catch(() => []),
+    listCategories("cpm2").catch(() => []),
+  ]);
 
   return (
     <StoreShell>
@@ -24,6 +29,7 @@ export default async function Cpm2HubPage() {
       title="CPM 2"
       blurb="Pick what you're shopping for."
       categories={categories}
+      products={products}
       sections={[
         {
           slug: "accounts",

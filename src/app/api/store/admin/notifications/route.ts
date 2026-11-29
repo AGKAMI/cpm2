@@ -65,8 +65,12 @@ export async function POST(request: NextRequest) {
     if (body.customerId) {
       targetCustomerIds = [body.customerId];
     } else {
+      // Broadcasts honour the customer's notifications toggle for BOTH
+      // channels — the in-app insert used to ignore it (only the
+      // Telegram send checked), so opted-out customers still got
+      // marketing rows in their bell.
       const result = await db.execute({
-        sql: `SELECT c.id FROM vanta_customers c`,
+        sql: `SELECT c.id FROM vanta_customers c WHERE c.notifications_enabled = 1`,
         args: [],
       });
       targetCustomerIds = result.rows.map((row: Record<string, unknown>) => Number(row.id));

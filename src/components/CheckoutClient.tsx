@@ -11,9 +11,13 @@ import { CheckoutSkeleton } from "@/components/skeleton";
 import { Field, TextInput } from "@/components/ui/Field";
 import { Uploader } from "@/components/ui/Uploader";
 import { StagedProgress } from "@/components/ui/StagedProgress";
+import { isTelegramPlatform } from "@/lib/client-initdata";
+import { SignInGate, useStoreAuth } from "@/components/StoreAuthGate";
 import { StarIcon } from "@/components/StarIcon";
 
 export function CheckoutClient({ productId }: { productId: number }) {
+  // Checkout is members-only (user request): guests browse, accounts buy.
+  const authed = useStoreAuth();
   const [product, setProduct] = useState<VantaProduct | null>(null);
   const [media, setMedia] = useState<{ publicUrl: string }[]>([]);
   const [loading, setLoading] = useState(true);
@@ -27,6 +31,13 @@ export function CheckoutClient({ productId }: { productId: number }) {
   const [proofFile, setProofFile] = useState<File | null>(null);
   const [proofFileName, setProofFileName] = useState("");
   const [checkoutBusy, setCheckoutBusy] = useState(false);
+  // Telegram Stars is only spendable inside Telegram — the option is
+  // hidden entirely elsewhere (platform detected after mount so SSR
+  // never guesses).
+  const [onTelegram, setOnTelegram] = useState(false);
+  useEffect(() => {
+    setOnTelegram(isTelegramPlatform());
+  }, []);
   // Which checkout phase is running (place order -> upload proof ->
   // confirm), narrated above the confirm button while busy.
   const [checkoutStage, setCheckoutStage] = useState(0);
@@ -282,10 +293,16 @@ export function CheckoutClient({ productId }: { productId: number }) {
     !validateInGameName(inGameName) &&
     !validateProof(paymentMethod, proofFile);
 
-  if (loading)
+  if (loading || authed === null)
     return (
       <StoreShell>
         <CheckoutSkeleton />
+      </StoreShell>
+    );
+  if (authed === false)
+    return (
+      <StoreShell>
+        <SignInGate what="check out" />
       </StoreShell>
     );
   if (!product) return <StoreShell><p className="text-muted-foreground">Vehicle not found.</p></StoreShell>;
@@ -333,7 +350,7 @@ export function CheckoutClient({ productId }: { productId: number }) {
       <form onSubmit={handleConfirm} className="space-y-6">
         {/* Contact Details */}
         <section className="panel rounded-xl border border-border p-6">
-          <h3 className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground mb-4">
+          <h3 className="text-sm font-semibold text-foreground mb-4">
             Contact Details
           </h3>
           <Field label="Player ID" hint="2 letters + 6 digits (e.g. AB123456)" htmlFor="checkout-player-id">
@@ -385,7 +402,7 @@ export function CheckoutClient({ productId }: { productId: number }) {
 
         {/* Payment Method */}
         <section className="panel rounded-xl border border-border p-6">
-          <h3 className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground mb-4">
+          <h3 className="text-sm font-semibold text-foreground mb-4">
             Payment Method
           </h3>
           <div className="flex flex-col gap-2">
@@ -396,13 +413,15 @@ export function CheckoutClient({ productId }: { productId: number }) {
                 <div className="text-[10px] text-muted-foreground">Pay via bank transfer. Upload proof after payment.</div>
               </div>
             </label>
-            <label className="flex items-center gap-3 cursor-pointer select-none p-3 rounded-md border border-border hover:border-primary hover:text-primary-foreground hover:border-primary transition-colors">
-              <input type="radio" name="paymentMethod" value="stars" checked={paymentMethod === "stars"} onChange={() => setPaymentMethod("stars")} className="accent-primary" />
-              <div className="flex-1">
-                <div className="flex items-center gap-1.5 text-xs font-medium text-foreground"><StarIcon className="w-3.5 h-3.5" />Telegram Stars</div>
-                <div className="text-[10px] text-muted-foreground">Pay in-app with your Stars balance, instantly and without a card.{product ? ` About ${product.promoStarsPrice ?? product.starsPrice ?? approxStarsForCents(totalCents)} Stars.` : ""}</div>
-              </div>
-            </label>
+            {onTelegram && (
+              <label className="flex items-center gap-3 cursor-pointer select-none p-3 rounded-md border border-border hover:border-primary hover:text-primary-foreground hover:border-primary transition-colors">
+                <input type="radio" name="paymentMethod" value="stars" checked={paymentMethod === "stars"} onChange={() => setPaymentMethod("stars")} className="accent-primary" />
+                <div className="flex-1">
+                  <div className="flex items-center gap-1.5 text-xs font-medium text-foreground"><StarIcon className="w-3.5 h-3.5" />Telegram Stars</div>
+                  <div className="text-[10px] text-muted-foreground">Pay in-app with your Stars balance, instantly and without a card.{product ? ` About ${product.promoStarsPrice ?? product.starsPrice ?? approxStarsForCents(totalCents)} Stars.` : ""}</div>
+                </div>
+              </label>
+            )}
             {walletCents !== null && walletCents >= totalCents && (
               <label className="flex items-center gap-3 cursor-pointer select-none p-3 rounded-md border border-border hover:border-primary hover:text-primary-foreground hover:border-primary transition-colors">
                 <input type="radio" name="paymentMethod" value="wallet" checked={paymentMethod === "wallet"} onChange={() => setPaymentMethod("wallet")} className="accent-primary" />
@@ -421,7 +440,7 @@ export function CheckoutClient({ productId }: { productId: number }) {
         {paymentMethod === "eft" && (
           <>
             <section className="panel rounded-xl border border-border p-6">
-              <h3 className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground mb-4">
+              <h3 className="text-sm font-semibold text-foreground mb-4">
                 EFT Proof Upload
               </h3>
               <div className="flex flex-col gap-3">
@@ -455,7 +474,7 @@ export function CheckoutClient({ productId }: { productId: number }) {
             {/* EFT Bank Details */}
             <section className="panel rounded-xl border border-primary bg-primary/5 p-6">
               <div className="flex items-center justify-between mb-4">
-                <h3 className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">EFT Bank Details</h3>
+                <h3 className="text-sm font-semibold text-primary">EFT Bank Details</h3>
                 <Button variant="ghost" size="sm" onClick={(e) => {
                   e.preventDefault();
                   setEftDetailsOpen(!eftDetailsOpen);
@@ -536,7 +555,7 @@ export function CheckoutClient({ productId }: { productId: number }) {
 
         {/* Order Summary */}
         <section className="panel rounded-xl border border-border p-6">
-          <h3 className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground mb-4">
+          <h3 className="text-sm font-semibold text-foreground mb-4">
             Order Summary
           </h3>
           <div className="space-y-3">

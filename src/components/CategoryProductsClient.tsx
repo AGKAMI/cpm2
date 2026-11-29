@@ -5,12 +5,17 @@
  * straight from the list, like the reference store).
  */
 
+"use client";
+
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { StoreShell } from "@/components/StoreShell";
 import { formatPrice, type VantaProduct } from "@/lib/store/client";
 import { approxStarsForCents } from "@/lib/store/pricing";
 import { productImageFrameClass } from "@/lib/store/catalogue";
 import { AccountNotice } from "@/components/AccountNotice";
+import { NewTag } from "@/components/NewTag";
+import { useStoreAuth } from "@/components/StoreAuthGate";
 
 export function CategoryProductsClient({
   categoryName,
@@ -21,6 +26,9 @@ export function CategoryProductsClient({
   game?: "cpm1" | "cpm2";
   products: VantaProduct[];
 }) {
+  // Buy-now is members-only (user request): guests browse, accounts buy.
+  const authed = useStoreAuth();
+  const router = useRouter();
   return (
     <StoreShell dock={null}>
       <section className="px-4 py-4">
@@ -76,8 +84,9 @@ export function CategoryProductsClient({
                   ) : null}
                   <Link
                     href={`/store/products/${p.id}`}
-                    className={`block ${productImageFrameClass(p.game ?? game)} overflow-hidden border-b border-border bg-secondary`}
+                    className={`relative block ${productImageFrameClass(p.game ?? game)} overflow-hidden border-b border-border bg-secondary`}
                   >
+                    {p.isNew && <NewTag />}
                     {p.coverUrl ? (
                       <img
                         src={p.coverUrl}
@@ -120,6 +129,12 @@ export function CategoryProductsClient({
                         <Link
                           href={`/store/checkout/${p.id}`}
                           className="rounded-md bg-accent px-2.5 py-1 text-[11px] font-semibold text-white"
+                          onClick={(e) => {
+                            if (authed !== true) {
+                              e.preventDefault();
+                              router.push("/store/profile");
+                            }
+                          }}
                         >
                           Buy now
                         </Link>

@@ -81,3 +81,17 @@ export function clientInitData(): string {
   const webApp = window.Telegram?.WebApp;
   return typeof webApp?.initData === "string" ? stripTrailingWebAppParams(normalizeInitData(webApp.initData)) : "";
 }
+/**
+ * Is this session actually running inside Telegram? True when a real
+ * initData was captured (hash-URL or live SDK) or the SDK reports a
+ * concrete platform. The desktop browser SDK stub reports platform
+ * "unknown" with empty initData — that is NOT Telegram, and surfaces
+ * like Telegram Stars payment must stay hidden there (user request:
+ * only offer Stars where Stars can actually be spent).
+ */
+export function isTelegramPlatform(): boolean {
+  if (typeof window === "undefined") return false;
+  if (clientInitData()) return true;
+  const webApp = window.Telegram?.WebApp;
+  return Boolean(webApp?.platform && webApp.platform !== "unknown");
+}

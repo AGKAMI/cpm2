@@ -100,7 +100,7 @@ function WalletPageInner() {
 
         {/* Balance */}
         <section className="panel rounded-xl border border-border p-6 text-center">
-          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground">
+          <p className="text-xs font-semibold text-muted-foreground">
             Available credits
           </p>
           <p className="mt-2 text-4xl font-bold tabular-nums text-primary">
@@ -113,7 +113,7 @@ function WalletPageInner() {
 
         {/* Buy credits */}
         <section className="panel mt-4 rounded-xl border border-border p-6">
-          <h3 className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+          <h3 className="text-sm font-semibold text-foreground">
             Buy credits
           </h3>
           <p className="mt-1 text-[11px] text-muted-foreground">
@@ -163,7 +163,7 @@ function WalletPageInner() {
 
         {/* Ledger */}
         <section className="panel mt-4 rounded-xl border border-border p-6">
-          <h3 className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+          <h3 className="text-sm font-semibold text-foreground">
             History
           </h3>
           {loading ? (

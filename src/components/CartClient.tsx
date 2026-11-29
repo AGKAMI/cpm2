@@ -15,6 +15,8 @@ import {
   updateCartQuantityLocal,
 } from "@/lib/store/cart-client";
 import { StoreShell } from "@/components/StoreShell";
+import { useRouter } from "next/navigation";
+import { useStoreAuth } from "@/components/StoreAuthGate";
 import { Button } from "@/components/ui/Button";
 import { Field, TextInput } from "@/components/ui/Field";
 
@@ -32,6 +34,9 @@ type CartItem = {
 };
 
 export function CartClient() {
+  // Checkout is members-only (user request): guests browse, accounts buy.
+  const authed = useStoreAuth();
+  const router = useRouter();
   const [items, setItems] = useState<CartItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<Set<number>>(new Set());
@@ -271,6 +276,10 @@ export function CartClient() {
 
   const handleCheckoutAll = async () => {
     if (items.length === 0) return;
+    if (authed !== true) {
+      router.push("/store/profile");
+      return;
+    }
     const pErr = validatePlayerId(playerId);
     const nErr = validateInGameName(inGameName);
     setPlayerIdError(pErr);

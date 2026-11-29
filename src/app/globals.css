@@ -312,10 +312,14 @@
    cannot paint outside the tag — no reliance on overflow clipping,
    which failed on the deployed build (the sweep escaped past the
    tag's right edge). */
+/* No `position: relative` here: the profile badge is placed with
+   Tailwind's `absolute`, and this rule used to win the cascade at equal
+   specificity (it lands later in the file), knocking the tag back into
+   flow so it never sat on the avatar. The ::after shine only needs the
+   badge to be A positioned element — absolute satisfies that. */
 .role-owner,
 .role-admin,
 .role-customer {
-  position: relative;
   overflow: hidden;
   isolation: isolate;
 }
@@ -2082,11 +2086,13 @@ html {
 /* ============ VANTA auth form (profile — logged out) ============
    Port of the user's styled-components reference; this project has no
    styled-components, so the styles live here under a vanta-auth-* prefix.
-   The card paints its own black background, so the design holds on every
-   page theme. z-index: 0 makes the card a stacking context — without it
-   the negative-z frames escape to the root context and get painted over
-   by section backgrounds. max-width keeps the hover-grow (105%) inside
-   the card padding so it can never cause horizontal overflow. */
+   Every colour resolves through theme tokens (--background, --primary,
+   --foreground, --muted-foreground), so the form restyles with the
+   active palette and cabin mode like the rest of the store — it used
+   to be hard-painted black/gold and ignored the theme entirely.
+   z-index: 0 makes the card a stacking context — without it the
+   negative-z frames escape to the root context and get painted over
+   by section backgrounds. */
 .vanta-auth {
   display: flex;
   flex-direction: column;
@@ -2103,19 +2109,19 @@ html {
   place-items: center;
   gap: 1.75rem;
   border: 1px solid transparent;
-  border-image: linear-gradient(transparent, #ffe0a6, transparent) 1;
+  border-image: linear-gradient(transparent, var(--primary), transparent) 1;
   border-width: 0 2px 0 2px;
-  background-color: #000;
+  background-color: var(--background);
   background-image:
-    radial-gradient(100% 61.73% at 100% 50%, rgba(255, 224, 166, 0.05) 0%, transparent 100%),
-    radial-gradient(91.09% 56.23% at 0% 50%, rgba(255, 224, 166, 0.05) 0%, transparent 100%);
+    radial-gradient(100% 61.73% at 100% 50%, color-mix(in oklab, var(--primary) 6%, transparent) 0%, transparent 100%),
+    radial-gradient(91.09% 56.23% at 0% 50%, color-mix(in oklab, var(--primary) 6%, transparent) 0%, transparent 100%);
 }
 .vanta-auth-card::before,
 .vanta-auth-card::after {
   content: "";
   position: absolute;
   border: 1px solid transparent;
-  border-image: linear-gradient(transparent, #ffe0a6, transparent) 1;
+  border-image: linear-gradient(transparent, var(--primary), transparent) 1;
   border-width: 0 2px 0 2px;
   z-index: -1;
   pointer-events: none;
@@ -2134,7 +2140,7 @@ html {
   text-align: center;
   letter-spacing: 1rem;
   text-transform: uppercase;
-  background: linear-gradient(rgb(170, 170, 170), rgb(78, 78, 78));
+  background: linear-gradient(var(--primary), var(--foreground));
   color: transparent;
   -webkit-background-clip: text;
   background-clip: text;
@@ -2145,15 +2151,15 @@ html {
   width: 100%;
   background: radial-gradient(
     47.3% 73.08% at 50% 94.23%,
-    rgba(255, 255, 255, 0.1) 5%,
-    rgba(0, 0, 0, 0) 100%
+    color-mix(in oklab, var(--foreground) 10%, transparent) 5%,
+    transparent 100%
   );
   border: 1px solid transparent;
-  border-image: radial-gradient(circle, rgba(255, 255, 255, 0.445) 0%, rgba(0, 0, 0, 0) 100%) 1;
+  border-image: radial-gradient(circle, color-mix(in oklab, var(--foreground) 45%, transparent) 0%, transparent 100%) 1;
   border-width: 0 0 1px 0;
 }
 .vanta-auth-field svg {
-  stroke: grey;
+  color: var(--muted-foreground);
   flex: 0 0 auto;
 }
 .vanta-auth-field svg g {
@@ -2164,26 +2170,26 @@ html {
   border: none;
   width: 100%;
   padding: 0.75rem 1rem;
-  color: #fff;
+  color: var(--foreground);
   font-size: 0.95rem;
 }
 .vanta-auth-input::placeholder {
-  color: rgba(255, 255, 255, 0.45);
+  color: color-mix(in oklab, var(--foreground) 45%, transparent);
 }
 .vanta-auth-input:focus {
   outline: none;
-  color: #ffe0a6;
+  color: var(--primary);
 }
 .vanta-auth-field:focus-within {
   background: radial-gradient(
     47.3% 73.08% at 50% 94.23%,
-    rgba(255, 224, 166, 0.1) 5%,
-    rgba(0, 0, 0, 0) 100%
+    color-mix(in oklab, var(--primary) 10%, transparent) 5%,
+    transparent 100%
   );
-  border-image: radial-gradient(circle, #ffe0a6 0%, transparent 100%) 1;
+  border-image: radial-gradient(circle, var(--primary) 0%, transparent 100%) 1;
 }
-.vanta-auth-field:focus-within svg g {
-  stroke: #ffe0a6;
+.vanta-auth-field:focus-within svg {
+  color: var(--primary);
 }
 .vanta-auth-submit {
   width: 100%;
@@ -2199,12 +2205,12 @@ html {
   font-weight: 600;
   letter-spacing: 0.05em;
   text-align: center;
-  color: #ffe0a6;
+  color: var(--primary);
   background:
-    radial-gradient(100% 45% at 100% 50%, rgba(255, 224, 166, 0.084) 0%, rgba(115, 115, 115, 0) 100%),
-    radial-gradient(100% 45% at 0% 50%, rgba(255, 224, 166, 0.084) 0%, rgba(115, 115, 115, 0) 100%);
+    radial-gradient(100% 45% at 100% 50%, color-mix(in oklab, var(--primary) 9%, transparent) 0%, transparent 100%),
+    radial-gradient(100% 45% at 0% 50%, color-mix(in oklab, var(--primary) 9%, transparent) 0%, transparent 100%);
   border: 1px solid transparent;
-  border-image: linear-gradient(transparent, #ffe0a6, transparent) 1;
+  border-image: linear-gradient(transparent, var(--primary), transparent) 1;
   border-width: 0 1px 0 1px;
   -webkit-appearance: none;
   appearance: none;
@@ -2218,7 +2224,7 @@ html {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background-image: linear-gradient(0deg, rgba(255, 255, 255, 0.376) 0.5px, transparent 0.5px);
+  background-image: linear-gradient(0deg, color-mix(in oklab, var(--foreground) 38%, transparent) 0.5px, transparent 0.5px);
   background-size: 0.1px 3px;
   mix-blend-mode: soft-light;
   -webkit-mask-image: radial-gradient(40% 45% at 100% 50%, white 0%, transparent 100%),
@@ -2237,9 +2243,10 @@ html {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background-image: linear-gradient(0deg, #ffffff 1px, transparent 1px);
+  background-image: linear-gradient(0deg, var(--foreground) 1px, transparent 1px);
   background-size: 1px 5px;
   mix-blend-mode: soft-light;
+  opacity: 0.35;
   -webkit-mask-image: radial-gradient(30% 45% at 100% 50%, white 0%, transparent 100%),
     radial-gradient(30% 45% at 0% 50%, white 0%, transparent 100%);
   mask-image: radial-gradient(30% 45% at 100% 50%, white 0%, transparent 100%),
@@ -2340,7 +2347,8 @@ input[type="number"] {
 /* Headlines scale with screen — clamp() on the font-size, leading-tight so
    descenders never collide and the block never shifts. */
 .display-title {
-  font-size: 2.6rem;
+  /* Fluid: 2.6rem squeezed long titles on phones; scale with viewport. */
+  font-size: clamp(1.65rem, 6vw, 2.6rem);
   font-weight: 700;
   line-height: 1.15;
   text-wrap: balance;
@@ -2445,11 +2453,14 @@ input[type="number"] {
   .num {
     font-variant-numeric: tabular-nums;
   }
+  /* Micro-labels read as plain labels now — the 10px all-caps
+     "eyebrow" treatment is retired across both apps (user request):
+     no uppercase, no wide tracking, a readable 12px. */
   .label-caps {
-    font-size: 10px;
-    font-weight: 800;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    text-transform: none;
     color: var(--muted-foreground);
   }
 }

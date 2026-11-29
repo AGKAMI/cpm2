@@ -809,7 +809,7 @@ export function ProfileClient({
         <section className="mb-8 px-4">
           {/* Edit profile card — CPM2 ID + stats */}
           <div className="panel rounded-[20px] p-5 mb-4">
-            <h3 className="text-sm font-semibold uppercase tracking-[0.2em] text-muted-foreground mb-4">
+            <h3 className="text-sm font-semibold text-foreground mb-4">
               Edit profile
             </h3>
             <div className="flex items-center justify-between px-3 py-2 rounded-lg border border-border bg-background group">
@@ -1167,13 +1167,7 @@ export function ProfileClient({
                 <span className="vanta-auth-title">{authView === "login" ? "Login" : "Sign up"}</span>
                 <div className="vanta-auth-field">
                   <svg width={24} height={24} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                    <defs>
-                      <linearGradient id="vanta-auth-grad-mail" x1="0" y1="0" x2="24" y2="24" gradientUnits="userSpaceOnUse">
-                        <stop offset="0%" stopColor="black" />
-                        <stop offset="100%" stopColor="white" />
-                      </linearGradient>
-                    </defs>
-                    <g stroke="url(#vanta-auth-grad-mail)" fill="none" strokeWidth={1}>
+                    <g stroke="currentColor" fill="none" strokeWidth={1}>
                       <path d="M21.6365 5H3L12.2275 12.3636L21.6365 5Z" />
                       <path d="M16.5 11.5L22.5 6.5V17L16.5 11.5Z" />
                       <path d="M8 11.5L2 6.5V17L8 11.5Z" />
@@ -1193,13 +1187,7 @@ export function ProfileClient({
                 </div>
                 <div className="vanta-auth-field">
                   <svg width={24} height={24} viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                    <defs>
-                      <linearGradient id="vanta-auth-grad-key" x1="0" y1="0" x2="24" y2="24" gradientUnits="userSpaceOnUse">
-                        <stop offset="0%" stopColor="black" />
-                        <stop offset="100%" stopColor="white" />
-                      </linearGradient>
-                    </defs>
-                    <g stroke="url(#vanta-auth-grad-key)" fill="none" strokeWidth={1}>
+                    <g stroke="currentColor" fill="none" strokeWidth={1}>
                       <path d="M3.5 15.5503L9.20029 9.85L12.3503 13L11.6 13.7503H10.25L9.8 15.1003L8 16.0003L7.55 18.2503L5.5 19.6003H3.5V15.5503Z" />
                       <path d="M16 3.5H11L8.5 6L16 13.5L21 8.5L16 3.5Z" />
                       <path d="M16 10.5L18 8.5L15 5.5H13L12 6.5L16 10.5Z" />
@@ -1257,7 +1245,7 @@ export function ProfileClient({
         <section className="mb-8 px-4">
           {customer && (
             <div className="panel rounded-[20px] p-5 mb-4">
-              <h3 className="text-sm font-semibold uppercase tracking-[0.2em] text-muted-foreground mb-4">
+              <h3 className="text-sm font-semibold text-foreground mb-4">
                 Notifications
               </h3>
               <div className="flex items-center justify-between">
@@ -1281,7 +1269,7 @@ export function ProfileClient({
           )}
 
           <div className="panel rounded-[20px] p-5">
-            <h3 className="text-sm font-semibold uppercase tracking-[0.2em] text-muted-foreground mb-2">
+            <h3 className="text-sm font-semibold text-foreground mb-2">
               Policies
             </h3>
             <p className="text-[10px] text-ink-soft mb-3">

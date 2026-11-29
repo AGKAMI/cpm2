@@ -142,7 +142,7 @@ export default function AdminWalletPage() {
 
         {/* Adjust */}
         <section className="panel rounded-xl border border-border p-6">
-          <h3 className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+          <h3 className="text-sm font-semibold text-foreground">
             Load or adjust credit
           </h3>
           <form onSubmit={adjust} className="mt-4 grid gap-3 sm:grid-cols-2">
@@ -206,7 +206,7 @@ export default function AdminWalletPage() {
         {/* Balances */}
         <section className="panel mt-4 rounded-xl border border-border p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h3 className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+            <h3 className="text-sm font-semibold text-foreground">
               Balances
             </h3>
             <form
@@ -260,7 +260,7 @@ export default function AdminWalletPage() {
 
         {/* Ledger */}
         <section className="panel mt-4 rounded-xl border border-border p-6">
-          <h3 className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+          <h3 className="text-sm font-semibold text-foreground">
             Ledger (all customers)
           </h3>
           {txns.length === 0 ? (

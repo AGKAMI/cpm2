@@ -7,6 +7,7 @@ import { StoreShell } from "@/components/StoreShell";
 import { PageHeading } from "@/components/PageHeading";
 import { AdminListSkeleton } from "@/components/skeleton";
 import { Button } from "@/components/ui/Button";
+import { ImageLightbox } from "@/components/ImageLightbox";
 import { Modal } from "@/components/ui/Modal";
 import { Field, TextInput } from "@/components/ui/Field";
 
@@ -23,6 +24,9 @@ export function EftReviewClient() {
   const [rejectModal, setRejectModal] = useState(false);
   const [rejectOrderId, setRejectOrderId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState("");
+
+  // Proof-of-payment preview (in-app lightbox — never a new tab)
+  const [proofSrc, setProofSrc] = useState<string | null>(null);
 
   // Evidence modal state
   const [evidenceModal, setEvidenceModal] = useState(false);
@@ -221,6 +225,7 @@ export function EftReviewClient() {
               onVerify={() => handleVerify(order)}
               onReject={() => openReject(order.id)}
               onEvidence={() => openEvidence(order.id)}
+              onViewProof={() => order.eftProofUrl && setProofSrc(order.eftProofUrl)}
             />
           ))}
         </div>
@@ -256,6 +261,13 @@ export function EftReviewClient() {
           </Button>
         </footer>
       </Modal>
+
+      <ImageLightbox
+        images={proofSrc ? [{ src: proofSrc, alt: "EFT proof of payment" }] : []}
+        index={proofSrc ? 0 : null}
+        onClose={() => setProofSrc(null)}
+        onIndexChange={() => {}}
+      />
 
       {/* Delivery evidence modal */}
       <Modal
@@ -297,13 +309,16 @@ function EftOrderCard({
   onVerify,
   onReject,
   onEvidence,
+  onViewProof,
 }: {
   order: OrderWithProduct;
   isBusy: boolean;
   onVerify: () => void;
   onReject: () => void;
   onEvidence: () => void;
+  onViewProof: () => void;
 }) {
+  const [proofImgFailed, setProofImgFailed] = useState(false);
   const isEft = order.paymentMethod === "eft";
   const awaiting = order.paymentState === "pending" && isEft;
   const verified = order.paymentState === "verified";
@@ -339,23 +354,31 @@ function EftOrderCard({
       {/* The customer's EFT proof of payment. Admins used to verify bank
           transfers with no evidence because nothing ever displayed it. */}
       {isEft && order.eftProofUrl ? (
-        <a
-          href={order.eftProofUrl}
-          target="_blank"
-          rel="noreferrer"
-          className="mb-3 block overflow-hidden rounded-lg border border-border"
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={order.eftProofUrl}
-            alt={`EFT proof for order #${order.id.slice(-8)}`}
-            className="h-32 w-full object-cover"
-            loading="lazy"
-          />
-          <span className="block border-t border-border px-3 py-2 text-[10px] uppercase tracking-[0.15em] text-primary">
-            View proof of payment ↗
-          </span>
-        </a>
+        <div className="mb-3 overflow-hidden rounded-lg border border-border">
+          {!proofImgFailed && (
+            <button
+              type="button"
+              onClick={onViewProof}
+              className="block w-full cursor-pointer"
+              aria-label={`View proof of payment for order #${order.id.slice(-8)}`}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={order.eftProofUrl}
+                alt={`EFT proof for order #${order.id.slice(-8)}`}
+                className="h-32 w-full object-cover"
+                loading="lazy"
+                onError={() => setProofImgFailed(true)}
+              />
+            </button>
+          )}
+          <div className="flex items-center justify-between gap-2 border-t border-border px-3 py-2">
+            <span className="text-[11px] text-muted-foreground">Proof of payment</span>
+            <Button variant="outline" size="sm" onClick={onViewProof}>
+              View proof
+            </Button>
+          </div>
+        </div>
       ) : isEft ? (
         <p className="mb-3 rounded-lg border border-dashed border-border px-3 py-2 text-[11px] text-muted-foreground">
           No proof of payment uploaded yet — the customer can attach one from their order page.

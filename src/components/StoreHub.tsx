@@ -21,6 +21,8 @@ import { formatPrice } from "@/lib/store/client";
 import { approxStarsForCents } from "@/lib/store/pricing";
 import { sectionForCategory, productImageFrameClass } from "@/lib/store/catalogue";
 import { Modal } from "@/components/ui/Modal";
+import { WalletHeader } from "@/components/WalletHeader";
+import { NewTag } from "@/components/NewTag";
 
 /** The hub is NOT a shop window, so it does not take StoreHomeData -- it needs
  *  the raw catalogue to derive its discovery shelves plus the promotions feed. */
@@ -66,7 +68,7 @@ function GameTile({
         aria-label={label}
       >
         <span className="text-ink-soft">{children}</span>
-        <span className="text-[10px] font-bold uppercase tracking-[0.16em]">{label}</span>
+        <span className="text-[11px] font-bold">{label}</span>
       </button>
     );
   }
@@ -76,7 +78,7 @@ function GameTile({
       className={base}
     >
       <span className="text-ink-soft">{children}</span>
-      <span className="text-[10px] font-bold uppercase tracking-[0.16em]">{label}</span>
+      <span className="text-[11px] font-bold">{label}</span>
     </Link>
   );
 }
@@ -157,11 +159,11 @@ function Shelf({ title, actionHref, actionLabel, children }: {
   return (
     <section className="mt-6">
       <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 className="text-sm font-bold uppercase tracking-[0.16em] text-foreground">{title}</h2>
+        <h2 className="text-sm font-bold text-foreground">{title}</h2>
         {actionHref && actionLabel && (
           <Link
             href={actionHref}
-            className="text-[10px] font-bold uppercase tracking-[0.16em] text-ink-soft hover:text-foreground"
+            className="text-[11px] font-bold text-ink-soft hover:text-foreground"
           >
             {actionLabel}
           </Link>
@@ -291,9 +293,8 @@ export function StoreHub({ products, categories }: StoreHubData) {
   return (
     <>
       <main className="mx-auto w-full max-w-3xl px-4 pb-24">
-      {/* ---------- identity ---------- */}
-
-      {/* ---------- wallet-style header (reference layout) ---------- */}
+      {/* ---------- identity + wallet header (restored) ---------- */}
+      <WalletHeader />
 
       {/* ---------- game picker ---------- */}
       <nav aria-label="Browse" className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -373,7 +374,7 @@ export function StoreHub({ products, categories }: StoreHubData) {
                         Promoted
                       </span>
                     </div>
-                    <div className={`${productImageFrameClass(p.game)} w-full overflow-hidden border-b border-border bg-secondary`}>
+                    <div className={`relative ${productImageFrameClass(p.game)} w-full overflow-hidden border-b border-border bg-secondary`}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={p.coverUrl ?? ""}
@@ -381,6 +382,7 @@ export function StoreHub({ products, categories }: StoreHubData) {
                         className="h-full w-full object-contain"
                         loading="lazy"
                       />
+                      {p.isNew && <NewTag />}
                     </div>
                     <div className="flex flex-1 flex-col gap-1 p-2.5">
                       <span className="line-clamp-2 text-[11px] font-bold leading-tight text-foreground">

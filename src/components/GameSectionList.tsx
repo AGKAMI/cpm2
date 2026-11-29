@@ -13,6 +13,7 @@ import { BackLink } from "@/components/ui/BackLink";
 import { formatPrice } from "@/lib/store/client";
 import { approxStarsForCents } from "@/lib/store/pricing";
 import { productsForCategory, sectionForCategory, productImageFrameClass } from "@/lib/store/catalogue.ts";
+import { NewTag } from "@/components/NewTag";
 
 export type SectionKey = "accounts" | "cars" | "services";
 
@@ -173,6 +174,7 @@ export function GameSectionList({
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     {/* object-contain: the whole poster shows, never cropped */}
                     <img src={p.coverUrl ?? ""} alt={p.name} className="h-full w-full object-contain" />
+                    {p.isNew && <NewTag />}
                     {soldOut && (
                       <div
                         aria-hidden

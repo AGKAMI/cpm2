@@ -49,8 +49,8 @@ export function GuestGate({ children }: { children: React.ReactNode }) {
         </div>
         <div className="absolute inset-x-0 top-0 flex items-start justify-center px-4 pt-8">
           <div className="panel w-full max-w-[380px] rounded-[28px] p-8 sm:p-10 text-center border border-racing">
-            <span className="racing text-[11px] uppercase tracking-[0.25em] font-semibold block mb-3">
-              accounts only
+            <span className="racing text-[12px] font-semibold block mb-3">
+              Accounts only
             </span>
             <h1 className="font-display text-[26px] leading-none text-ink mb-2">
               Sign in to manage your fleet

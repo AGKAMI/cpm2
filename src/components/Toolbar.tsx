@@ -38,9 +38,8 @@ export function FleetToolbar({
   searchRef,
 }: FleetToolbarProps) {
   return (
-      <div className="flex flex-wrap items-end gap-x-5 gap-y-3">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
       <div className="min-w-[200px] flex-1">
-        <span className="label-caps">Search register</span>
         <SearchInput
           id="fleet-search"
           name="q"
@@ -54,12 +53,12 @@ export function FleetToolbar({
       </div>
 
       <label className="block">
-        <span className="label-caps">Filter</span>
           <select
             name="filter"
             value={filter}
             onChange={(event) => onFilter(event.target.value as FleetFilter)}
-            className="mt-1 block h-10 cursor-pointer rounded-[12px] px-3 font-sans text-[12px] font-medium text-ink-soft hover:border-ink focus:border-racing"
+            aria-label="Filter accounts"
+            className="block h-10 cursor-pointer rounded-[12px] px-3 font-sans text-[12px] font-medium text-ink-soft hover:border-ink focus:border-racing"
           >
           {FILTERS.map((item) => (
             <option key={item.key} value={item.key} className="bg-background text-ink">
@@ -70,8 +69,7 @@ export function FleetToolbar({
       </label>
 
       <div>
-        <span className="label-caps">View</span>
-        <div className="mt-1 flex items-center gap-1">
+        <div className="flex items-center gap-1">
           <Button
             variant={showArchived ? "outline" : "primary"}
             size="sm"

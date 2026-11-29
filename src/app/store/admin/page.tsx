@@ -24,6 +24,7 @@ import { Field, TextInput } from "@/components/ui/Field";
 import { Toast } from "@/components/ui/Toast";
 import { useToast } from "@/components/ui/Toaster";
 import { Uploader } from "@/components/ui/Uploader";
+import { StagedProgress } from "@/components/ui/StagedProgress";
 import { AdminSkeleton } from "@/components/skeleton";
 import { PlusCircleIcon, MinusCircleIcon } from "@/components/ui/icons";
 import {
@@ -176,6 +177,10 @@ const EMPTY_PROMOTION_FORM: PromotionForm = {
   sortOrder: "0",
 };
 
+/** Staged-progress step labels for the image pipelines below. */
+const PRODUCT_IMAGE_STEPS = [{ label: "Optimizing image" }, { label: "Uploading image" }, { label: "Attaching to product" }];
+const PICK_IMAGE_STEPS = [{ label: "Optimizing image" }, { label: "Preparing preview" }];
+
 export default function AdminPage() {
   const router = useRouter();
   const [products, setProducts] = useState<VantaProduct[]>([]);
@@ -256,6 +261,12 @@ export default function AdminPage() {
   const [categoryConverterResult, setCategoryConverterResult] = useState<string | null>(null);
   const [categoryConverterError, setCategoryConverterError] = useState<string | null>(null);
   const [categoryConverterUploading, setCategoryConverterUploading] = useState(false);
+  // Staged progress for the three image pickers + the category save
+  // (which uploads mid-save). Null = idle; `failed` pins the panel on
+  // the step that broke until the next pick.
+  const [productImageProgress, setProductImageProgress] = useState<{ step: number; failed?: boolean } | null>(null);
+  const [categoryImageProgress, setCategoryImageProgress] = useState<{ step: number; failed?: boolean } | null>(null);
+  const [promotionImageProgress, setPromotionImageProgress] = useState<{ step: number; failed?: boolean } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const promoFileInputRef = useRef<HTMLInputElement>(null);
   const categoryFileInputRef = useRef<HTMLInputElement>(null);
@@ -949,24 +960,44 @@ export default function AdminPage() {
                   inputRef={categoryFileInputRef}
                   compact
                   accept="image/*"
-                  busy={categoryConverterUploading ? "Converting image…" : null}
+                  busy={
+                    categoryImageProgress && categoryImageProgress.step < PICK_IMAGE_STEPS.length
+                      ? `${PICK_IMAGE_STEPS[categoryImageProgress.step].label}…`
+                      : categoryConverterUploading
+                        ? "Uploading image…"
+                        : null
+                  }
                   fileName={categoryConverterFile?.name ?? (categoryForm.imageUrl ? "Image attached" : null)}
                   onFiles={async (files) => {
                     const file = files?.[0] ?? null;
                     if (!file) return;
                     setCategoryConverterFile(file);
                     setCategoryConverterError(null);
+                    setCategoryImageProgress({ step: 0 });
                     try {
                       const dataUrl = await convertFileToDataUrl(await compressImageForUpload(file));
+                      setCategoryImageProgress({ step: 1 });
                       setCategoryConverterResult(dataUrl);
                       setCategoryForm((f) => ({ ...f, imageUrl: dataUrl }));
                       setCategoryConverterFile(null);
                       setCategoryConverterResult(null);
+                      setCategoryImageProgress({ step: PICK_IMAGE_STEPS.length });
+                      window.setTimeout(() => setCategoryImageProgress(null), 900);
                     } catch {
                       setCategoryConverterError("Failed to read image file.");
+                      setCategoryImageProgress((p) => (p ? { ...p, failed: true } : p));
                     }
                   }}
                 />
+                {categoryImageProgress && (
+                  <StagedProgress
+                    variant="vanta"
+                    className="mt-2"
+                    steps={PICK_IMAGE_STEPS}
+                    current={categoryImageProgress.step}
+                    status={categoryImageProgress.failed ? "error" : categoryImageProgress.step >= PICK_IMAGE_STEPS.length ? "done" : "running"}
+                  />
+                )}
                 {categoryForm.imageUrl && !categoryConverterFile && (
                   <div className="mt-1">
                     <button
@@ -1213,24 +1244,43 @@ export default function AdminPage() {
                       inputRef={promoFileInputRef}
                       compact
                       accept="image/*"
+                      busy={
+                        promotionImageProgress && promotionImageProgress.step < PICK_IMAGE_STEPS.length
+                          ? `${PICK_IMAGE_STEPS[promotionImageProgress.step].label}…`
+                          : null
+                      }
                       fileName={promotionConverterFile?.name ?? (promotionForm.imageUrl ? "Image attached" : null)}
                       onFiles={async (files) => {
                           const file = files?.[0] ?? null;
                           if (!file) return;
                           setPromotionConverterFile(file);
                           setPromotionConverterError(null);
+                          setPromotionImageProgress({ step: 0 });
                           try {
                             const dataUrl = await convertFileToDataUrl(await compressImageForUpload(file));
+                            setPromotionImageProgress({ step: 1 });
                             setPromotionConverterResult(dataUrl);
                             // Auto-convert to URL — no extra click needed
                             setPromotionForm((f) => ({ ...f, imageUrl: dataUrl }));
                             setPromotionConverterFile(null);
                             setPromotionConverterResult(null);
+                            setPromotionImageProgress({ step: PICK_IMAGE_STEPS.length });
+                            window.setTimeout(() => setPromotionImageProgress(null), 900);
                           } catch {
                             setPromotionConverterError("Failed to read image file.");
+                            setPromotionImageProgress((p) => (p ? { ...p, failed: true } : p));
                           }
                         }}
                     />
+                    {promotionImageProgress && (
+                      <StagedProgress
+                        variant="vanta"
+                        className="mt-2"
+                        steps={PICK_IMAGE_STEPS}
+                        current={promotionImageProgress.step}
+                        status={promotionImageProgress.failed ? "error" : promotionImageProgress.step >= PICK_IMAGE_STEPS.length ? "done" : "running"}
+                      />
+                    )}
                     {promotionForm.imageUrl && (
                       <div className="mt-1">
                         <button
@@ -1473,7 +1523,13 @@ export default function AdminPage() {
               inputRef={fileInputRef}
               compact
               accept="image/*"
-              busy={productConverterUploading ? "Converting image…" : null}
+              busy={
+                productImageProgress && productImageProgress.step < PRODUCT_IMAGE_STEPS.length
+                  ? `${PRODUCT_IMAGE_STEPS[productImageProgress.step].label}…`
+                  : productConverterUploading
+                    ? "Converting image…"
+                    : null
+              }
               fileName={productConverterFile?.name ?? (form.imageUrl ? "Image attached" : null)}
               onFiles={async (files) => {
                   const file = files?.[0] ?? null;
@@ -1482,9 +1538,11 @@ export default function AdminPage() {
                   setProductConverterResult(null);
                   setProductConverterFile(null);
                   setProductConverterUploading(true);
+                  setProductImageProgress({ step: 0 });
                   try {
                     // Upload to server and get a real public URL
                     const uploadFile = await compressImageForUpload(file);
+                    setProductImageProgress({ step: 1 });
                     const formData = new FormData();
                     formData.append("file", uploadFile);
                     const res = await fetch("/api/store/admin/upload-image", {
@@ -1496,11 +1554,14 @@ export default function AdminPage() {
                       throw new Error(errBody.error?.message || "Upload failed");
                     }
                     const { url } = (await res.json()) as { url: string };
+                    setProductImageProgress({ step: 2 });
                     // Set the real URL into the form
                     setForm((f) => ({ ...f, imageUrl: url }));
                     // Keep preview + filename visible
                     setProductConverterFile(file);
                     setProductConverterResult(url);
+                    setProductImageProgress({ step: PRODUCT_IMAGE_STEPS.length });
+                    window.setTimeout(() => setProductImageProgress(null), 1200);
                   } catch (err) {
                     // Server upload failed — fall back to local data URL
                     const msg = err instanceof Error ? err.message : "Upload failed";
@@ -1509,14 +1570,26 @@ export default function AdminPage() {
                       setForm((f) => ({ ...f, imageUrl: dataUrl }));
                       setProductConverterFile(file);
                       setProductConverterResult(dataUrl);
+                      setProductImageProgress({ step: PRODUCT_IMAGE_STEPS.length });
+                      window.setTimeout(() => setProductImageProgress(null), 1200);
                     } catch {
                       setProductConverterError(`Failed to upload image: ${msg}`);
+                      setProductImageProgress((p) => (p ? { ...p, failed: true } : p));
                     }
                   } finally {
                     setProductConverterUploading(false);
                   }
                 }}
             />
+            {productImageProgress && (
+              <StagedProgress
+                variant="vanta"
+                className="mt-2"
+                steps={PRODUCT_IMAGE_STEPS}
+                current={productImageProgress.step}
+                status={productImageProgress.failed ? "error" : productImageProgress.step >= PRODUCT_IMAGE_STEPS.length ? "done" : "running"}
+              />
+            )}
             {form.imageUrl && !productConverterFile && (
               <div className="mt-1">
                 <button

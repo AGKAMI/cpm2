@@ -12,6 +12,12 @@ import { StoreShell } from "@/components/StoreShell";
 import { PageHeading } from "@/components/PageHeading";
 import { Button } from "@/components/ui/Button";
 import { Uploader } from "@/components/ui/Uploader";
+import { StagedProgress } from "@/components/ui/StagedProgress";
+
+const IMPORT_STEPS = [
+  { label: "Preparing CSV file" },
+  { label: "Importing products", detail: "Creating products on the server — large files can take a moment" },
+];
 
 type BulkResult = {
   created: number;
@@ -21,6 +27,7 @@ type BulkResult = {
 export default function BulkUploadPage() {
   const [file, setFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [importStage, setImportStage] = useState<number | null>(null);
   const [result, setResult] = useState<BulkResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
@@ -35,9 +42,11 @@ export default function BulkUploadPage() {
       return;
     }
     setUploading(true);
+    setImportStage(0);
     try {
       const formData = new FormData();
       formData.append("file", file);
+      setImportStage(1);
       const res = await fetch("/api/store/admin/products/bulk", {
         method: "POST",
         body: formData,
@@ -53,6 +62,7 @@ export default function BulkUploadPage() {
       setError(err instanceof Error ? err.message : "Bulk upload failed.");
     } finally {
       setUploading(false);
+      setImportStage(null);
     }
   }
 
@@ -92,6 +102,9 @@ export default function BulkUploadPage() {
           <Button type="submit" variant="primary" disabled={uploading || !file}>
             {uploading ? "Uploading…" : "Import Products"}
           </Button>
+          {importStage !== null && (
+            <StagedProgress variant="vanta" steps={IMPORT_STEPS} current={importStage} />
+          )}
         </form>
       </section>
 

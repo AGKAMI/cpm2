@@ -224,3 +224,43 @@ describe("fleet navigation and register search", () => {
     assert.ok(toolbar.includes("SearchInput"), "the register toolbar must use the shared search pill");
   });
 });
+
+describe("staged progress narration", () => {
+  const read = (rel: string) => readFileSync(join(appDir, "..", rel), "utf8");
+
+  it("shared component narrates steps and resolves colours through theme tokens", () => {
+    const progress = read("components/ui/StagedProgress.tsx");
+    assert.ok(progress.includes("bg-primary"), "active/done accents must follow the active theme");
+    assert.ok(progress.includes("animate-spin"), "the running step must show a spinner");
+    assert.ok(progress.includes('role="progressbar"'), "the overall bar must be a real progressbar");
+    assert.ok(progress.includes('variant?: "fleet" | "vanta"'), "both apps must be supported");
+  });
+
+  it("fleet account uploads narrate optimize -> upload -> link with a measured percent", () => {
+    const page = readFileSync(join(appDir, "accounts", "[id]", "page.tsx"), "utf8");
+    assert.ok(page.includes('"Optimizing images"'), "the compress phase must be narrated");
+    assert.ok(page.includes('"Uploading images"'), "the upload phase must be narrated");
+    assert.ok(page.includes('"Linking to account"'), "the gallery-link phase must be narrated");
+    assert.ok(page.includes("totalUnits"), "overall percent must be measured from real pipeline units");
+    assert.ok(page.includes("StagedProgress"), "the account page must render the staged panel");
+  });
+
+  it("vanta admin image pickers narrate their pipelines", () => {
+    const admin = read("app/store/admin/page.tsx");
+    assert.ok(admin.includes("PRODUCT_IMAGE_STEPS"), "product image stages must exist");
+    assert.ok(admin.includes("PICK_IMAGE_STEPS"), "category/promotion pick stages must exist");
+    assert.ok(admin.includes("setProductImageProgress({ step: 1 })"), "upload stage must advance after compress");
+    assert.ok(admin.includes("setCategoryImageProgress"), "category picker must narrate");
+    assert.ok(admin.includes("setPromotionImageProgress"), "promotion picker must narrate");
+  });
+
+  it("checkout, bulk import and fleet CSV import narrate their phases", () => {
+    const checkout = read("components/CheckoutClient.tsx");
+    assert.ok(checkout.includes("Placing your order"), "checkout must narrate order placement");
+    assert.ok(checkout.includes("Uploading proof of payment"), "EFT checkout must narrate the proof upload");
+    const bulk = read("app/store/admin/bulk/page.tsx");
+    assert.ok(bulk.includes("Importing products"), "bulk CSV import must narrate the server phase");
+    const modal = read("components/ImportModal.tsx");
+    assert.ok(modal.includes("Creating accounts"), "fleet CSV import must narrate account creation");
+  });
+});

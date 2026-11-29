@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/Button";
 import { CheckoutSkeleton } from "@/components/skeleton";
 import { Field, TextInput } from "@/components/ui/Field";
 import { Uploader } from "@/components/ui/Uploader";
+import { StagedProgress } from "@/components/ui/StagedProgress";
 import { StarIcon } from "@/components/StarIcon";
 
 export function CheckoutClient({ productId }: { productId: number }) {
@@ -26,6 +27,17 @@ export function CheckoutClient({ productId }: { productId: number }) {
   const [proofFile, setProofFile] = useState<File | null>(null);
   const [proofFileName, setProofFileName] = useState("");
   const [checkoutBusy, setCheckoutBusy] = useState(false);
+  // Which checkout phase is running (place order -> upload proof ->
+  // confirm), narrated above the confirm button while busy.
+  const [checkoutStage, setCheckoutStage] = useState(0);
+  const checkoutSteps =
+    paymentMethod === "eft" && proofFile
+      ? [
+          { label: "Placing your order" },
+          { label: "Uploading proof of payment" },
+          { label: "Confirming your order" },
+        ]
+      : [{ label: "Placing your order" }, { label: "Confirming your order" }];
   useEffect(() => {
     let live = true;
     vantaApi
@@ -176,6 +188,7 @@ export function CheckoutClient({ productId }: { productId: number }) {
     }
 
     setCheckoutBusy(true);
+    setCheckoutStage(0);
     try {
       const idempotencyKey = `checkout_${product.id}_${Date.now()}`;
       const { order, payfastUrl, starsInvoiceUrl, walletPaid, canUploadProof, orderAccessToken } = await vantaApi.checkout({
@@ -232,6 +245,7 @@ export function CheckoutClient({ productId }: { productId: number }) {
       // in React state and admins approved bank transfers with no evidence.
       let proofStatus = "";
       if (paymentMethod === "eft" && proofFile) {
+        setCheckoutStage(1);
         if (canUploadProof) {
           const form = new FormData();
           form.set("orderId", order.id);
@@ -252,6 +266,7 @@ export function CheckoutClient({ productId }: { productId: number }) {
         }
       }
 
+      setCheckoutStage(checkoutSteps.length - 1);
       if (typeof window !== "undefined") {
         window.location.href = `/store/orders/${order.id}${proofStatus}`;
       }
@@ -553,6 +568,10 @@ export function CheckoutClient({ productId }: { productId: number }) {
 
         {error && (
           <p className="mt-3 rounded-md border border-destructive bg-background px-3 py-2 text-xs text-destructive">{error}</p>
+        )}
+
+        {checkoutBusy && (
+          <StagedProgress variant="vanta" className="mb-3" steps={checkoutSteps} current={checkoutStage} />
         )}
 
         <Button

@@ -450,9 +450,10 @@ export default function AccountPage() {
                 onClick={(event) => {
                   event.stopPropagation();
                   const ext = img.imageUrl.split(".").pop() ?? "jpg";
-                  void downloadImage(img.imageUrl, `account-${id}-image-${index + 1}.${ext}`).catch(() =>
-                    toast.error("Download failed", "Could not save that image."),
-                  );
+                  const name = `account-${id}-image-${index + 1}.${ext}`;
+                  downloadImage(img.imageUrl, name)
+                    .then(() => toast.success("Downloaded", `Image ${index + 1} saved to your device.`))
+                    .catch(() => toast.error("Download failed", "Could not save that image."));
                 }}
                 className="absolute bottom-2 left-2 grid place-items-center p-1 hover:bg-ink hover:text-background transition-colors"
                 title="Download image"

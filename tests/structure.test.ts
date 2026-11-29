@@ -179,3 +179,16 @@ describe("app structure", () => {
     }
   });
 });
+
+describe("fleet account image downloads", () => {
+  it("every account image offers a download (grid tile + lightbox)", () => {
+    const accountPage = readFileSync(join(appDir, "accounts", "[id]", "page.tsx"), "utf8");
+    assert.ok(accountPage.includes("DownloadIcon"), "account gallery must render the download icon");
+    assert.match(accountPage, /download=\{`account-\$\{id\}-image-/, "grid tiles download with a friendly filename");
+    const lightbox = readFileSync(join(appDir, "..", "components", "ImageLightbox.tsx"), "utf8");
+    assert.ok(lightbox.includes("DownloadIcon"), "lightbox must render the download icon");
+    assert.match(lightbox, /download=\{image\.src\.split/, "lightbox downloads the viewed image");
+    const icon = readFileSync(join(appDir, "..", "components", "DownloadIcon.tsx"), "utf8");
+    assert.ok(icon.includes("M12 13V4"), "download glyph path must stay the Flowbite outline download");
+  });
+});

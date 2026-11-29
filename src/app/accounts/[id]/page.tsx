@@ -12,6 +12,7 @@ import { GaragePanel } from "@/components/GaragePanel";
 import { TrophyCabinet } from "@/components/TrophyCabinet";
 import { PageHeading } from "@/components/PageHeading";
 import { ImageLightbox } from "@/components/ImageLightbox";
+import { DownloadIcon } from "@/components/DownloadIcon";
 import { BackLink } from "@/components/ui/BackLink";
 import { Button } from "@/components/ui/Button";
 import { Uploader } from "@/components/ui/Uploader";
@@ -356,6 +357,15 @@ export default function AccountPage() {
               >
                 ×
               </button>
+              <a
+                href={img.imageUrl}
+                download={`account-${id}-image-${index + 1}.${img.imageUrl.split(".").pop() ?? "jpg"}`}
+                className="absolute bottom-2 left-2 grid place-items-center p-1 hover:bg-ink hover:text-background transition-colors"
+                title="Download image"
+                aria-label={`Download image ${index + 1} of ${images.length}`}
+              >
+                <DownloadIcon className="h-4 w-4" />
+              </a>
             </div>
           ))}
         </div>

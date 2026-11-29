@@ -313,45 +313,61 @@ export function AppShell({ children }: { children: ReactNode }) {
           Skip to content
         </a>
         {pathname === "/" || pathname.startsWith("/store") || pathname.startsWith("/legal") ? null : (
-                <header
-          className="sticky top-0 z-30 border-b border-border shadow-lg pt-[env(safe-area-inset-top)]"
-          style={{ backgroundColor: "var(--color-paper-raised)" }}
+        <header
+          className="sticky top-0 z-30 border-b border-border shadow-sm px-4 pt-3 pb-3 sm:px-6"
+          style={{ backgroundColor: "var(--background)" }}
         >
-          <div className="relative mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-4 gap-y-2 px-4 pb-3 pt-3 sm:px-6">
-            <Link href="/fleet" className="flex items-center gap-3">
-              <img
-                src="/cpm-logo.png"
-                alt=""
-                aria-hidden="true"
-                width={40}
-                height={40}
-                className="h-10 w-10 shrink-0"
-              />
-              <span>
-                <span className="block text-[20px] leading-none text-foreground" translate="no">
+          <div className="relative flex items-center justify-between gap-2">
+            {/* LEFT — leave to app selection, then the brand (VANTA layout) */}
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => router.push("/")}
+                aria-label="Back to app selection"
+                title="Back to app selection"
+                className="grid w-11 h-11 shrink-0 place-items-center rounded-full border border-border bg-background text-ink-soft transition-colors hover:border-gold hover:text-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-[var(--scale-medium)]"
+              >
+                <svg
+                  className="h-5 w-5"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <rect x="3" y="3" width="8" height="18" rx="2" />
+                  <path d="M11 21V3" />
+                  <path d="M16 12H11" />
+                  <path d="M13 15l3-3-3-3" />
+                </svg>
+              </button>
+
+              <Link
+                href="/fleet"
+                aria-label="Fleet Ledger - fleet home"
+                className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              >
+                <img
+                  src="/cpm-logo.png"
+                  alt=""
+                  aria-hidden="true"
+                  width={32}
+                  height={32}
+                  className="h-8 w-8 shrink-0 rounded-lg object-contain"
+                />
+                <span className="hidden truncate text-[15px] font-semibold uppercase leading-none tracking-[0.22em] text-foreground sm:block" translate="no">
                   Fleet <span className="text-primary">Ledger</span>
                 </span>
-              </span>
-            </Link>
-            <Button variant="ghost" size="icon" onClick={() => router.push("/")} aria-label="Back to app selection">
-              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <rect x="3" y="3" width="8" height="18" rx="2" />
-                <path d="M11 21V3" />
-                <path d="M16 12H11" />
-                <path d="M13 15l3-3-3-3" />
-              </svg>
-            </Button>
+              </Link>
+            </div>
 
-            <nav className="ml-auto hidden items-center gap-2 sm:flex">
-                          {getNavForPath(pathname).map((item) => {
-                            const active =
-                              item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
-                            return <NavItem key={item.href} item={item} active={active} />;
-                          })}
-                        </nav>
+            {/* No nav in the header — it lives in the bottom dock, like the store. */}
 
-            <div className="ml-auto flex flex-wrap items-center gap-2 sm:ml-0">
-              <span className="flex items-center gap-2 rounded-md bg-background px-3 py-1 border border-border">
+            {/* RIGHT — sync state, appearance, then the page action */}
+            <div className="flex items-center gap-2 shrink-0">
+              <span className="flex items-center gap-1.5 px-1">
                 <span
                   className={`h-2 w-2 rounded-full animate-pulse ${fleet.error ? "bg-destructive" : fleet.loading ? "bg-secondary" : "bg-racing"}`}
                 />
@@ -363,7 +379,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <ThemeMenu />
 
               {pathname.startsWith("/fleet") ? (
-                <Button size="sm" onClick={openNewAccount}>
+                <Button size="sm" onClick={openNewAccount} className="h-11 rounded-full px-4">
                   + Add account
                 </Button>
               ) : null}
@@ -374,7 +390,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         <main
           id="main"
-          className="relative mx-auto max-w-[1440px] scroll-mt-20 px-4 py-6 sm:px-6 sm:py-8 bg-background"
+          className="relative mx-auto max-w-[1440px] scroll-mt-20 px-4 py-6 sm:px-6 sm:py-8 bg-background pb-28 sm:pb-24"
         >
           {children}
         </main>
@@ -386,7 +402,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         {pathname === "/" || pathname.startsWith("/store") || pathname.startsWith("/legal") ? null : (
                 <nav
                   aria-label="Primary"
-                  className="mobile-dock fixed bottom-0 left-1/2 -translate-x-1/2 z-40 w-full max-w-md px-4 pb-4 sm:pb-3 sm:px-6 sm:hidden"
+                  className="mobile-dock fixed bottom-0 left-1/2 -translate-x-1/2 z-40 w-full max-w-md px-4 pb-4 sm:pb-3 sm:px-6"
                 >
           <div
                       className="mx-auto flex max-w-[340px] items-center justify-center gap-2 overflow-x-auto whitespace-nowrap bg-background border-t border-border rounded-full px-3 py-2 shadow-xl"

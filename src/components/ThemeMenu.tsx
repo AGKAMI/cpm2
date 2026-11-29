@@ -17,12 +17,12 @@ export function ThemeMenu() {
         title="Change appearance"
         aria-label="Change appearance"
         aria-haspopup="dialog"
-        className="square-btn relative h-9 w-9"
+        className="relative grid h-11 w-11 place-items-center rounded-full border border-border bg-background text-ink-soft transition-colors hover:border-gold hover:text-gold"
       >
         {mode === "night" ? (
           <svg
             viewBox="0 0 24 24"
-            className="h-4 w-4"
+            className="h-5 w-5"
             fill="none"
             stroke="currentColor"
             strokeWidth="1.7"
@@ -37,7 +37,7 @@ export function ThemeMenu() {
         ) : (
           <svg
             viewBox="0 0 24 24"
-            className="h-4 w-4"
+            className="h-5 w-5"
             fill="none"
             stroke="currentColor"
             strokeWidth="1.7"
@@ -46,7 +46,7 @@ export function ThemeMenu() {
             <path d="M20 14.5A8.5 8.5 0 019.5 4a8.5 8.5 0 1010.5 10.5z" strokeLinejoin="round" />
           </svg>
         )}
-        <span className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-racing" aria-hidden="true" />
+        <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-racing" aria-hidden="true" />
       </button>
 
       <Modal

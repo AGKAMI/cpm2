@@ -364,4 +364,17 @@ describe("mobile layout, eyebrow retirement and store gating", () => {
     const admin = read("app/store/admin/page.tsx");
     assert.ok(admin.includes("Price drop:"), "putting a product on sale must notify like a new product");
   });
+
+  it("orders page adopts the grouped purchase-history shape in our style", () => {
+    const orders = read("components/OrdersClient.tsx");
+    assert.ok(orders.includes("Your purchases."), "orders need the summary panel title");
+    assert.ok(orders.includes("color-mix(in srgb, var(--primary)"), "the panel tint must come from the active theme, not a fixed navy");
+    assert.ok(orders.includes("Purchase history"), "the history section title must stay");
+    assert.ok(orders.includes("divide-y divide-border"), "history rows must live in one grouped card, not separate cards");
+    assert.ok(orders.includes("paymentLabel(order.paymentMethod)"), "rows must name the payment method in the meta line");
+    assert.ok(orders.includes("{orders.length} shown"), "the count pill must stay");
+    assert.ok(!orders.includes("uppercase tracking-[0.16em]"), "no eyebrow headings on the orders page");
+    assert.ok(orders.includes("/store/profile/legal/terms"), "footer must link the terms");
+    assert.ok(orders.includes("/store/support"), "footer must link support");
+  });
 });

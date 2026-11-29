@@ -177,6 +177,21 @@ describe("theme palettes", () => {
     }
   });
 
+  it("wires the counterpoint to real utilities (tone 2 can actually paint)", () => {
+    // Tailwind generates bg/text/border/stroke utilities only for --color-*
+    // tokens registered in @theme. --color-blueprint living ONLY in the
+    // [data-palette] blocks left every tone-2 class a silent no-op, so
+    // double-tone palettes rendered as single-tone everywhere.
+    const themeTokens = tokens(themeBody);
+    const fallback = themeTokens.get("blueprint");
+    assert.ok(fallback, "@theme must register --color-blueprint");
+    const house = PALETTES.find((p) => p.id === DEFAULT_PALETTE)!;
+    assert.ok(
+      hexClose(fallback, house.night.secondary),
+      `@theme --color-blueprint (${fallback}) should default to the house counterpoint ${house.night.secondary}`,
+    );
+  });
+
   it("removes the old green accent from the stylesheet", () => {
     for (const color of ["#74f0b4", "#2fbf82", "#0a7a4e", "#08603d", "#d8ffe8", "#baffd9"]) {
       assert.ok(!css.toLowerCase().includes(color), `old green ${color} still in globals.css`);

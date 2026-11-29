@@ -7,18 +7,20 @@ import { formatNumber } from "@/lib/constants";
 const TYPES: Record<FleetEventType, { label: string; mark: string; text: string }> = {
   created: { label: "New", mark: "bg-racing", text: "text-racing" },
   updated: { label: "Edit", mark: "bg-racing", text: "text-racing" },
-  slots_removed: { label: "Slots-", mark: "bg-racing", text: "text-racing" },
-  slots_purchased: { label: "Slots", mark: "bg-racing", text: "text-racing" },
-  garage_upgraded: { label: "Garage", mark: "bg-racing", text: "text-racing" },
+  // Garage/capacity events carry the counterpoint (tone 2); account
+  // lifecycle events keep the primary accent (tone 1).
+  slots_removed: { label: "Slots-", mark: "bg-blueprint", text: "text-racing" },
+  slots_purchased: { label: "Slots", mark: "bg-blueprint", text: "text-racing" },
+  garage_upgraded: { label: "Garage", mark: "bg-blueprint", text: "text-racing" },
   archived: { label: "Archived", mark: "bg-racing", text: "text-racing" },
   deleted: { label: "Gone", mark: "bg-racing", text: "text-racing" },
   export_performed: { label: "Export", mark: "bg-racing", text: "text-racing" },
   password_revealed: { label: "Reveal", mark: "bg-racing", text: "text-racing" },
   trophies_updated: { label: "Trophy", mark: "bg-racing", text: "text-racing" },
-  car_added: { label: "Garage", mark: "bg-racing", text: "text-racing" },
-  car_removed: { label: "Garage", mark: "bg-racing", text: "text-racing" },
-  image_added: { label: "Image+", mark: "bg-racing", text: "text-racing" },
-  image_removed: { label: "Image-", mark: "bg-racing", text: "text-racing" },
+  car_added: { label: "Garage", mark: "bg-blueprint", text: "text-racing" },
+  car_removed: { label: "Garage", mark: "bg-blueprint", text: "text-racing" },
+  image_added: { label: "Image+", mark: "bg-blueprint", text: "text-racing" },
+  image_removed: { label: "Image-", mark: "bg-blueprint", text: "text-racing" },
 };
 
 export function ActivityFeed({ events }: { events: FleetEvent[] }) {

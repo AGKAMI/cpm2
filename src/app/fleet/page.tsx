@@ -51,7 +51,7 @@ export default function FleetIndexPage() {
               </svg>
             </p>
             <div className="mt-5 flex items-center gap-2">
-              <span className="rounded-full border border-racing bg-racing px-3 py-1 text-[9px] uppercase tracking-[0.2em] text-racing">
+              <span className={`rounded-full border px-3 py-1 text-[9px] uppercase tracking-[0.2em] ${game === "cpm1" ? "border-racing bg-racing" : "border-blueprint bg-blueprint"}`}>
                 {game === "cpm1" ? "G1" : "G2"}
               </span>
               <span className="flex-1 h-px bg-border" />

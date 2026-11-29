@@ -9,6 +9,7 @@ import Link from "next/link";
 import { StoreShell } from "@/components/StoreShell";
 import { formatPrice, type VantaProduct } from "@/lib/store/client";
 import { approxStarsForCents } from "@/lib/store/pricing";
+import { productImageFrameClass } from "@/lib/store/catalogue";
 import { AccountNotice } from "@/components/AccountNotice";
 
 export function CategoryProductsClient({
@@ -75,7 +76,7 @@ export function CategoryProductsClient({
                   ) : null}
                   <Link
                     href={`/store/products/${p.id}`}
-                    className="block aspect-[4/5] overflow-hidden border-b border-border bg-secondary"
+                    className={`block ${productImageFrameClass(p.game ?? game)} overflow-hidden border-b border-border bg-secondary`}
                   >
                     {p.coverUrl ? (
                       <img

@@ -12,7 +12,7 @@ import type { VantaCategory, VantaProduct } from "@/lib/store/client";
 import { BackLink } from "@/components/ui/BackLink";
 import { formatPrice } from "@/lib/store/client";
 import { approxStarsForCents } from "@/lib/store/pricing";
-import { productsForCategory, sectionForCategory } from "@/lib/store/catalogue.ts";
+import { productsForCategory, sectionForCategory, productImageFrameClass } from "@/lib/store/catalogue.ts";
 
 export type SectionKey = "accounts" | "cars" | "services";
 
@@ -168,7 +168,7 @@ export function GameSectionList({
                       </span>
                     </div>
                   )}
-                  <div className="relative aspect-[4/5] w-full overflow-hidden border-b border-border bg-secondary">
+                  <div className={`relative ${productImageFrameClass(game)} w-full overflow-hidden border-b border-border bg-secondary`}>
                     {/* Only products whose image renders reach this list. */}
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     {/* object-contain: the whole poster shows, never cropped */}

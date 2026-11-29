@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { DownloadIcon } from "@/components/DownloadIcon";
 
 export type LightboxImage = {
   src: string;
@@ -92,15 +93,27 @@ export function ImageLightbox({
           {current + 1} / {images.length}
           {image.badge ? <span className="ml-3 text-white">{image.badge}</span> : null}
         </span>
-        <button
-          ref={closeRef}
-          type="button"
-          onClick={onClose}
-          aria-label="Close image viewer"
-          className="grid h-11 w-11 place-items-center rounded-full border border-white/25 bg-white/10 text-xl text-white transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-        >
-          ×
-        </button>
+        <div className="flex items-center gap-2">
+          <a
+            href={image.src}
+            download={image.src.split("/").pop() ?? "image"}
+            onClick={(event) => event.stopPropagation()}
+            aria-label="Download this image"
+            title="Download image"
+            className="grid h-11 w-11 place-items-center rounded-full border border-white/25 bg-white/10 text-white transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+          >
+            <DownloadIcon className="h-5 w-5" />
+          </a>
+          <button
+            ref={closeRef}
+            type="button"
+            onClick={onClose}
+            aria-label="Close image viewer"
+            className="grid h-11 w-11 place-items-center rounded-full border border-white/25 bg-white/10 text-xl text-white transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+          >
+            ×
+          </button>
+        </div>
       </div>
 
       {/* Stage — swipe here; tapping the image itself does nothing (no new tab, no close). */}

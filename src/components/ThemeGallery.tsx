@@ -9,7 +9,7 @@ const MODES: { id: ThemeMode; label: string }[] = [
 ];
 
 const GROUPS: { tone: ThemeTone; title: string; detail: string }[] = [
-  { tone: "single", title: "Single tone", detail: "One accent over neutral glass." },
+  { tone: "single", title: "Single tone", detail: "One accent family over its own tinted cabin." },
   { tone: "double", title: "Double tone", detail: "An accent plus a counterpoint." },
 ];
 
@@ -20,7 +20,7 @@ export function ThemeGallery() {
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="max-w-sm text-[12px] leading-relaxed text-ink-soft">
-          Surfaces stay neutral. Choose the cabin light and the accent pair.
+          Every theme repaints the whole cabin — backdrop, cards and ink, not just the accents.
         </p>
         <div
           className="inline-flex rounded-full p-1"
@@ -87,7 +87,7 @@ function PaletteCard({
   onSelect: () => void;
 }) {
   const colors = palette[mode];
-  const swatches = [colors.primary, colors.secondary];
+  const swatches = [colors.bg, colors.surface, colors.primary, colors.secondary];
   const hexes = `${colors.primary} · ${colors.secondary}`;
 
   return (

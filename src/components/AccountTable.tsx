@@ -158,7 +158,7 @@ export function AccountTable({
                     <button
                       type="button"
                       onClick={() => onBuySlot(account)}
-                      className="mt-1.5 inline-flex min-h-[24px] cursor-pointer items-center rounded-full font-sans text-[11px] font-medium text-racing border border-border bg-racing px-3 py-1 transition hover:bg-racing hover:text-primary-foreground hover:text-primary-foreground hover:border-primary"
+                      className="mt-1.5 inline-flex min-h-[24px] cursor-pointer items-center rounded-full font-sans text-[11px] font-medium text-primary-foreground border border-border bg-racing px-3 py-1 transition hover:bg-racing hover:text-primary-foreground hover:text-primary-foreground hover:border-primary"
                     >
                       + unlock 21st slot (100c)
                     </button>
@@ -360,7 +360,7 @@ function SortButton({
     <button
       type="button"
       onClick={onClick}
-      className={`inline-flex min-h-[24px] cursor-pointer items-center gap-1 rounded-full ${align === "right" ? "flex-row-reverse" : ""} ${active ? "text-racing border-racing bg-racing px-2 py-0.5" : "text-ink-soft border-border px-2 py-0.5"}`}
+      className={`inline-flex min-h-[24px] cursor-pointer items-center gap-1 rounded-full ${align === "right" ? "flex-row-reverse" : ""} ${active ? "text-primary-foreground border-racing bg-racing px-2 py-0.5" : "text-ink-soft border-border px-2 py-0.5"}`}
     >
       {label}
       <span

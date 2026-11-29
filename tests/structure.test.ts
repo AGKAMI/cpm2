@@ -263,4 +263,13 @@ describe("staged progress narration", () => {
     const modal = read("components/ImportModal.tsx");
     assert.ok(modal.includes("Creating accounts"), "fleet CSV import must narrate account creation");
   });
+
+  it("vanta admin form saves narrate save -> notify -> refresh", () => {
+    const admin = read("app/store/admin/page.tsx");
+    for (const setter of ["setProductSaveProgress", "setCategorySaveProgress", "setPromotionSaveProgress"]) {
+      assert.ok(admin.includes(setter), `${setter} must drive a staged save panel`);
+    }
+    assert.ok(admin.includes("Notifying customers"), "create flows must narrate the customer notification phase");
+    assert.ok(admin.includes("Refreshing catalogue"), "saves must narrate the catalogue refresh phase");
+  });
 });

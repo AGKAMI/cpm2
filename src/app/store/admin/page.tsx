@@ -236,6 +236,12 @@ export default function AdminPage() {
   const [editingPromotionId, setEditingPromotionId] = useState<number | null>(null);
   const [promotionForm, setPromotionForm] = useState<PromotionForm>(EMPTY_PROMOTION_FORM);
   const [promotionSaving, setPromotionSaving] = useState(false);
+  // Staged progress for the three form saves (save -> notify -> refresh).
+  // Steps are snapshotted at submit so a form reset mid-flight can't
+  // relabel the running phase. Null = idle.
+  const [productSaveProgress, setProductSaveProgress] = useState<{ step: number; steps: { label: string }[] } | null>(null);
+  const [categorySaveProgress, setCategorySaveProgress] = useState<{ step: number; steps: { label: string }[] } | null>(null);
+  const [promotionSaveProgress, setPromotionSaveProgress] = useState<{ step: number; steps: { label: string }[] } | null>(null);
   // Catalogue browsing: game separation, search, category and explicit sort.
   // The admin has hundreds of listings; a flat unordered list is unusable.
   const [catalogueGame, setCatalogueGame] = useState<GameFilter>("all");
@@ -476,6 +482,12 @@ export default function AdminPage() {
         setSaving(false);
         return;
       }
+      setProductSaveProgress({
+        step: 0,
+        steps: editingId
+          ? [{ label: "Saving product" }, { label: "Refreshing catalogue" }]
+          : [{ label: "Saving product" }, { label: "Notifying customers" }, { label: "Refreshing catalogue" }],
+      });
       try {
         const body = {
           game: v.game,
@@ -502,6 +514,7 @@ export default function AdminPage() {
           toast.success("Product updated.");
         } else {
           await vantaApi.createProduct(body);
+          setProductSaveProgress((p) => (p ? { ...p, step: 1 } : p));
           // Notify all customers about new vehicle
           await fetch("/api/store/admin/notifications", {
             method: "POST",
@@ -516,12 +529,14 @@ export default function AdminPage() {
           });
           toast.success("Product created.");
         }
+        setProductSaveProgress((p) => (p ? { ...p, step: editingId ? 1 : 2 } : p));
         resetForm();
         await load();
       } catch (err) {
         toast.error("Save failed.", err instanceof Error ? err.message : undefined);
       } finally {
         setSaving(false);
+        setProductSaveProgress(null);
       }
     };
 
@@ -542,6 +557,12 @@ export default function AdminPage() {
           return;
         }
         const v = validated.data;
+        setCategorySaveProgress({
+          step: 0,
+          steps: categoryConverterFile
+            ? [{ label: "Uploading image" }, { label: "Saving category" }, { label: "Refreshing catalogue" }]
+            : [{ label: "Saving category" }, { label: "Refreshing catalogue" }],
+        });
         let imageUrl = categoryForm.imageUrl;
         // Upload image if a new file was selected.
         if (categoryConverterFile) {
@@ -564,11 +585,13 @@ export default function AdminPage() {
             setCategoryConverterError(err instanceof Error ? err.message : "Failed to upload image.");
             setCategorySaving(false);
             setCategoryConverterUploading(false);
+            setCategorySaveProgress(null);
             return;
           } finally {
             setCategoryConverterUploading(false);
           }
         }
+        setCategorySaveProgress((p) => (p ? { ...p, step: categoryConverterFile ? 1 : 0 } : p));
         try {
           if (editingCategoryId) {
             await vantaApi.updateCategory(editingCategoryId, {
@@ -591,6 +614,7 @@ export default function AdminPage() {
             });
             setMsg("Category created.");
           }
+          setCategorySaveProgress((p) => (p ? { ...p, step: categoryConverterFile ? 2 : 1 } : p));
           resetCategoryForm();
           setEditingCategoryId(null);
           await load();
@@ -601,6 +625,7 @@ export default function AdminPage() {
           );
         } finally {
           setCategorySaving(false);
+          setCategorySaveProgress(null);
         }
       };
 
@@ -667,6 +692,12 @@ export default function AdminPage() {
         setPromotionSaving(false);
         return;
       }
+      setPromotionSaveProgress({
+        step: 0,
+        steps: editingPromotionId
+          ? [{ label: "Saving promotion" }, { label: "Refreshing catalogue" }]
+          : [{ label: "Saving promotion" }, { label: "Notifying customers" }, { label: "Refreshing catalogue" }],
+      });
       try {
         const body = {
           game: v.game,
@@ -689,6 +720,7 @@ export default function AdminPage() {
           await vantaApi.updatePromotion(editingPromotionId, body);
         } else {
           await vantaApi.createPromotion(body);
+          setPromotionSaveProgress((p) => (p ? { ...p, step: 1 } : p));
           // Notify all customers about new promotion
           await fetch("/api/store/admin/notifications", {
             method: "POST",
@@ -702,6 +734,7 @@ export default function AdminPage() {
             }),
           });
         }
+        setPromotionSaveProgress((p) => (p ? { ...p, step: editingPromotionId ? 1 : 2 } : p));
         setMsg(editingPromotionId ? "Promotion updated." : "Promotion created.");
         resetPromotionForm();
         await load();
@@ -712,6 +745,7 @@ export default function AdminPage() {
         );
       } finally {
         setPromotionSaving(false);
+        setPromotionSaveProgress(null);
       }
     };
 
@@ -1017,6 +1051,9 @@ export default function AdminPage() {
                   </div>
                 )}
               </Field>
+              {categorySaveProgress && (
+                <StagedProgress variant="vanta" className="mb-3" steps={categorySaveProgress.steps} current={categorySaveProgress.step} />
+              )}
               <div className="flex gap-2">
                 <Button
                               variant="primary"
@@ -1346,6 +1383,9 @@ export default function AdminPage() {
                       className="w-full border border-input bg-background px-3 py-2 rounded-md text-sm text-foreground"
                     />
                   </Field>
+                  {promotionSaveProgress && (
+                    <StagedProgress variant="vanta" className="mb-3" steps={promotionSaveProgress.steps} current={promotionSaveProgress.step} />
+                  )}
                   <div className="flex flex-col gap-2">
                                       <Button
                                         type="submit"
@@ -1889,6 +1929,9 @@ export default function AdminPage() {
               <span className="text-base font-bold text-foreground">Visible to customers</span>
             </label>
           </Field>
+          {productSaveProgress && (
+            <StagedProgress variant="vanta" className="mb-3" steps={productSaveProgress.steps} current={productSaveProgress.step} />
+          )}
           <div className="flex flex-col gap-2">
                                 <Button
                                   type="submit"

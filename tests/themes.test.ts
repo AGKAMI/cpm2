@@ -147,6 +147,24 @@ describe("theme palettes", () => {
           `globals.css ${palette.id} daylight --color-${tokenName} (${dayValue}) drifted from picker ${palette.paper[roleName]}`,
         );
       }
+      // The cabin neutrals are part of the theme, not shared trim: each
+      // palette block must carry the same tinted ramp the picker previews.
+      const neutralRole = { bg: "paper", surface: "paper-raised", ink: "ink" } as const;
+      for (const field of Object.keys(neutralRole) as (keyof typeof neutralRole)[]) {
+        const tokenName = neutralRole[field];
+        const nightValue = nightTokens.get(tokenName);
+        assert.ok(nightValue, `globals.css night ${palette.id} missing --color-${tokenName}`);
+        assert.ok(
+          hexClose(nightValue, palette.night[field]),
+          `globals.css ${palette.id} night --color-${tokenName} (${nightValue}) drifted from picker ${palette.night[field]}`,
+        );
+        const dayValue = dayTokens.get(tokenName);
+        assert.ok(dayValue, `globals.css daylight ${palette.id} missing --color-${tokenName}`);
+        assert.ok(
+          hexClose(dayValue, palette.paper[field]),
+          `globals.css ${palette.id} daylight --color-${tokenName} (${dayValue}) drifted from picker ${palette.paper[field]}`,
+        );
+      }
     }
   });
 
@@ -236,6 +254,42 @@ describe("theme palettes", () => {
           lightOf(value) >= 0.45,
           `${palette.id} night --color-${tokenName} (${value}) is too dark to read as an accent on the night background`,
         );
+      }
+    }
+  });
+
+  it("repaints the whole cabin per theme, at readable contrast", () => {
+    // A theme that only moves accent tokens is a trim package. Every
+    // palette must bring its own backdrop (all nine distinct per mode),
+    // cards that lift off it, and ink + accents that stay readable on it.
+    const luminance = (hex: string): number => {
+      const ch = [1, 3, 5]
+        .map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+        .map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+    };
+    const contrast = (a: string, b: string): number => {
+      const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+      return (hi + 0.05) / (lo + 0.05);
+    };
+    for (const mode of ["night", "paper"] as const) {
+      const backdrops = new Set(PALETTES.map((palette) => palette[mode].bg));
+      assert.equal(backdrops.size, PALETTES.length, `${mode} backdrops must differ per palette`);
+    }
+    for (const palette of PALETTES) {
+      for (const mode of ["night", "paper"] as const) {
+        const colors = palette[mode];
+        assert.notEqual(colors.surface, colors.bg, `${palette.id} ${mode} cards must lift off the backdrop`);
+        assert.ok(
+          contrast(colors.ink, colors.bg) >= 7,
+          `${palette.id} ${mode} ink on backdrop contrast ${contrast(colors.ink, colors.bg).toFixed(1)} < 7`,
+        );
+        for (const accent of [colors.primary, colors.secondary]) {
+          assert.ok(
+            contrast(accent, colors.bg) >= 3,
+            `${palette.id} ${mode} accent ${accent} on backdrop ${colors.bg} contrast ${contrast(accent, colors.bg).toFixed(1)} < 3`,
+          );
+        }
       }
     }
   });

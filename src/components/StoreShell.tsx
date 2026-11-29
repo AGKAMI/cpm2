@@ -12,7 +12,6 @@ import { LucideIcon } from "lucide-react";
 import { Home, List, ShoppingCart } from "lucide-react";
 
 import { NotificationBell } from "@/components/NotificationBell";
-import { HubIdentity } from "@/components/HubIdentity";
 import { FleetProvider } from "@/components/FleetProvider";
 import { vantaApi } from "@/lib/store/client";
 import { useTheme } from "@/hooks/useTheme";
@@ -198,48 +197,21 @@ export function StoreShell({ children, dock }: StoreShellProps) {
       return pathname === t.href || pathname.startsWith(`${t.href}/`);
     })?.key;
 
-  // The identity header persists everywhere EXCEPT profile / admin / owner,
-  // which get the brand header with a back action. The wallet deliberately
-  // does NOT live in the header — it has its own page (/store/wallet),
-  // reached from the profile's wallet card.
-  const homeHeader = !(
-    pathname?.startsWith("/store/profile") ||
-    pathname?.startsWith("/store/admin") ||
-    pathname?.startsWith("/store/owner")
-  );
+  // ONE header for every store page: the brand header (app selection +
+  // Vanta Garage brand on the left; theme, notifications and cart on the
+  // right). The wallet does NOT live in the header — it has its own page
+  // (/store/wallet), reached from the profile's wallet card.
 
   return (
     <div className="relative min-h-screen bg-background">
       <FleetProvider>
         <>
           <header
-            className={
-              homeHeader
-                ? "sticky top-0 z-30 border-b border-border px-4 pt-3 pb-3 sm:px-6"
-                : "sticky top-0 z-30 border-b border-border shadow-sm px-4 pt-3 pb-3 sm:px-6"
-            }
+            className="sticky top-0 z-30 border-b border-border shadow-sm px-4 pt-3 pb-3 sm:px-6"
             style={{ backgroundColor: "var(--background)" }}
           >
             {/* The one global header, owned HERE so a header change applies
                 to every page. Pages never render their own. */}
-            {homeHeader ? (
-              /* The identity header persists on every store page except
-                 profile, admin and owner: greeting + real profile +
-                 notifications. */
-              <div className="flex items-center gap-3">
-                <HubIdentity />
-                <NotificationBell />
-                {/* Cart stays a HEADER action — it's only the bottom nav that
-                    drops it */}
-                <Link
-                  href="/store/cart"
-                  aria-label="Cart"
-                  className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-border bg-secondary text-foreground transition-colors hover:border-primary/60"
-                >
-                  <ShoppingCart className="h-5 w-5" />
-                </Link>
-              </div>
-            ) : (
             <div className="relative flex items-center justify-between gap-2">
               {/* LEFT — leave the store, then the brand */}
               <div className="flex items-center gap-2 shrink-0">
@@ -342,8 +314,7 @@ export function StoreShell({ children, dock }: StoreShellProps) {
                 <ShoppingCart className="h-5 w-5" />
               </Link>
             </div>
-          </div>
-          )}
+            </div>
         </header>
         <main
           id="store-main"

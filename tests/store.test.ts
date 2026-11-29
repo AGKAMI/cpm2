@@ -345,6 +345,24 @@ describe("catalogue · category section routing", () => {
   });
 });
 
+describe("catalogue · product image frames", () => {
+  it("hardcodes each game's frame to its own image size", async () => {
+    const { productImageFrameClass, productImageSize, PRODUCT_IMAGE_SIZE } = await import("../src/lib/store/catalogue.ts");
+    // CPM1 images are 1080×1080; CPM2 images are 2096×1168. The frame IS
+    // the image's shape, so previews are never cropped or letterboxed.
+    assert.deepEqual(PRODUCT_IMAGE_SIZE, {
+      cpm1: { width: 1080, height: 1080 },
+      cpm2: { width: 2096, height: 1168 },
+    });
+    assert.equal(productImageFrameClass("cpm1"), "aspect-[1080/1080]");
+    assert.equal(productImageFrameClass("cpm2"), "aspect-[2096/1168]");
+    // Untagged products default to CPM2, exactly like the rest of the store.
+    assert.equal(productImageFrameClass(undefined), "aspect-[2096/1168]");
+    assert.deepEqual(productImageSize("cpm1"), { width: 1080, height: 1080 });
+    assert.deepEqual(productImageSize("cpm2"), { width: 2096, height: 1168 });
+  });
+});
+
 describe("admin partial updates", () => {
   it("does not apply defaults for fields the caller omitted", async () => {
     const { z } = await import("zod");

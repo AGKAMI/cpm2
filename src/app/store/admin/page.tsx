@@ -36,6 +36,7 @@ import {
 } from "@/lib/store/validation";
 import {
   filterAndSortCatalogue,
+  productImageFrameClass,
   type GameFilter,
 } from "@/lib/store/catalogue.ts";
 
@@ -416,6 +417,11 @@ export default function AdminPage() {
 
       setEditingId(p.id);
       setMsg(null);
+      // A previous create/upload session must not leak its preview into
+      // this edit — the form below shows THIS product's current image.
+      setProductConverterFile(null);
+      setProductConverterResult(null);
+      setProductConverterError(null);
 
       // Load existing media for the product so the image isn't lost on edit
       try {
@@ -747,6 +753,28 @@ export default function AdminPage() {
         await load();
       } catch (err) {
         setError(err instanceof Error ? err.message : "Failed to delete product.");
+      }
+    };
+
+    // Reveal is Hide's other half: hiding unpublished the product and
+    // zeroed its stock, so revealing republishes it and makes it available
+    // again — stock stays at 0 until the admin restocks via Edit (revealing
+    // must never invent units that may already be sold).
+    const handleReveal = async (p: VantaProduct) => {
+      setError(null);
+      try {
+        const scrollY = window.scrollY;
+        await vantaApi.updateProduct(p.id, {
+          isPublished: true,
+          availabilityState: "available",
+        });
+        setMsg(
+          `"${p.name}" is back on the store. Hiding zeroed its stock — edit it to restock.`,
+        );
+        await load();
+        window.scrollTo(0, scrollY);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Couldn't reveal product.");
       }
     };
 
@@ -1501,10 +1529,26 @@ export default function AdminPage() {
               </div>
             )}
             {productConverterError && <p className="text-xs text-destructive mt-1">{productConverterError}</p>}
-            {productConverterResult && (
+            {/* The preview PERSISTS: editing shows the product's current
+                image (framed at its game's card size, exactly as shoppers
+                see it); picking a new file swaps in the replacement. */}
+            {(productConverterResult || form.imageUrl) && (
               <div className="mt-3 border border-input rounded-md p-3 bg-background">
-                <img src={productConverterResult} alt="Preview" className="max-w-full max-h-48 rounded-md border border-border object-cover" />
-                <p className="text-[10px] text-ink-soft mt-2">Live preview from URL</p>
+                <div className={`relative w-full max-w-md overflow-hidden rounded-md border border-border bg-secondary ${productImageFrameClass(form.game)}`}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={productConverterResult ?? form.imageUrl}
+                    alt="Product image preview"
+                    className="absolute inset-0 h-full w-full object-contain"
+                  />
+                </div>
+                <p className="text-[10px] text-ink-soft mt-2">
+                  {productConverterResult
+                    ? "Preview of the new image — saving replaces the current one."
+                    : editingId
+                      ? "Current image — pick a file above to replace it, then save."
+                      : "Image preview."}
+                </p>
               </div>
             )}
           </Field>
@@ -1925,20 +1969,23 @@ export default function AdminPage() {
                       {catalogueRows.map((p) => (
                         <div
                           key={p.id}
-                          className="flex items-center justify-between gap-3 rounded-lg border border-border bg-background px-3 py-2"
+                          className="flex flex-col gap-2 rounded-lg border border-border bg-background px-3 py-2.5"
                         >
+                          {/* Name + meta get the FULL card width — the actions
+                              live on their own row below, so a long product
+                              name is never squeezed out by buttons. */}
                           <div className="min-w-0">
-                            <p className="text-sm font-bold text-foreground truncate">
+                            <p className="text-sm font-bold text-foreground break-words">
                               {p.name}
                               {!p.isPublished && (
                                 <span className="ml-2 text-[10px] uppercase tracking-wider text-muted-foreground font-bold">Hidden</span>
                               )}
                             </p>
-                            <p className="text-[10px] text-muted-foreground truncate">
+                            <p className="text-[10px] text-muted-foreground break-words">
                               {p.game === "cpm1" ? "CPM 1" : "CPM 2"} · #{p.id} · {p.cpm2CarCode ? `Car ${p.cpm2CarCode}` : "No car code"} · {formatPrice(p.basePriceCents, p.currency)} · {p.stockQuantity} in stock
                             </p>
                           </div>
-                          <div className="flex items-center gap-2 shrink-0">
+                          <div className="flex flex-wrap items-center gap-2">
                           <Button
                             variant="outline"
                             size="sm"
@@ -1949,21 +1996,32 @@ export default function AdminPage() {
                           >
                             Edit
                           </Button>
+                          {p.isPublished ? (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => void handleProductDelete(p.id)}
+                              aria-label={`Hide ${p.name}`}
+                            >
+                              Hide
+                            </Button>
+                          ) : (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => void handleReveal(p)}
+                              aria-label={`Reveal ${p.name}`}
+                              className="border-primary/60 font-bold text-primary hover:bg-primary/10"
+                            >
+                              Reveal
+                            </Button>
+                          )}
                           <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => void handleProductDelete(p.id)}
-                            aria-label={`Hide ${p.name}`}
-                            className="border-destructive/60 text-destructive hover:bg-destructive/10"
-                          >
-                            Hide
-                          </Button>
-                          <Button
-                            variant="outline"
+                            variant="destructive"
                             size="sm"
                             onClick={() => void handleProductPermanentDelete(p)}
                             aria-label={`Permanently delete ${p.name}`}
-                            className="border-destructive bg-destructive/10 font-bold text-destructive hover:bg-destructive hover:text-destructive-foreground"
+                            className="ml-auto font-bold"
                           >
                             Delete
                           </Button>

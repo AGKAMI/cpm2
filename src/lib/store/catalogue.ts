@@ -134,6 +134,28 @@ export function sectionForCategory(
   return best && best[1] > 0 ? best[0] : "cars";
 }
 
+/**
+ * Product image sizes, hardcoded per game (KAMI's catalogue rule): every
+ * CPM1 product image is 1080×1080 and every CPM2 product image is 2096×1168.
+ * Preview frames take the image's own proportions so the height is set by
+ * the image itself — with `object-contain` the picture then fills the frame
+ * exactly, never cropped and never floating in empty bands.
+ */
+export const PRODUCT_IMAGE_SIZE: Record<ProductGame, { width: number; height: number }> = {
+  cpm1: { width: 1080, height: 1080 },
+  cpm2: { width: 2096, height: 1168 },
+};
+
+/** Intrinsic pixel size of a game's product images (for next/image attrs). */
+export function productImageSize(game?: string | null): { width: number; height: number } {
+  return game === "cpm1" ? PRODUCT_IMAGE_SIZE.cpm1 : PRODUCT_IMAGE_SIZE.cpm2;
+}
+
+/** Tailwind frame class giving a product preview its game's image shape. */
+export function productImageFrameClass(game?: string | null): string {
+  return game === "cpm1" ? "aspect-[1080/1080]" : "aspect-[2096/1168]";
+}
+
 export type HubPromo = {
   id: number;
   discountPercent: number;

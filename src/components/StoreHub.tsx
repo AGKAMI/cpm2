@@ -19,7 +19,7 @@ import { useRouter } from "next/navigation";
 import type { VantaProduct, VantaCategory } from "@/lib/store/client";
 import { formatPrice } from "@/lib/store/client";
 import { approxStarsForCents } from "@/lib/store/pricing";
-import { sectionForCategory } from "@/lib/store/catalogue";
+import { sectionForCategory, productImageFrameClass } from "@/lib/store/catalogue";
 import { Modal } from "@/components/ui/Modal";
 
 /** The hub is NOT a shop window, so it does not take StoreHomeData -- it needs
@@ -373,7 +373,7 @@ export function StoreHub({ products, categories }: StoreHubData) {
                         Promoted
                       </span>
                     </div>
-                    <div className="aspect-[4/5] w-full overflow-hidden border-b border-border bg-secondary">
+                    <div className={`${productImageFrameClass(p.game)} w-full overflow-hidden border-b border-border bg-secondary`}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={p.coverUrl ?? ""}

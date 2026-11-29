@@ -10,6 +10,7 @@ import { AccountNotice } from "@/components/AccountNotice";
 import { PageHeading } from "@/components/PageHeading";
 import { Button } from "@/components/ui/Button";
 import { addToCartLocal } from "@/lib/store/cart-client";
+import { productImageFrameClass, productImageSize } from "@/lib/store/catalogue";
 import { ProductSkeleton } from "@/components/skeleton";
 import { CartPlusIcon } from "@/components/ui/icons";
 import { StarIcon } from "@/components/StarIcon";
@@ -149,11 +150,12 @@ export function ProductPageClient({
 
       {/* Hero image carousel */}
       <section className="mb-6 px-4">
-        {/* object-contain in a 16:9 frame shows the product's art in FULL —
-            the old fixed tall frame + object-cover cropped the poster's sides. */}
+        {/* The frame takes the product's own game image size (CPM1 square,
+            CPM2 2096×1168), so object-contain shows the art in FULL at its
+            natural height — no crop, no letterbox bands. */}
         <div
           ref={carouselRef}
-          className="relative aspect-video rounded-[28px] overflow-hidden border border-border bg-secondary"
+          className={`relative ${productImageFrameClass(product.game)} rounded-[28px] overflow-hidden border border-border bg-secondary`}
         >
           <div
             className="flex transition-transform duration-500 ease-in-out"
@@ -168,8 +170,8 @@ export function ProductPageClient({
                     src={product.coverUrl}
                     alt={product.name}
                     className={`h-full w-full object-contain ${product.stockQuantity === 0 ? "out-of-stock-media" : ""}`}
-                    width={1200}
-                    height={1500}
+                    width={productImageSize(product.game).width}
+                    height={productImageSize(product.game).height}
                     sizes="(max-width: 768px) 100vw, 900px"
                     style={{ objectFit: "contain" }}
                   />
@@ -188,8 +190,8 @@ export function ProductPageClient({
                   className={`h-full w-full object-contain ${product.stockQuantity === 0 ? "out-of-stock-media" : ""}`}
                   loading={i === 0 ? "eager" : "lazy"}
                   priority={i === 0}
-                  width={1200}
-                  height={1500}
+                  width={productImageSize(product.game).width}
+                  height={productImageSize(product.game).height}
                   sizes="(max-width: 768px) 100vw, 900px"
                   style={{ objectFit: "contain" }}
                 />

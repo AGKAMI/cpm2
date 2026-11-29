@@ -305,6 +305,46 @@ describe("payfast · shared signature", () => {
   });
 });
 
+describe("catalogue · category section routing", () => {
+  it("routes a category to the section its visible products live in", async () => {
+    const { sectionForCategory } = await import("../src/lib/store/catalogue.ts");
+    const mods = { id: 18, game: "cpm1" as const };
+    const cars = { id: 7, game: "cpm2" as const };
+    const accounts = { id: 19, game: "cpm1" as const };
+    const products = [
+      // Mods are services — the /cars section filter removes them, so the
+      // category must link to /services or it lands on an empty page.
+      { id: 1, categoryId: 18, game: "cpm1" as const, kind: "service", coverUrl: "https://x/1.png" },
+      { id: 2, categoryId: 18, game: "cpm1" as const, kind: "service", coverUrl: "https://x/2.png" },
+      { id: 3, categoryId: 7, game: "cpm2" as const, kind: "car", coverUrl: "https://x/3.png" },
+      { id: 4, categoryId: 19, game: "cpm1" as const, kind: "account", coverUrl: "https://x/4.png" },
+    ];
+    assert.equal(sectionForCategory(products, mods), "services");
+    assert.equal(sectionForCategory(products, cars), "cars");
+    assert.equal(sectionForCategory(products, accounts), "accounts");
+  });
+
+  it("never counts imageless, unpublished or wrong-game products, and defaults to cars", async () => {
+    const { sectionForCategory, sectionForKind } = await import("../src/lib/store/catalogue.ts");
+    const mods = { id: 18, game: "cpm1" as const };
+    const products = [
+      // Imageless service: hidden on listings, so it must not pull the
+      // category link into /services.
+      { id: 1, categoryId: 18, game: "cpm1" as const, kind: "service", coverUrl: null },
+      // Unpublished service: not on the storefront at all.
+      { id: 2, categoryId: 18, game: "cpm1" as const, kind: "service", coverUrl: "https://x/2.png", isPublished: false },
+      // Same category id shape but the other game: never leaks across.
+      { id: 3, categoryId: 18, game: "cpm2" as const, kind: "service", coverUrl: "https://x/3.png" },
+    ];
+    assert.equal(sectionForCategory(products, mods), "cars");
+    assert.equal(sectionForCategory([], mods), "cars");
+    assert.equal(sectionForKind("account"), "accounts");
+    assert.equal(sectionForKind("service"), "services");
+    assert.equal(sectionForKind("car"), "cars");
+    assert.equal(sectionForKind(undefined), "cars");
+  });
+});
+
 describe("admin partial updates", () => {
   it("does not apply defaults for fields the caller omitted", async () => {
     const { z } = await import("zod");

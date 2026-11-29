@@ -12,7 +12,7 @@ import type { VantaCategory, VantaProduct } from "@/lib/store/client";
 import { BackLink } from "@/components/ui/BackLink";
 import { formatPrice } from "@/lib/store/client";
 import { approxStarsForCents } from "@/lib/store/pricing";
-import { productsForCategory } from "@/lib/store/catalogue.ts";
+import { productsForCategory, sectionForCategory } from "@/lib/store/catalogue.ts";
 
 export type SectionKey = "accounts" | "cars" | "services";
 
@@ -104,7 +104,7 @@ export function GameSectionList({
           {categories.map((cat) => (
             <Link
               key={cat.id}
-              href={`/store/${game}/${section}?category=${encodeURIComponent(cat.slug)}`}
+              href={`/store/${game}/${sectionForCategory(products, cat)}?category=${encodeURIComponent(cat.slug)}`}
               className={`rounded-full border px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider ${
                 activeCategorySlug === cat.slug
                   ? "border-primary bg-primary/10 text-foreground"

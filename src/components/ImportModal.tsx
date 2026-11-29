@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
+import { StagedProgress } from "@/components/ui/StagedProgress";
 import { LIMITS } from "@/lib/constants";
 import type { ImportReport } from "@/lib/types";
 
@@ -27,6 +28,7 @@ export function ImportModal({ open, busy, onClose, onImport }: ImportModalProps)
   const [report, setReport] = useState<ImportReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
+  const [importStage, setImportStage] = useState(0);
 
   function reset() {
     setCsv("");
@@ -43,7 +45,9 @@ export function ImportModal({ open, busy, onClose, onImport }: ImportModalProps)
     if (importing) return;
     setError(null);
     setImporting(true);
+    setImportStage(0);
     try {
+      setImportStage(1);
       const result = await onImport(csv);
       setReport(result);
       setCsv("");
@@ -85,6 +89,16 @@ export function ImportModal({ open, busy, onClose, onImport }: ImportModalProps)
       }
     >
       <div className="flex flex-col gap-3">
+        {importing && (
+          <StagedProgress
+            variant="fleet"
+            steps={[
+              { label: "Reading rows", detail: `${rowCount} row${rowCount === 1 ? "" : "s"} found` },
+              { label: "Creating accounts" },
+            ]}
+            current={importStage}
+          />
+        )}
         {report ? (
           <div className="flex flex-col gap-2">
             <p className="label-caps">Import complete</p>

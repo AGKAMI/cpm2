@@ -16,6 +16,7 @@ import { DownloadIcon } from "@/components/DownloadIcon";
 import { BackButton, BackLink } from "@/components/ui/BackLink";
 import { Button } from "@/components/ui/Button";
 import { Uploader } from "@/components/ui/Uploader";
+import { StagedProgress } from "@/components/ui/StagedProgress";
 import { useToast } from "@/components/ui/Toaster";
 import { LIMITS, GARAGE_RULES, formatNumber } from "@/lib/constants";
 
@@ -48,7 +49,16 @@ export default function AccountPage() {
     isCover: boolean;
     uploadedAt: string;
   }>>([]);
-  const [uploading, setUploading] = useState(false);
+  // Staged upload progress: which phase the pipeline is in (reading ->
+  // optimizing -> uploading -> linking), a human detail line, and a
+  // measured overall percent. Null = idle.
+  const [uploadProgress, setUploadProgress] = useState<{
+    step: number;
+    detail: string;
+    percent: number;
+    failed: boolean;
+  } | null>(null);
+  const uploading = uploadProgress !== null && !uploadProgress.failed;
   // In-app image viewer: tapping a photo opens it here (swipe/arrows to
   // move between photos) instead of kicking out to a new browser tab.
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
@@ -134,16 +144,43 @@ export default function AccountPage() {
       });
     };
 
+    const UPLOAD_STEPS = ["Reading images", "Optimizing images", "Uploading images", "Linking to account"];
+
     const handleUpload = async (files: FileList | null) => {
       if (!files || files.length === 0) return;
-      setUploading(true);
+      const total = files.length;
+      // One unit per image optimized, one per image uploaded, one for
+      // the final gallery link — a measured overall percent.
+      const totalUnits = total * 2 + 1;
+      let units = 0;
+      const percent = () => Math.round((units / totalUnits) * 100);
       const BATCH = 8;
+      setUploadProgress({
+        step: 0,
+        detail: `${total} image${total === 1 ? "" : "s"} selected`,
+        percent: 0,
+        failed: false,
+      });
       try {
         const compressed: File[] = [];
         for (let i = 0; i < files.length; i += 1) {
+          setUploadProgress({
+            step: 1,
+            detail: `Image ${i + 1} of ${total} — shrinking for storage`,
+            percent: percent(),
+            failed: false,
+          });
           compressed.push(await compressFile(files[i]));
+          units += 1;
         }
+        const batchCount = Math.ceil(compressed.length / BATCH);
         for (let start = 0; start < compressed.length; start += BATCH) {
+          setUploadProgress({
+            step: 2,
+            detail: `Batch ${start / BATCH + 1} of ${batchCount}`,
+            percent: percent(),
+            failed: false,
+          });
           const chunk = compressed.slice(start, start + BATCH);
           const formData = new FormData();
           for (const file of chunk) formData.append("files", file);
@@ -155,12 +192,21 @@ export default function AccountPage() {
             const err = await res.json().catch(() => ({}));
             toast.error("Upload failed", err.error?.message || `Could not upload images (batch ${start / BATCH + 1}).`);
           }
+          units += chunk.length;
         }
+        setUploadProgress({ step: 3, detail: "Updating your gallery", percent: percent(), failed: false });
         await fetchImages();
+        units += 1;
+        setUploadProgress({
+          step: UPLOAD_STEPS.length,
+          detail: `${total} image${total === 1 ? "" : "s"} added`,
+          percent: 100,
+          failed: false,
+        });
+        window.setTimeout(() => setUploadProgress(null), 1400);
       } catch {
         toast.error("Upload failed", "Something went wrong uploading images.");
-      } finally {
-        setUploading(false);
+        setUploadProgress((p) => (p ? { ...p, failed: true } : p));
       }
     };
 
@@ -314,12 +360,39 @@ export default function AccountPage() {
           multiple
           variant="fleet"
           disabled={uploading || archived}
-          busy={uploading ? "Uploading…" : null}
+          busy={
+            uploading && uploadProgress
+              ? `${UPLOAD_STEPS[Math.min(uploadProgress.step, UPLOAD_STEPS.length - 1)]}…`
+              : null
+          }
           label={archived ? "Uploads locked" : "Click to upload images"}
           onFiles={(files) => handleUpload(files)}
         />
         {archived && (
           <span className="text-[10px] text-ink-faint">archived — uploads locked</span>
+        )}
+        {uploadProgress && (
+          <StagedProgress
+            variant="fleet"
+            steps={UPLOAD_STEPS.map((label, i) => ({
+              label,
+              detail: i === uploadProgress.step || (i === UPLOAD_STEPS.length - 1 && uploadProgress.step >= UPLOAD_STEPS.length)
+                ? uploadProgress.detail
+                : undefined,
+            }))}
+            current={uploadProgress.step}
+            status={uploadProgress.failed ? "error" : uploadProgress.step >= UPLOAD_STEPS.length ? "done" : "running"}
+            percent={uploadProgress.percent}
+          />
+        )}
+        {uploadProgress?.failed && (
+          <button
+            type="button"
+            onClick={() => setUploadProgress(null)}
+            className="self-start text-[11px] font-medium text-ink-soft underline underline-offset-2 hover:text-ink"
+          >
+            Dismiss
+          </button>
         )}
       </div>
 

@@ -273,3 +273,95 @@ describe("staged progress narration", () => {
     assert.ok(admin.includes("Refreshing catalogue"), "saves must narrate the catalogue refresh phase");
   });
 });
+
+describe("mobile layout, eyebrow retirement and store gating", () => {
+  const read = (rel: string) => readFileSync(join(appDir, "..", rel), "utf8");
+  const globals = read("app/globals.css");
+
+  it("eyebrow treatment is retired: labels are plain, titles are fluid", () => {
+    const labelBlock = globals.slice(globals.indexOf(".label-caps {"), globals.indexOf(".label-caps {") + 300);
+    assert.ok(labelBlock.includes("text-transform: none"), "label-caps must not render as uppercase eyebrows");
+    assert.ok(!labelBlock.includes("letter-spacing: 0.14em"), "wide eyebrow tracking must be gone");
+    assert.ok(globals.includes("clamp(1.65rem, 6vw, 2.6rem)"), "display titles must scale down on phones instead of squeezing");
+    const toolbar = read("components/Toolbar.tsx");
+    assert.ok(!toolbar.includes("Search register</span>"), "toolbar controls carry no eyebrow labels");
+  });
+
+  it("product page shows the price once per panel, never in the heading", () => {
+    const page = read("components/ProductPageClient.tsx");
+    assert.ok(!page.includes("meta={`${formatPrice"), "the heading must not duplicate the price above the image");
+    assert.ok(!page.includes(">Price</span>"), "the purchase panel must not list Price and Total as duplicates");
+  });
+
+  it("profile login form resolves colours through theme tokens", () => {
+    const start = globals.indexOf("VANTA auth form");
+    const block = globals.slice(start, globals.indexOf("Hide native number-input spinners", start));
+    assert.ok(block.includes("var(--primary)"), "auth accents must follow the active theme");
+    assert.ok(block.includes("var(--foreground)"), "auth text must follow the active theme");
+    assert.ok(!block.includes("#ffe0a6"), "hardcoded gold must be gone from the auth form");
+    assert.ok(!block.includes("#000"), "hardcoded black card must be gone from the auth form");
+    const profile = read("components/ProfileClient.tsx");
+    assert.ok(!profile.includes("vanta-auth-grad"), "auth icons must not use the black/white gradient strokes");
+  });
+
+  it("role tag can actually sit on the avatar (no position override)", () => {
+    const shared = globals.slice(globals.indexOf(".role-owner,\n.role-admin,"), globals.indexOf("@keyframes roleShineSweep"));
+    assert.ok(!shared.includes("position: relative"), "the shared role rule must not knock the badge out of absolute placement");
+  });
+
+  it("telegram stars is only offered inside telegram", () => {
+    const init = read("lib/client-initdata.ts");
+    assert.ok(init.includes("export function isTelegramPlatform"), "a shared platform detector must exist");
+    const checkout = read("components/CheckoutClient.tsx");
+    assert.ok(checkout.includes("isTelegramPlatform()"), "checkout must detect the platform");
+    assert.ok(checkout.includes("onTelegram &&"), "the stars option must be gated on telegram");
+  });
+
+  it("eft review previews the proof in-app", () => {
+    const review = read("components/EftReviewClient.tsx");
+    assert.ok(review.includes("View proof"), "admins need an explicit view action for proofs");
+    assert.ok(review.includes("ImageLightbox"), "the proof preview must be the in-app viewer, not a new tab");
+    assert.ok(!review.includes("View proof of payment ↗"), "the old new-tab proof link must be gone");
+  });
+
+  it("buying is members-only: guests are gated at every buy surface", () => {
+    const gate = read("components/StoreAuthGate.tsx");
+    assert.ok(gate.includes("useStoreAuth"), "a shared store auth hook must exist");
+    assert.ok(gate.includes("SignInGate"), "a shared sign-in gate must exist");
+    for (const rel of [
+      "components/CheckoutClient.tsx",
+      "components/ProductPageClient.tsx",
+      "components/CategoryProductsClient.tsx",
+      "components/CartClient.tsx",
+      "app/store/cart/checkout/page.tsx",
+    ]) {
+      assert.ok(read(rel).includes("useStoreAuth"), `${rel} must check sign-in before buying`);
+    }
+  });
+
+  it("home page carries the identity + wallet header again", () => {
+    const hub = read("components/StoreHub.tsx");
+    assert.ok(hub.includes("<WalletHeader />"), "the hub must mount the identity/wallet header");
+    const header = read("components/WalletHeader.tsx");
+    assert.ok(header.includes("Logged in on"), "the platform line must be back");
+    assert.ok(header.includes("detectPlatform"), "the platform must come from the shared detector");
+    assert.ok(header.includes("Available balance"), "the wallet card must be back");
+    assert.ok(header.includes("StarIcon"), "stars must use the app SVG, never an emoji");
+  });
+
+  it("new products wear the metallic NEW tag on their images", () => {
+    const tag = read("components/NewTag.tsx");
+    assert.ok(tag.includes("metallic-gold"), "the NEW tag must be metallic");
+    assert.ok(tag.includes("NEW"), "the tag must say NEW");
+    for (const rel of ["components/GameSectionList.tsx", "components/CategoryProductsClient.tsx", "components/StoreHub.tsx"]) {
+      assert.ok(read(rel).includes("p.isNew && <NewTag />"), `${rel} must overlay the tag on new products`);
+    }
+  });
+
+  it("notification broadcasts honour the opt-out and price drops fan out", () => {
+    const route = read("app/api/store/admin/notifications/route.ts");
+    assert.ok(route.includes("WHERE c.notifications_enabled = 1"), "broadcasts must only target opted-in customers");
+    const admin = read("app/store/admin/page.tsx");
+    assert.ok(admin.includes("Price drop:"), "putting a product on sale must notify like a new product");
+  });
+});

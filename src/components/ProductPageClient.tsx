@@ -2,7 +2,9 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useStoreAuth } from "@/components/StoreAuthGate";
 import { vantaApi, formatPrice, type VantaProduct } from "@/lib/store/client";
 import { approxStarsForCents } from "@/lib/store/pricing";
 import { StoreShell } from "@/components/StoreShell";
@@ -65,6 +67,14 @@ export function ProductPageClient({
   const [loading, setLoading] = useState(true);
   const [activeImage, setActiveImage] = useState(0);
   const [checkoutBusy, setCheckoutBusy] = useState(false);
+  // Buying is members-only (user request): guests browse, accounts buy.
+  const authed = useStoreAuth();
+  const router = useRouter();
+  const requireAuth = useCallback((): boolean => {
+    if (authed === true) return true;
+    router.push("/store/profile");
+    return false;
+  }, [authed, router]);
   const [carouselWidth, setCarouselWidth] = useState(0);
   const [cartAdded, setCartAdded] = useState(false);
   const cartAddTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -137,16 +147,10 @@ export function ProductPageClient({
 
   return (
     <StoreShell>
-      <PageHeading
-        folio="01"
-        title={product.name}
-        meta={`${formatPrice(product.basePriceCents, product.currency)}${
-          (product.promoStarsPrice ?? product.starsPrice ?? approxStarsForCents(product.basePriceCents))
-            ? ` (${product.promoStarsPrice ?? product.starsPrice ?? approxStarsForCents(product.basePriceCents)} stars)`
-            : ""
-        }`}
-        backHref="/store"
-      />
+      {/* No price in the heading: it already sits in the details panel
+          and the purchase panel below the image — a third copy above
+          the image was pure eyebrow duplication (user request). */}
+      <PageHeading folio="01" title={product.name} backHref="/store" />
 
       {/* Hero image carousel */}
       <section className="mb-6 px-4">
@@ -311,7 +315,7 @@ export function ProductPageClient({
 
           {product.description && (
             <section className="panel rounded-xl border border-border p-6">
-              <h3 className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground mb-3">Description</h3>
+              <h3 className="text-sm font-semibold text-foreground mb-3">Description</h3>
               <p className="text-sm leading-relaxed text-ink-soft">{product.description}</p>
             </section>
           )}
@@ -323,7 +327,7 @@ export function ProductPageClient({
             className="panel rounded-xl border border-border p-6 sticky sm:top-6"
             style={{ position: "sticky", bottom: "1rem", top: "auto" }}
           >
-            <h3 className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground mb-4">
+            <h3 className="text-sm font-semibold text-foreground mb-4">
               Purchase
             </h3>
             <div className="space-y-3">
@@ -332,10 +336,6 @@ export function ProductPageClient({
                   {product.kind === "account" ? "Account" : "Vehicle"}
                 </span>
                 <span className="text-sm font-medium text-foreground">{product.name}</span>
-              </div>
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="text-xs text-muted-foreground">Price</span>
-                <span className="text-lg font-bold text-primary">{formatPrice(displayPriceCents, product.currency)}</span>
               </div>
               <div className="flex items-baseline justify-between gap-2 pt-3 border-t border-border">
                 <span className="text-xs text-muted-foreground">Total</span>
@@ -356,7 +356,13 @@ export function ProductPageClient({
                 Sold out
               </Button>
             ) : (
-              <Link href={`/store/checkout/${product.id}`} className="block w-full">
+              <Link
+                href={`/store/checkout/${product.id}`}
+                className="block w-full"
+                onClick={(e) => {
+                  if (!requireAuth()) e.preventDefault();
+                }}
+              >
                 <Button
                   variant="primary"
                   className="w-full h-12 text-lg font-bold"
@@ -373,6 +379,7 @@ export function ProductPageClient({
                 e.preventDefault();
                 e.stopPropagation();
                 if (product.stockQuantity === 0 || checkoutBusy) return;
+                if (!requireAuth()) return;
                 if (cartAddTimer.current) clearTimeout(cartAddTimer.current);
                 void addToCartLocal(product.id, 1);
                 setCartAdded(true);

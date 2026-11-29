@@ -511,6 +511,29 @@ export default function AdminPage() {
         };
         if (editingId) {
           await vantaApi.updateProduct(editingId, body);
+          // A price drop is a marketing event too (user request): fan it
+          // out on the same rails as a new product — in-app bell,
+          // Telegram DMs and the WhatsApp newsletter — but only when the
+          // product newly goes on sale or the discount deepens, never
+          // on unrelated edits.
+          const before = products.find((p) => p.id === editingId);
+          const wasDiscounted = (before?.discountPercent ?? 0) > 0 || Boolean(before?.isSale);
+          const nowDiscounted = body.discountPercent > 0 || body.isSale;
+          const deepened = body.discountPercent > (before?.discountPercent ?? 0);
+          if (nowDiscounted && (!wasDiscounted || deepened)) {
+            const newPriceCents = Math.round((body.basePriceCents * (100 - body.discountPercent)) / 100);
+            await fetch("/api/store/admin/notifications", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              credentials: "include",
+              body: JSON.stringify({
+                title: `Price drop: ${body.name}`,
+                message: `${body.name} just dropped to R ${(newPriceCents / 100).toFixed(2)}${body.discountPercent ? ` (${body.discountPercent}% off)` : ""}. Grab it in the store!`,
+                type: "promotion",
+                imageUrl: body.imageUrl ?? undefined,
+              }),
+            });
+          }
           toast.success("Product updated.");
         } else {
           await vantaApi.createProduct(body);

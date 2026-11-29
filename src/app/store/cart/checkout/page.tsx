@@ -17,8 +17,11 @@ import { StoreShell } from "@/components/StoreShell";
 import { PageHeading } from "@/components/PageHeading";
 import { Button } from "@/components/ui/Button";
 import { vantaApi, rememberOrderAccess } from "@/lib/store/client";
+import { SignInGate, useStoreAuth } from "@/components/StoreAuthGate";
 
 export default function CartCheckoutPage() {
+  // Members-only (user request): never auto-submit a guest order.
+  const authed = useStoreAuth();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>("");
   const [playerId, setPlayerId] = useState("");
@@ -38,6 +41,7 @@ export default function CartCheckoutPage() {
   }, []);
 
   const submit = useCallback(async () => {
+    if (authed !== true) return;
     const pid = playerId.trim();
     const name = inGameName.trim();
 
@@ -72,7 +76,7 @@ export default function CartCheckoutPage() {
     } finally {
       setBusy(false);
     }
-  }, [playerId, inGameName, paymentMethod]);
+  }, [playerId, inGameName, paymentMethod, authed]);
 
   useEffect(() => {
     // Only auto-submit when landed here from the cart page (marker set). Wait
@@ -85,15 +89,20 @@ export default function CartCheckoutPage() {
       typeof window !== "undefined"
         ? window.localStorage.getItem("vanta_bulk_cart")
         : null;
-    if (marker === "1" && !autoFired.current && playerId.trim() && inGameName.trim()) {
+    if (authed === true && marker === "1" && !autoFired.current && playerId.trim() && inGameName.trim()) {
       autoFired.current = true;
       void submit();
     }
-  }, [playerId, inGameName, submit]);
+  }, [playerId, inGameName, submit, authed]);
 
   return (
     <StoreShell>
       <PageHeading folio="05" title="Checkout cart" backHref="/store/cart" />
+      {authed === false ? (
+        <div className="px-4 sm:px-6 py-8">
+          <SignInGate what="check out" />
+        </div>
+      ) : (
       <div className="px-4 sm:px-6 py-8">
         {error && (
           <div className="rounded-md border border-destructive bg-background px-4 py-3 text-xs text-destructive mb-6">
@@ -127,6 +136,7 @@ export default function CartCheckoutPage() {
           </div>
         )}
       </div>
+      )}
     </StoreShell>
   );
 }

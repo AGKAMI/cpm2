@@ -192,6 +192,53 @@ describe("theme palettes", () => {
     );
   });
 
+  it("makes double-tone palettes visibly two-hued and single-tone ones one-hued", () => {
+    // A palette can be wired correctly and still LOOK single-tone if its
+    // two accents sit a few degrees apart on the hue wheel (Neon night was
+    // blue 260 vs blue 250; Monaco night set every accent to the same
+    // near-black). Lock the visible difference, not just the plumbing:
+    // doubles must split hues by >= 40 degrees in BOTH modes, singles must
+    // keep their counterpoint inside the primary's hue family (<= 30).
+    const hueOf = (oklch: string) => Number(oklch.match(OKLCH)![3]);
+    const lightOf = (oklch: string) => Number(oklch.match(OKLCH)![1]);
+    const hueDistance = (a: number, b: number) => {
+      const d = Math.abs(a - b) % 360;
+      return d > 180 ? 360 - d : d;
+    };
+    for (const palette of PALETTES) {
+      for (const [mode, body] of [
+        ["night", nightBlock(palette.id)],
+        ["daylight", dayBlock(palette.id)],
+      ] as const) {
+        const block = tokens(body);
+        const racing = block.get("racing")!;
+        const blueprint = block.get("blueprint")!;
+        const distance = hueDistance(hueOf(racing), hueOf(blueprint));
+        if (palette.tone === "double") {
+          assert.ok(
+            distance >= 40,
+            `${palette.id} ${mode} is labelled double-tone but its accents are only ${distance}deg apart (racing ${racing} vs blueprint ${blueprint})`,
+          );
+        } else {
+          assert.ok(
+            distance <= 30,
+            `${palette.id} ${mode} is labelled single-tone but its counterpoint sits ${distance}deg from the primary (racing ${racing} vs blueprint ${blueprint})`,
+          );
+        }
+      }
+      // Night accents must be light enough to see on the near-black night
+      // background (Monaco night shipped at lightness 0.2 — invisible).
+      const night = tokens(nightBlock(palette.id));
+      for (const tokenName of ["racing", "blueprint"]) {
+        const value = night.get(tokenName)!;
+        assert.ok(
+          lightOf(value) >= 0.45,
+          `${palette.id} night --color-${tokenName} (${value}) is too dark to read as an accent on the night background`,
+        );
+      }
+    }
+  });
+
   it("removes the old green accent from the stylesheet", () => {
     for (const color of ["#74f0b4", "#2fbf82", "#0a7a4e", "#08603d", "#d8ffe8", "#baffd9"]) {
       assert.ok(!css.toLowerCase().includes(color), `old green ${color} still in globals.css`);

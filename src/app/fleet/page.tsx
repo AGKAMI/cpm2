@@ -26,7 +26,7 @@ export default function FleetIndexPage() {
           <Link
             key={game}
             href={`/fleet/${game}`}
-            className="panel animate-rise group rounded-[24px] p-6 sm:p-8 hover:border-primary hover:text-primary-foreground hover:border-racing transition-all duration-300 ease-out border border-border"
+            className={`panel animate-rise group rounded-[24px] p-6 sm:p-8 transition-all duration-300 ease-out border border-border ${game === "cpm1" ? "hover:border-primary" : "hover:border-blueprint"}`}
           >
             <div className="flex items-baseline justify-between gap-3">
               <span className="panel-title text-ink">{GAME_LABELS[game]}</span>

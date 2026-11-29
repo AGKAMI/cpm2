@@ -457,7 +457,7 @@
   --ring: oklch(0.516 0.110 30.0);
   --color-racing: oklch(0.516 0.110 30.0);
   --color-racing-deep: oklch(0.450 0.086 27.0);
-  --color-blueprint: oklch(0.504 0.178 84.0);
+  --color-blueprint: oklch(0.50 0.15 35);
 }
 [data-palette="crimson"] {
   --primary: oklch(0.695 0.196 18.5);
@@ -485,14 +485,17 @@
   --ring: oklch(0.510 0.105 217.0);
   --color-racing: oklch(0.510 0.105 217.0);
   --color-racing-deep: oklch(0.428 0.086 219.0);
-  --color-blueprint: oklch(0.458 0.270 168.0);
+  --color-blueprint: oklch(0.55 0.09 240);
 }
+/* Monaco night is red + cream like its note says. It used to set every
+   accent token to the same near-black oklch(0.2 0.01 262), which made
+   tone 1 invisible on the night background and tone 2 non-existent. */
 [data-palette="monaco"] {
-  --primary: oklch(0.2 0.01 262);
-  --ring: oklch(0.2 0.01 262);
-  --color-racing: oklch(0.2 0.01 262);
-  --color-racing-deep: oklch(0.2 0.01 262);
-  --color-blueprint: oklch(0.2 0.01 262);
+  --primary: oklch(0.66 0.21 22);
+  --ring: oklch(0.66 0.21 22);
+  --color-racing: oklch(0.66 0.21 22);
+  --color-racing-deep: oklch(0.52 0.19 20);
+  --color-blueprint: oklch(0.92 0.05 85);
 }
 [data-theme="paper"][data-palette="monaco"] {
   --primary: oklch(0.530 0.294 339.0);
@@ -506,7 +509,7 @@
   --ring: oklch(0.85 0.15 85);
   --color-racing: oklch(0.85 0.15 85);
   --color-racing-deep: oklch(0.7 0.13 80);
-  --color-blueprint: oklch(0.7 0.1 75);
+  --color-blueprint: oklch(0.82 0.12 200);
 }
 [data-theme="paper"][data-palette="solar"] {
   --primary: oklch(0.516 0.130 16.0);
@@ -516,11 +519,11 @@
   --color-blueprint: oklch(0.460 0.246 167.0);
 }
 [data-palette="neon"] {
-  --primary: oklch(0.7 0.2 260);
-  --ring: oklch(0.7 0.2 260);
-  --color-racing: oklch(0.7 0.2 260);
-  --color-racing-deep: oklch(0.55 0.18 255);
-  --color-blueprint: oklch(0.6 0.15 250);
+  --primary: oklch(0.68 0.26 335);
+  --ring: oklch(0.68 0.26 335);
+  --color-racing: oklch(0.68 0.26 335);
+  --color-racing-deep: oklch(0.55 0.23 335);
+  --color-blueprint: oklch(0.85 0.13 195);
 }
 [data-theme="paper"][data-palette="neon"] {
   --primary: oklch(0.510 0.390 322.0);
@@ -530,18 +533,18 @@
   --color-blueprint: oklch(0.460 0.260 163.0);
 }
 [data-palette="grandprix"] {
-  --primary: oklch(0.65 0.2 15);
-  --ring: oklch(0.65 0.2 15);
-  --color-racing: oklch(0.65 0.2 15);
-  --color-racing-deep: oklch(0.5 0.18 15);
-  --color-blueprint: oklch(0.6 0.15 10);
+  --primary: oklch(0.78 0.14 85);
+  --ring: oklch(0.78 0.14 85);
+  --color-racing: oklch(0.78 0.14 85);
+  --color-racing-deep: oklch(0.62 0.12 80);
+  --color-blueprint: oklch(0.50 0.17 12);
 }
 [data-theme="paper"][data-palette="grandprix"] {
   --primary: oklch(0.510 0.084 71.0);
   --ring: oklch(0.510 0.084 71.0);
   --color-racing: oklch(0.510 0.084 71.0);
   --color-racing-deep: oklch(0.436 0.070 66.0);
-  --color-blueprint: oklch(0.480 0.256 337.0);
+  --color-blueprint: oklch(0.44 0.19 12);
 }
 /* Base */
 * {
@@ -764,10 +767,10 @@ html {
 [data-palette="ember"] { --brand-gold: #ffb35c; --brand-gold-light: #ffd8a8; --brand-gold-deep: #c97a1e; --primary-hover: #ffc684; }
 [data-palette="crimson"] { --brand-gold: #ff5d6c; --brand-gold-light: #ffb3b8; --brand-gold-deep: #c92f3f; --primary-hover: #ff8090; }
 [data-palette="azure"] { --brand-gold: #6cc7ff; --brand-gold-light: #a8e0ff; --brand-gold-deep: #2f8fd6; --primary-hover: #93d7ff; }
-[data-palette="monaco"] { --brand-gold: #f0e4c8; --brand-gold-light: #faf3e2; --brand-gold-deep: #a89468; --primary-hover: #f5ecd6; }
+[data-palette="monaco"] { --brand-gold: #f84a54; --brand-gold-light: #ff9aa2; --brand-gold-deep: #be2038; --primary-hover: #ff6b76; }
 [data-palette="solar"] { --brand-gold: #fac547; --brand-gold-light: #ffe08a; --brand-gold-deep: #c8942d; --primary-hover: #ffd06b; }
-[data-palette="neon"] { --brand-gold: #4d9aff; --brand-gold-light: #9cc7ff; --brand-gold-deep: #026fd7; --primary-hover: #7ab5ff; }
-[data-palette="grandprix"] { --brand-gold: #ef4b67; --brand-gold-light: #ff9db0; --brand-gold-deep: #b21f41; --primary-hover: #f57a90; }
+[data-palette="neon"] { --brand-gold: #f13ed6; --brand-gold-light: #ff8af0; --brand-gold-deep: #bb1ba5; --primary-hover: #ff6ae4; }
+[data-palette="grandprix"] { --brand-gold: #e0af3b; --brand-gold-light: #f2cd72; --brand-gold-deep: #ac7d1b; --primary-hover: #eabe54; }
 /* Vanta paper: daylight needs the darker house gold (matches the
    themes.ts paper swatch) — bright #d4af4f fails contrast on paper. */
 [data-theme="paper"][data-palette="vanta"] { --brand-gold: #8a6d1f; --brand-gold-light: #a8863a; --brand-gold-deep: #6b5418; --primary-hover: #a8863a; }

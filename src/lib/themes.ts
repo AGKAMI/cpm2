@@ -70,7 +70,7 @@ export const PALETTES: Palette[] = [
     tone: "single",
     note: "Burnt orange, warm cabin.",
     night: { primary: "#ffb35c", deep: "#d9822a", secondary: "#ffd8a8" },
-    paper: { primary: "#9d4c40", deep: "#7e413b", secondary: "#935500" },
+    paper: { primary: "#9d4c40", deep: "#7e413b", secondary: "#a7391e" },
   },
   {
     id: "crimson",
@@ -86,14 +86,14 @@ export const PALETTES: Palette[] = [
     tone: "single",
     note: "Ice blue, night highway.",
     night: { primary: "#6cc7ff", deep: "#2f8fd6", secondary: "#a8e0ff" },
-    paper: { primary: "#00748d", deep: "#005a6f", secondary: "#007e37" },
+    paper: { primary: "#00748d", deep: "#005a6f", secondary: "#3a78a1" },
   },
   {
     id: "monaco",
     name: "Monaco",
     tone: "double",
     note: "Red and cream, old-school paddock.",
-    night: { primary: "#14161b", deep: "#14161b", secondary: "#14161b" },
+    night: { primary: "#f84a54", deep: "#be2038", secondary: "#f4e3bf" },
     paper: { primary: "#c900a1", deep: "#930078", secondary: "#8b5a30" },
   },
   {
@@ -101,7 +101,7 @@ export const PALETTES: Palette[] = [
     name: "Solar",
     tone: "double",
     note: "Orange and cyan, sunset run.",
-    night: { primary: "#fac547", deep: "#c8942d", secondary: "#c39553" },
+    night: { primary: "#fac547", deep: "#c8942d", secondary: "#4cdbe3" },
     paper: { primary: "#a5434e", deep: "#8a4119", secondary: "#007c37" },
   },
   {
@@ -109,7 +109,7 @@ export const PALETTES: Palette[] = [
     name: "Neon",
     tone: "double",
     note: "Magenta and cyan, underground.",
-    night: { primary: "#4d9aff", deep: "#026fd7", secondary: "#2784d5" },
+    night: { primary: "#f13ed6", deep: "#bb1ba5", secondary: "#45e8e8" },
     paper: { primary: "#be00e3", deep: "#9000ac", secondary: "#007d24" },
   },
   {
@@ -117,8 +117,8 @@ export const PALETTES: Palette[] = [
     name: "Grand Prix",
     tone: "double",
     note: "Gold and oxblood, trophy room.",
-    night: { primary: "#ef4b67", deep: "#b21f41", secondary: "#c8536c" },
-    paper: { primary: "#845d2b", deep: "#6c4924", secondary: "#ab0090" },
+    night: { primary: "#e0af3b", deep: "#ac7d1b", secondary: "#ae2749" },
+    paper: { primary: "#845d2b", deep: "#6c4924", secondary: "#a00035" },
   },
 ];
 

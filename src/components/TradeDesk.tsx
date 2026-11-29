@@ -140,7 +140,10 @@ export function TradeDesk({ game = "cpm2" }: { game?: GameType }) {
     return (
       <div className="panel-tight flex flex-col gap-3 rounded-[18px] px-4 py-4">
         <div className="flex items-baseline justify-between gap-2">
-          <span className="label-caps">{title}</span>
+          <span className="flex items-center gap-2">
+            <span className={`h-2 w-2 shrink-0 rounded-full ${key === "you" ? "bg-racing" : "bg-blueprint"}`} aria-hidden="true" />
+            <span className="label-caps">{title}</span>
+          </span>
           <span className="flex items-center gap-2">
             <button
               type="button"

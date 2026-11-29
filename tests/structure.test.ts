@@ -192,3 +192,35 @@ describe("fleet account image downloads", () => {
     assert.ok(icon.includes("M12 13V4"), "download glyph path must stay the Flowbite outline download");
   });
 });
+
+describe("fleet navigation and register search", () => {
+  it("account page goes back to where the user was, never the game picker", () => {
+    const page = readFileSync(join(appDir, "accounts", "[id]", "page.tsx"), "utf8");
+    assert.ok(page.includes("router.back()"), "back must prefer the real history entry");
+    assert.match(page, /router\.push\(`\/fleet\/\$\{account\.game\}`\)/, "fresh landings fall back to the account's game register");
+    assert.ok(!page.includes('<BackLink href="/fleet" label="Fleet" />'), "the /fleet game picker must not be the back target");
+  });
+
+  it("add-account preselects the game of the register page in view", () => {
+    const modal = readFileSync(join(appDir, "..", "components", "AccountFormModal.tsx"), "utf8");
+    assert.ok(modal.includes("defaultGame"), "the form must accept a preselected game");
+    assert.match(modal, /account\?\.game \?\? defaultGame \?\? "cpm2"/, "editing wins, then the page's game, then the default");
+    const shell = readFileSync(join(appDir, "..", "components", "AppShell.tsx"), "utf8");
+    assert.match(shell, /pathname === "\/fleet\/cpm1" \? "cpm1"/, "CPM1 register must preselect CPM1");
+    assert.ok(shell.includes("defaultGame={routeGame}"), "the shell must pass the route game into the form");
+  });
+
+  it("register search is the themed Uiverse pill, credit intact", () => {
+    const search = readFileSync(join(appDir, "..", "components", "SearchInput.tsx"), "utf8");
+    assert.ok(search.includes("From Uiverse.io by ahmedyasserdev"), "Uiverse credit must stay at the top of the component");
+    assert.ok(search.includes("focus:border-primary"), "focus border must resolve through the theme, not a hard-coded blue");
+    const globalsCss = readFileSync(join(appDir, "globals.css"), "utf8");
+    assert.ok(
+      globalsCss.includes(".focus\\:border-primary:focus"),
+      "globals.css must enforce the focus variant — Tailwind cannot generate variants of the manual .border-primary utility",
+    );
+    assert.ok(search.includes("bg-paper-raised"), "surface must resolve through the theme");
+    const toolbar = readFileSync(join(appDir, "..", "components", "Toolbar.tsx"), "utf8");
+    assert.ok(toolbar.includes("SearchInput"), "the register toolbar must use the shared search pill");
+  });
+});

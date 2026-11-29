@@ -142,6 +142,10 @@
 .text-primary-foreground { color: var(--primary-foreground) !important; }
 .text-primary { color: var(--primary) !important; }
 .border-primary { border-color: var(--primary) !important; }
+/* Tailwind cannot generate variants of the manual utilities above
+   (--primary is not one of its colour tokens), so the search pill's
+   focus sweep needs the same explicit enforcement. */
+.focus\:border-primary:focus { border-color: var(--primary) !important; }
 .border-ok { border-color: var(--ok) !important; }
 .text-foreground { color: var(--foreground) !important; }
 .bg-background { background-color: var(--background) !important; }

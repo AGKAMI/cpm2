@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useFleet } from "@/components/FleetProvider";
 import { useShell } from "@/components/AppShell";
 import { CapacityGauge } from "@/components/CapacityGauge";
@@ -13,7 +13,7 @@ import { TrophyCabinet } from "@/components/TrophyCabinet";
 import { PageHeading } from "@/components/PageHeading";
 import { ImageLightbox } from "@/components/ImageLightbox";
 import { DownloadIcon } from "@/components/DownloadIcon";
-import { BackLink } from "@/components/ui/BackLink";
+import { BackButton, BackLink } from "@/components/ui/BackLink";
 import { Button } from "@/components/ui/Button";
 import { Uploader } from "@/components/ui/Uploader";
 import { useToast } from "@/components/ui/Toaster";
@@ -26,6 +26,7 @@ export default function AccountPage() {
   const fleet = useFleet();
   const shell = useShell();
   const toast = useToast();
+  const router = useRouter();
 
   const id = Number(params.id);
   const account = useMemo(
@@ -197,6 +198,19 @@ export default function AccountPage() {
     }
   };
 
+  // Back means "where I was", not the game picker: prefer the real
+  // history entry the user clicked in from — the register's search,
+  // filter and sort live in its URL, so history restores them all.
+  // A fresh landing on this page has no in-app history (idx 0); then
+  // fall back to this account's own game register, never /fleet.
+  const goBack = () => {
+    if (typeof window !== "undefined" && (window.history.state?.idx ?? 0) > 0) {
+      router.back();
+    } else {
+      router.push(`/fleet/${account.game}`);
+    }
+  };
+
   const coverImage = images.find((img) => img.isCover);
 
   return (
@@ -212,7 +226,7 @@ export default function AccountPage() {
       />
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <BackLink href="/fleet" label="Fleet" />
+          <BackButton label="Back" onClick={goBack} />
           <div className="mt-2 flex items-center gap-2">
             <span className="plate">
               <span className="plate-text num text-[13px]">{account.email}</span>

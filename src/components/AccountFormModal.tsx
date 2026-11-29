@@ -24,15 +24,18 @@ function mapIssues(issues: Issue[]): Record<string, string> {
 export interface AccountFormModalProps {
   open: boolean;
   account: AccountSummary | null;
+  /** Game preselected when creating (e.g. the register page the user is
+   *  standing on). Editing always wins via the account's own game. */
+  defaultGame?: GameType;
   onClose: () => void;
   onSubmit: (payload: Record<string, unknown>) => Promise<boolean>;
 }
 
-export function AccountFormModal({ open, account, onClose, onSubmit }: AccountFormModalProps) {
+export function AccountFormModal({ open, account, defaultGame, onClose, onSubmit }: AccountFormModalProps) {
   const [email, setEmail] = useState(account?.email ?? "");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [game, setGame] = useState<GameType>(account?.game ?? "cpm2");
+  const [game, setGame] = useState<GameType>(account?.game ?? defaultGame ?? "cpm2");
   const [cash, setCash] = useState(account?.cash ?? 0);
   const [coins, setCoins] = useState(account?.coins ?? 0);
   const [cars, setCars] = useState(account?.cars ?? 0);

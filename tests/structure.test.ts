@@ -534,6 +534,11 @@ describe("mobile layout, eyebrow retirement and store gating", () => {
     assert.ok(hub.includes("Your games"), "the game picker needs its section title");
     assert.ok(hub.includes("coverPanels={GAME_COVER_PANELS.cpm2}"), "CPM 2 tile must wear the collage of its options' covers");
     assert.ok(hub.includes("coverPanels={GAME_COVER_PANELS.cpm1}"), "CPM 1 tile must wear the collage of its options' covers");
+    // Support sits in the same picker as a leaf tile — one cover of its own,
+    // not the leftover icon tile.
+    assert.ok(hub.includes("coverPanels={SUPPORT_COVER_PANELS}"), "the Support tile must wear its own cover image");
+    const coversCfg = read("lib/store/covers.ts");
+    assert.ok(coversCfg.includes('["/covers/support.jpg"]'), "the Support cover asset must be wired in covers.ts");
     assert.ok(hub.includes("aspect-[16/9]"), "game tiles must be image cards, not icon buttons");
     assert.ok(!hub.includes("Locked"), "our games are not locked — no borrowed locked state");
 

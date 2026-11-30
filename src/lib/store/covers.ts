@@ -48,6 +48,11 @@
  * - cpm1-accounts-full-50m-500k: "vast luxury mega-garage of hypercars,
  *                  mountains of gold coins and overflowing treasure chests,
  *                  richest tier, grand golden light, photorealistic render"
+ * - support:      "Wide 16:9 landscape… friendly pit-crew support specialist
+ *                  wearing a headset with microphone at a sleek service desk
+ *                  in a modern racing garage, thumbs up, tuned sports car
+ *                  parked behind him, warm cinematic lighting, glossy floor
+ *                  reflections, photorealistic in-game render"
  */
 
 /** One collage panel: an image path, or a nested 2×2 collage of images. */
@@ -131,6 +136,9 @@ export const SECTION_COVERS: Record<GameKey, Record<string, CoverPanel[]>> = {
     cars: ["/covers/cpm2-cars.jpg"],
   },
 };
+
+/** Home Support tile: a leaf destination, so a single cover panel. */
+export const SUPPORT_COVER_PANELS: CoverPanel[] = ["/covers/support.jpg"];
 
 /** Home game tiles: one panel per option inside the game, in hub order. */
 export const GAME_COVER_PANELS: Record<GameKey, CoverPanel[]> = {

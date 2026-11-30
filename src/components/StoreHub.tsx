@@ -25,7 +25,7 @@ import { WalletHeader } from "@/components/WalletHeader";
 import { ActivityCarousel } from "@/components/ActivityCarousel";
 import { NewTag } from "@/components/NewTag";
 import { CoverArt } from "@/components/CoverArt";
-import { GAME_COVER_PANELS, type CoverPanel } from "@/lib/store/covers";
+import { GAME_COVER_PANELS, SUPPORT_COVER_PANELS, type CoverPanel } from "@/lib/store/covers";
 
 /** The hub is NOT a shop window, so it does not take StoreHomeData -- it needs
  *  the raw catalogue to derive its discovery shelves plus the promotions feed. */
@@ -374,7 +374,13 @@ export function StoreHub({ products, categories }: StoreHubData) {
         >
           <IconGamepad />
         </GameTile>
-        <GameTile label="Support" onClick={() => setSupportOpen(true)} className="col-span-2 sm:col-span-1">
+        <GameTile
+          label="Support"
+          subtitle="Tickets, Telegram & WhatsApp"
+          coverPanels={SUPPORT_COVER_PANELS}
+          onClick={() => setSupportOpen(true)}
+          className="col-span-2 sm:col-span-1"
+        >
           <IconHeadset />
         </GameTile>
       </nav>

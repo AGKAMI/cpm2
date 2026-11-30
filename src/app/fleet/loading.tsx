@@ -1,7 +1,7 @@
-import { FleetSkeleton } from "@/components/skeleton";
+import { FleetHomeSkeleton } from "@/components/skeleton";
 
 export default function Loading() {
   return (
-    <FleetSkeleton />
+    <FleetHomeSkeleton />
   );
 }

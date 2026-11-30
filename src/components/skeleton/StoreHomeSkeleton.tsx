@@ -3,10 +3,9 @@
 import { SkeletonBlock } from "./SkeletonBlock";
 
 /**
- * Store home skeleton — mirrors the hub as it actually renders:
- * wallet identity card + balance card, the 3-tile game picker, then
- * category / promotion shelves. (The previous skeleton showed a product
- * carousel and grids — the hub renders no products at all.)
+ * Store home skeleton — mirrors StoreHub block for block (same max-w-3xl
+ * frame the hub itself renders): wallet identity + balance cards, the
+ * live-activity strip, the image-led Your games cards, then shelves.
  */
 export function StoreHomeSkeleton() {
   return (
@@ -29,17 +28,50 @@ export function StoreHomeSkeleton() {
         </div>
       </div>
 
-      {/* Game picker — 3 tiles */}
-      <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
-        {[0, 1, 2].map((i) => (
+      {/* Live activity strip */}
+      <div className="mt-6">
+        <div className="mb-3 flex items-center justify-between">
+          <SkeletonBlock width="120px" height="16px" radius="4px" />
+          <SkeletonBlock width="70px" height="28px" radius="9999px" />
+        </div>
+        <div className="flex gap-3 overflow-hidden">
+          {[0, 1, 2].map((i) => (
+            <div
+              key={i}
+              className="w-[248px] shrink-0 rounded-2xl border border-border bg-secondary p-3"
+            >
+              <div className="flex items-baseline justify-between gap-2">
+                <SkeletonBlock width="55%" height="14px" radius="4px" />
+                <SkeletonBlock width="52px" height="12px" radius="4px" />
+              </div>
+              <SkeletonBlock width="75%" height="11px" radius="4px" className="mt-2" />
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Your games — image cards + support tile */}
+      <div className="mb-3 mt-8 flex items-center justify-between">
+        <SkeletonBlock width="110px" height="18px" radius="4px" />
+        <SkeletonBlock width="70px" height="26px" radius="9999px" />
+      </div>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        {[0, 1].map((i) => (
           <div
             key={i}
-            className={`flex flex-col items-center justify-center gap-3 rounded-2xl border border-border bg-secondary px-3 py-6 ${i === 2 ? "col-span-2 sm:col-span-1" : ""}`}
+            className="overflow-hidden rounded-3xl border border-border bg-secondary"
           >
-            <SkeletonBlock width="26px" height="26px" radius="6px" />
-            <SkeletonBlock width="52px" height="13px" radius="4px" />
+            <SkeletonBlock width="100%" height="auto" radius="0px" className="aspect-[16/9]" shimmer={false} />
+            <div className="space-y-1.5 px-4 py-3">
+              <SkeletonBlock width="60%" height="15px" radius="4px" />
+              <SkeletonBlock width="80%" height="11px" radius="4px" />
+            </div>
           </div>
         ))}
+        <div className="col-span-2 flex flex-col items-center justify-center gap-3 rounded-2xl border border-border bg-secondary px-3 py-6 sm:col-span-1">
+          <SkeletonBlock width="26px" height="26px" radius="6px" />
+          <SkeletonBlock width="52px" height="13px" radius="4px" />
+        </div>
       </div>
 
       {/* Shelves */}

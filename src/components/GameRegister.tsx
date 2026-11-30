@@ -8,6 +8,7 @@ import { AccountTable, type SortKey } from "@/components/AccountTable";
 import { FleetToolbar, type FleetFilter } from "@/components/Toolbar";
 import { CarFilterModal } from "@/components/CarFilterModal";
 import { PageHeading } from "@/components/PageHeading";
+import { FleetRegisterSkeleton } from "@/components/skeleton";
 import { Button } from "@/components/ui/Button";
 import { api } from "@/lib/client";
 import { carByCode } from "@/lib/car-catalog";
@@ -396,9 +397,7 @@ export function GameRegister({ game }: { game: GameType }) {
 export function GameRegisterPage({ game }: { game: GameType }) {
   return (
     <Suspense
-      fallback={
-        <div className="px-1 py-10 text-sm text-ink-faint">Loading the {GAME_LABELS[game]} register…</div>
-      }
+      fallback={<FleetRegisterSkeleton />}
     >
       <GameRegister game={game} />
     </Suspense>

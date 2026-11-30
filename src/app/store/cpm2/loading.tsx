@@ -4,7 +4,7 @@ import { GameHubSkeleton } from "@/components/skeleton";
 export default function Loading() {
   return (
     <StoreShell>
-      <GameHubSkeleton />
+      <GameHubSkeleton sections={2} />
     </StoreShell>
   );
 }

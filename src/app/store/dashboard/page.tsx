@@ -25,10 +25,12 @@ export const dynamic = "force-dynamic";
 import { Suspense } from "react";
 import DashboardClient from "./page.client";
 import { DashboardSkeleton } from "@/components/skeleton";
+import { StoreShell } from "@/components/StoreShell";
+import { PageHeading } from "@/components/PageHeading";
 
 export default function DashboardPage() {
   return (
-    <Suspense fallback={<DashboardSkeleton />}>
+    <Suspense fallback={<StoreShell><PageHeading folio="CD" title="Customer Dashboard" /><DashboardSkeleton /></StoreShell>}>
       <DashboardClient />
     </Suspense>
   );

@@ -169,6 +169,56 @@ describe("app structure", () => {
     }
   });
 
+  it("skeletons are page twins, not detached generic compositions", () => {
+    const skel = (name: string) =>
+      readFileSync(join(appDir, "..", "components", "skeleton", name), "utf8");
+
+    // Profile: left identity header, equal-share tabs and the Account-tab
+    // cards — never the old centred avatar over three bars.
+    const profile = skel("ProfileSkeleton.tsx");
+    assert.ok(profile.includes('width="80px" height="80px"'), "profile skeleton must keep the 80px identity avatar");
+    assert.ok(profile.includes("flex flex-1 justify-center px-2 py-2"), "profile skeleton tabs must share the row like the page");
+    assert.ok(profile.includes("Personal information"), "profile skeleton must mirror the personal-information card");
+    assert.ok(profile.includes("Account menu"), "profile skeleton must mirror the account menu");
+    assert.ok(!profile.includes("max-w-lg"), "profile skeleton must not invent a narrower page width");
+    assert.ok(!profile.includes("mx-auto mb-3"), "profile skeleton must not centre the identity header");
+
+    // Store pages keep the frames their pages render.
+    assert.ok(skel("StoreHomeSkeleton.tsx").includes("max-w-3xl"), "home skeleton must use the hub frame");
+    assert.ok(skel("StoreHomeSkeleton.tsx").includes("aspect-[16/9]"), "home skeleton must mirror the image game cards");
+    assert.ok(skel("ProductSkeleton.tsx").includes("aspect-[2096/1168]"), "product skeleton must use the CPM2 product frame");
+    assert.ok(skel("DashboardSkeleton.tsx").includes("Active Orders") || skel("DashboardSkeleton.tsx").includes("OrderCardSkeleton"), "dashboard skeleton must mirror the order sections");
+    assert.ok(!skel("DashboardSkeleton.tsx").includes('className="p-4 space-y-6"'), "dashboard skeleton must not add its own page padding");
+
+    // Route skeletons take their game/layout variant from the route.
+    const routes = skel("RouteSkeletons.tsx");
+    assert.ok(routes.includes("productImageFrameClass(game)"), "section skeleton must use the route game's image frame");
+    assert.ok(routes.includes("FleetRegisterSkeleton"), "fleet registers need their own skeleton");
+    assert.ok(routes.includes("AccountDetailSkeleton"), "fleet account detail needs its own skeleton");
+    assert.ok(routes.includes("LoginSkeleton"), "the console lock needs its own skeleton");
+    assert.ok(routes.includes("WalletSkeleton"), "the store wallet needs its own skeleton");
+    assert.ok(routes.includes('className="mx-auto w-full max-w-2xl p-8"'), "legal skeleton must mirror LegalDocView");
+
+    // Detached inventions with no page twin stay deleted.
+    for (const stale of ["CategoriesSkeleton", "AdminCatalogueSkeleton", "PageSkeleton"]) {
+      assert.ok(!routes.includes(`export function ${stale}`), `${stale} must not return as a generic skeleton`);
+      assert.ok(!skel("index.ts").includes(stale), `${stale} must not be exported`);
+    }
+
+    // Loading files choose the skeleton for their exact route.
+    const loading = (rel: string) => readFileSync(join(appDir, rel), "utf8");
+    assert.ok(loading(join("fleet", "loading.tsx")).includes("FleetHomeSkeleton"), "/fleet must load as the game picker");
+    assert.ok(loading(join("fleet", "cpm1", "loading.tsx")).includes("FleetRegisterSkeleton"), "/fleet/cpm1 must load as a register");
+    assert.ok(loading(join("accounts", "[id]", "loading.tsx")).includes("AccountDetailSkeleton"), "account detail must load as an account page");
+    assert.ok(loading(join("login", "loading.tsx")).includes("LoginSkeleton"), "/login must not reuse the player auth skeleton");
+    assert.ok(loading(join("store", "cpm1", "[section]", "loading.tsx")).includes('game="cpm1"'), "CPM1 sections must use the CPM1 frame");
+    assert.ok(loading(join("store", "cpm2", "[section]", "loading.tsx")).includes('game="cpm2"'), "CPM2 sections must use the CPM2 frame");
+    assert.ok(loading(join("store", "admin", "eft", "loading.tsx")).includes("AdminEftSkeleton"), "EFT review must load as EFT cards, not a generic list");
+    assert.ok(loading(join("store", "admin", "config", "loading.tsx")).includes("AdminConfigSkeleton"), "config must load as config rows, not a generic form");
+    assert.ok(loading(join("store", "cart", "checkout", "loading.tsx")).includes("BulkCheckoutSkeleton"), "bulk checkout must not reuse the single-product checkout skeleton");
+    assert.ok(loading(join("store", "checkout", "thank-you", "loading.tsx")).includes('title="Thank You"'), "thank-you loading must keep the real heading above its panel");
+  });
+
   it("no hard-coded light-slate skeleton fills remain", () => {
     const globals = readFileSync(join(appDir, "globals.css"), "utf8");
     assert.ok(globals.includes(".skel-block"), "theme-aware skeleton fill must exist");

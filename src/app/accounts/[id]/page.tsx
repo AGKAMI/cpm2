@@ -11,6 +11,7 @@ import { ActivityFeed } from "@/components/ActivityFeed";
 import { GaragePanel } from "@/components/GaragePanel";
 import { TrophyCabinet } from "@/components/TrophyCabinet";
 import { PageHeading } from "@/components/PageHeading";
+import { AccountDetailSkeleton } from "@/components/skeleton";
 import { ImageLightbox } from "@/components/ImageLightbox";
 import { DownloadIcon } from "@/components/DownloadIcon";
 import { BackButton, BackLink } from "@/components/ui/BackLink";
@@ -88,11 +89,7 @@ export default function AccountPage() {
     // FleetProvider loads accounts asynchronously — while it's still
     // fetching, show a loading plate instead of "Account not found".
     if (fleet.loading) {
-      return (
-        <div className="panel rounded-[20px] px-6 py-16 text-center">
-          <p className="num text-[11px] uppercase tracking-[0.2em] text-ink-faint">loading account…</p>
-        </div>
-      );
+      return <AccountDetailSkeleton />;
     }
     return (
       <div className="panel rounded-[20px] px-6 py-16 text-center">

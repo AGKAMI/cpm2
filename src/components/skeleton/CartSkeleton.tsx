@@ -2,35 +2,67 @@
 
 import { SkeletonBlock } from "./SkeletonBlock";
 
-export function CartSkeleton() {
+/**
+ * Cart skeleton — mirrors CartPanel (page and modal variants): heading
+ * row, item panels with thumb + qty row, then the checkout panel with
+ * identity fields and the checkout button. No padding of its own: the
+ * shell (page) or modal body (modal) frames it, like the panel.
+ */
+export function CartSkeleton({ variant = "modal" }: { variant?: "page" | "modal" }) {
+  const page = variant === "page";
   return (
-    <div className="p-4 space-y-6">
-      {/* Cart header */}
-      <div className="flex justify-between items-start gap-4">
-        <div className="space-y-2">
-          <SkeletonBlock width="200px" height="32px" radius="0.25rem" />
-          <SkeletonBlock width="120px" height="20px" radius="2px" />
-        </div>
-        <SkeletonBlock width="100px" height="100px" radius="0.75rem" className="flex-shrink-0" />
+    <div aria-busy="true">
+      {/* Heading — title + count/subtotal */}
+      <div className={`mb-6 flex items-center justify-between ${page ? "px-4 sm:px-6" : ""}`}>
+        <SkeletonBlock width="110px" height="24px" radius="6px" />
+        <SkeletonBlock width="130px" height="12px" radius="4px" />
       </div>
 
-      {/* Cart items */}
-      <div className="space-y-4">
-        {[1, 2, 3].map((i) => (
-          <div key={i} className="grid grid-cols-1 lg:grid-cols-4 gap-4 items-center p-3 border rounded-xl">
-            <SkeletonBlock width="full" height="120px" className="lg:col-span-1" />
-            <div className="lg:col-span-2 space-y-2">
-              <SkeletonBlock width="220px" height="20px" radius="2px" />
-              <SkeletonBlock width="140px" height="16px" radius="2px" />
-              <SkeletonBlock width="100px" height="14px" radius="2px" />
+      {/* Items */}
+      <div className={page ? "space-y-4 px-4 sm:px-6" : "space-y-3"}>
+        {[0, 1].map((i) => (
+          <section key={i} className="panel rounded-xl border border-border p-4">
+            {page ? (
+              <div className="mb-2 grid grid-cols-4 items-center gap-4">
+                <SkeletonBlock width="100%" height="auto" radius="8px" className="col-span-2 aspect-[4/5]" />
+                <div className="col-span-2 space-y-2">
+                  <SkeletonBlock width="85%" height="15px" radius="4px" className="ml-auto" />
+                  <SkeletonBlock width="45%" height="11px" radius="4px" className="ml-auto" />
+                  <SkeletonBlock width="88px" height="18px" radius="4px" className="ml-auto" />
+                </div>
+              </div>
+            ) : (
+              <div className="mb-2 flex items-center gap-3">
+                <SkeletonBlock width="80px" height="80px" radius="8px" className="shrink-0" />
+                <div className="min-w-0 flex-1 space-y-2">
+                  <SkeletonBlock width="70%" height="15px" radius="4px" />
+                  <SkeletonBlock width="42%" height="11px" radius="4px" />
+                  <SkeletonBlock width="88px" height="18px" radius="4px" />
+                </div>
+              </div>
+            )}
+            <div className="flex items-center justify-between gap-3 border-t border-border px-1 py-3">
+              <SkeletonBlock width="118px" height="38px" radius="8px" />
+              <SkeletonBlock width="38px" height="38px" radius="8px" />
             </div>
-            <SkeletonBlock width="full" height="40px" className="lg:col-span-1" />
-          </div>
+          </section>
         ))}
       </div>
 
-      {/* Summary */}
-      <SkeletonBlock width="full" height="200px" radius="0.75rem" />
+      {/* Checkout panel */}
+      <section className={`panel mt-8 rounded-xl border border-border p-6 ${page ? "mx-4 sm:mx-6" : ""}`}>
+        <div className="mb-6 flex items-baseline justify-between gap-2">
+          <SkeletonBlock width="70px" height="14px" radius="4px" />
+          <SkeletonBlock width="110px" height="22px" radius="6px" />
+        </div>
+        <div className="space-y-3">
+          <SkeletonBlock width="100%" height="44px" radius="8px" />
+          <SkeletonBlock width="100%" height="44px" radius="8px" />
+          <SkeletonBlock width="100%" height="48px" radius="10px" />
+          <SkeletonBlock width="55%" height="11px" radius="4px" className="mx-auto" />
+        </div>
+      </section>
+      <span className="sr-only">Loading cart…</span>
     </div>
   );
 }

@@ -8,6 +8,7 @@ import { PageHeading } from "@/components/PageHeading";
 import { Button } from "@/components/ui/Button";
 
 import { OrderProgress } from "@/components/OrderProgress";
+import { OrderDetailSkeleton } from "@/components/skeleton";
 
 export function OrderPageClient({ orderId }: { orderId: string }) {
   const [order, setOrder] = useState<VantaOrder | null>(null);
@@ -84,11 +85,7 @@ export function OrderPageClient({ orderId }: { orderId: string }) {
     return (
       <StoreShell>
         <PageHeading folio="03" title={`Order ${orderId}`} backHref="/store/orders" />
-        <div className="panel rounded-xl border border-border p-6" aria-hidden="true">
-          <div className="h-3 w-1/2 rounded-sm bg-background mb-3 animate-pulse" />
-          <div className="h-3 w-2/3 rounded-sm bg-background animate-pulse" />
-          <div className="h-2 w-1/3 rounded-sm bg-background mt-4 animate-pulse" />
-        </div>
+        <OrderDetailSkeleton />
       </StoreShell>
     );
   if (!order) return notFound();

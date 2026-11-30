@@ -3,43 +3,39 @@
 import { SkeletonBlock } from "./SkeletonBlock";
 
 /**
- * Wishlist page skeleton — mirrors the loaded wishlist:
- * the saved-vehicles grid (image + name + price).
+ * Wishlist skeleton — mirrors the wishlist page: PageHeading (rendered by
+ * the route's loading file, so not repeated here), the "Saved Vehicles"
+ * count line, and the saved-vehicles card grid (name + action, image,
+ * description, price row).
  */
 export function WishlistSkeleton() {
   return (
-    <div className="p-4 space-y-6">
-      <div className="flex items-center justify-between">
-        <SkeletonBlock width="100px" height="20px" radius="0.25rem" />
-        <SkeletonBlock width="80px" height="20px" radius="0.25rem" />
-      </div>
-
-      {/* Empty-state heading */}
-      <div className="text-center">
-        <SkeletonBlock width="200px" height="24px" radius="0.25rem" className="mx-auto mb-3" />
-        <SkeletonBlock width="140px" height="14px" radius="0.25rem" className="mx-auto" />
-      </div>
-
-      {/* Saved vehicles grid */}
+    <div aria-busy="true">
+      <SkeletonBlock width="170px" height="15px" radius="4px" className="mb-4" />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {[1, 2, 3, 4, 5, 6].map((i) => (
-          <div
+        {[0, 1, 2, 3, 4, 5].map((i) => (
+          <article
             key={i}
-            className="panel rounded-xl border border-border p-4 flex flex-col h-full"
+            className="panel flex h-full flex-col rounded-xl border border-border p-4"
             aria-hidden="true"
           >
-            <div className="flex items-start justify-between mb-3">
-              <SkeletonBlock width="120px" height="18px" radius="0.25rem" />
-              <SkeletonBlock width="60px" height="28px" radius="0.5rem" />
+            <div className="mb-3 flex items-start justify-between gap-2">
+              <SkeletonBlock width="55%" height="17px" radius="4px" />
+              <SkeletonBlock width="58px" height="24px" radius="6px" />
             </div>
-            <SkeletonBlock width="100%" height="64px" radius="12px" className="mb-3" />
-            <SkeletonBlock width="full" height="12px" radius="0.25rem" className="mb-2" />
-            <SkeletonBlock width="120px" height="12px" radius="0.25rem" className="mb-2" />
-            <SkeletonBlock width="80px" height="12px" radius="0.25rem" className="mb-2" />
-            <SkeletonBlock width="100px" height="12px" radius="0.25rem" />
-          </div>
+            <SkeletonBlock width="100%" height="128px" radius="8px" className="mb-3" />
+            <div className="mb-2 space-y-2">
+              <SkeletonBlock width="100%" height="11px" radius="4px" />
+              <SkeletonBlock width="72%" height="11px" radius="4px" />
+            </div>
+            <div className="mt-auto flex items-baseline justify-between gap-2">
+              <SkeletonBlock width="84px" height="19px" radius="4px" />
+              <SkeletonBlock width="58px" height="20px" radius="4px" />
+            </div>
+          </article>
         ))}
       </div>
+      <span className="sr-only">Loading wishlist…</span>
     </div>
   );
 }

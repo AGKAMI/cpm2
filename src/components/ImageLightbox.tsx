@@ -103,7 +103,10 @@ export function ImageLightbox({
               event.stopPropagation();
               const name = image.src.split("/").pop() ?? "image";
               downloadImage(image.src, name)
-                .then(() => toast.success("Downloaded", "Image saved to your device."))
+                .then((result) => {
+                  if (result === "cancelled") return;
+                  toast.success("Saved", "Image saved to your device.");
+                })
                 .catch(() => toast.error("Download failed", "Could not save that image."));
             }}
             aria-label="Download this image"

@@ -15,8 +15,11 @@
  *   /store/cpm1/accounts   the 4 account-type tiles, one image each
  *   /store/cpm2       Accounts / Cars tiles = their single images
  *
- * Generation prompts (Car Parking Multiplayer key-art style, no text/UI):
- * - cpm1-cars:    "three tuned street cars (Japanese coupe, muscle car,
+ * Generation prompts (Car Parking Multiplayer key-art style, no text/UI).
+ * All covers are generated WIDE 16:9 LANDSCAPE — the tiles are landscape
+ * boxes and portrait art crops to a sliver; keep the landscape cue in any
+ * regenerated prompt:
+ * - cpm1-cars:    "Wide 16:9 landscape… three tuned street cars (Japanese coupe, muscle car,
  *                  hatchback) in a neon-lit underground parking garage at
  *                  night, wet concrete reflections, cinematic rim light,
  *                  photorealistic in-game render"

@@ -356,7 +356,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               >
                 <img
-                  src="/cpm-logo.png"
+                  src="/fleet-card-icon.png"
                   alt=""
                   aria-hidden="true"
                   width={32}

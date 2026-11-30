@@ -73,22 +73,24 @@ export function SearchInput({
         type="text"
         className="w-full rounded-full border-2 border-transparent bg-paper-raised py-3 pl-10 pr-10 text-[13px] text-ink shadow-md outline-none transition-all duration-300 placeholder:text-ink-faint focus:border-primary"
       />
-      <button
-        type="button"
-        onClick={() => onChange("")}
-        aria-label="Clear search"
-        className="absolute right-3 top-1/2 -translate-y-1/2 p-1"
-      >
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          className="h-5 w-5 text-ink-soft transition-colors hover:text-ink"
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
+      {value !== "" && (
+        <button
+          type="button"
+          onClick={() => onChange("")}
+          aria-label="Clear search"
+          className="absolute right-3 top-1/2 -translate-y-1/2 p-1"
         >
-          <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-        </svg>
-      </button>
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            className="h-5 w-5 text-ink-soft transition-colors hover:text-ink"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+          >
+            <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      )}
     </form>
   );
 }

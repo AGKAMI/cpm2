@@ -158,7 +158,7 @@ export function AccountTable({
                     <button
                       type="button"
                       onClick={() => onBuySlot(account)}
-                      className="mt-1.5 inline-flex min-h-[24px] cursor-pointer items-center rounded-full font-sans text-[11px] font-medium text-racing border border-border bg-racing px-3 py-1 transition hover:bg-racing hover:text-primary-foreground hover:text-primary-foreground hover:border-primary"
+                      className="mt-1.5 inline-flex min-h-[24px] cursor-pointer items-center rounded-full font-sans text-[11px] font-medium text-primary-foreground border border-border bg-racing px-3 py-1 transition hover:bg-racing hover:text-primary-foreground hover:text-primary-foreground hover:border-primary"
                     >
                       + unlock 21st slot (100c)
                     </button>
@@ -197,9 +197,8 @@ export function AccountTable({
                           danger
                           onClick={() => onDelete(account)}
                           icon={
-                            <svg viewBox="0 0 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-                              <path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13" strokeLinecap="round" strokeLinejoin="round" />
-                            </svg>
+                            <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="currentColor" aria-hidden="true"><path d="M4 2H1V4H15V2H12V0H4V2Z" fill="currentColor"/>
+<path fillRule="evenodd" clipRule="evenodd" d="M3 6H13V16H3V6ZM7 9H9V13H7V9Z" fill="currentColor"/></svg>
                           }
                         />
                         {onArchive && (
@@ -207,9 +206,10 @@ export function AccountTable({
                             label="Archive account"
                             onClick={() => onArchive(account)}
                             icon={
-                              <svg viewBox="0 0 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-                                <path d="M3 7v13h18V7M3 7l2-3h14l2 3M9 12h6" strokeLinecap="round" strokeLinejoin="round" />
-                              </svg>
+                              <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="currentColor" aria-hidden="true"><path fillRule="evenodd" clipRule="evenodd" d="M11.5 21H12.5C16.2712 21 18.1569 21 19.3284 19.8284C20.5 18.6569 20.5 16.7713 20.5 13V6.99805C20.3548 7.00008 20.1509 7.00005 20 7.00002H4C3.84905 7.00005 3.6452 7.00008 3.5 6.99805V13C3.5 16.7713 3.5 18.6569 4.67157 19.8284C5.84315 21 7.72876 21 11.5 21ZM9.07612 11.1173C9 11.3011 9 11.5341 9 12C9 12.4659 9 12.6989 9.07612 12.8827C9.17761 13.1277 9.37229 13.3224 9.61732 13.4239C9.80109 13.5 10.0341 13.5 10.5 13.5H13.5C13.9659 13.5 14.1989 13.5 14.3827 13.4239C14.6277 13.3224 14.8224 13.1277 14.9239 12.8827C15 12.6989 15 12.4659 15 12C15 11.5341 15 11.3011 14.9239 11.1173C14.8224 10.8723 14.6277 10.6776 14.3827 10.5761C14.1989 10.5 13.9659 10.5 13.5 10.5H10.5C10.0341 10.5 9.80109 10.5 9.61732 10.5761C9.37229 10.6776 9.17761 10.8723 9.07612 11.1173Z" fill="currentColor"/>
+<g>
+<path d="M2 5C2 4.05719 2 3.58579 2.29289 3.29289C2.58579 3 3.05719 3 4 3H20C20.9428 3 21.4142 3 21.7071 3.29289C22 3.58579 22 4.05719 22 5C22 5.94281 22 6.41421 21.7071 6.70711C21.4142 7 20.9428 7 20 7H4C3.05719 7 2.58579 7 2.29289 6.70711C2 6.41421 2 5.94281 2 5Z" fill="currentColor"/>
+</g></svg>
                             }
                           />
                         )}
@@ -272,9 +272,8 @@ export function AccountTable({
                       danger
                       onClick={() => onDelete(account)}
                       icon={
-                        <svg viewBox="0 0 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-                          <path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13" strokeLinecap="round" strokeLinejoin="round" />
-                        </svg>
+                        <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="currentColor" aria-hidden="true"><path d="M4 2H1V4H15V2H12V0H4V2Z" fill="currentColor"/>
+<path fillRule="evenodd" clipRule="evenodd" d="M3 6H13V16H3V6ZM7 9H9V13H7V9Z" fill="currentColor"/></svg>
                       }
                     />
                     {onArchive && (
@@ -282,9 +281,10 @@ export function AccountTable({
                         label="Archive account"
                         onClick={() => onArchive(account)}
                         icon={
-                          <svg viewBox="0 0 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
-                            <path d="M3 7v13h18V7M3 7l2-3h14l2 3M9 12h6" strokeLinecap="round" strokeLinejoin="round" />
-                          </svg>
+                          <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="currentColor" aria-hidden="true"><path fillRule="evenodd" clipRule="evenodd" d="M11.5 21H12.5C16.2712 21 18.1569 21 19.3284 19.8284C20.5 18.6569 20.5 16.7713 20.5 13V6.99805C20.3548 7.00008 20.1509 7.00005 20 7.00002H4C3.84905 7.00005 3.6452 7.00008 3.5 6.99805V13C3.5 16.7713 3.5 18.6569 4.67157 19.8284C5.84315 21 7.72876 21 11.5 21ZM9.07612 11.1173C9 11.3011 9 11.5341 9 12C9 12.4659 9 12.6989 9.07612 12.8827C9.17761 13.1277 9.37229 13.3224 9.61732 13.4239C9.80109 13.5 10.0341 13.5 10.5 13.5H13.5C13.9659 13.5 14.1989 13.5 14.3827 13.4239C14.6277 13.3224 14.8224 13.1277 14.9239 12.8827C15 12.6989 15 12.4659 15 12C15 11.5341 15 11.3011 14.9239 11.1173C14.8224 10.8723 14.6277 10.6776 14.3827 10.5761C14.1989 10.5 13.9659 10.5 13.5 10.5H10.5C10.0341 10.5 9.80109 10.5 9.61732 10.5761C9.37229 10.6776 9.17761 10.8723 9.07612 11.1173Z" fill="currentColor"/>
+<g>
+<path d="M2 5C2 4.05719 2 3.58579 2.29289 3.29289C2.58579 3 3.05719 3 4 3H20C20.9428 3 21.4142 3 21.7071 3.29289C22 3.58579 22 4.05719 22 5C22 5.94281 22 6.41421 21.7071 6.70711C21.4142 7 20.9428 7 20 7H4C3.05719 7 2.58579 7 2.29289 6.70711C2 6.41421 2 5.94281 2 5Z" fill="currentColor"/>
+</g></svg>
                         }
                       />
                     )}
@@ -360,7 +360,7 @@ function SortButton({
     <button
       type="button"
       onClick={onClick}
-      className={`inline-flex min-h-[24px] cursor-pointer items-center gap-1 rounded-full ${align === "right" ? "flex-row-reverse" : ""} ${active ? "text-racing border-racing bg-racing px-2 py-0.5" : "text-ink-soft border-border px-2 py-0.5"}`}
+      className={`inline-flex min-h-[24px] cursor-pointer items-center gap-1 rounded-full ${align === "right" ? "flex-row-reverse" : ""} ${active ? "text-primary-foreground border-racing bg-racing px-2 py-0.5" : "text-ink-soft border-border px-2 py-0.5"}`}
     >
       {label}
       <span

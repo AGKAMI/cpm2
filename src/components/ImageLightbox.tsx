@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { DownloadIcon } from "@/components/DownloadIcon";
+import { downloadImage } from "@/lib/utils";
+import { useToast } from "@/components/ui/Toaster";
 
 export type LightboxImage = {
   src: string;
@@ -31,6 +33,7 @@ export function ImageLightbox({
   const touchStartY = useRef<number | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const [mounted, setMounted] = useState(false);
+  const toast = useToast();
 
   useEffect(() => setMounted(true), []);
 
@@ -94,16 +97,21 @@ export function ImageLightbox({
           {image.badge ? <span className="ml-3 text-white">{image.badge}</span> : null}
         </span>
         <div className="flex items-center gap-2">
-          <a
-            href={image.src}
-            download={image.src.split("/").pop() ?? "image"}
-            onClick={(event) => event.stopPropagation()}
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation();
+              const name = image.src.split("/").pop() ?? "image";
+              downloadImage(image.src, name)
+                .then(() => toast.success("Downloaded", "Image saved to your device."))
+                .catch(() => toast.error("Download failed", "Could not save that image."));
+            }}
             aria-label="Download this image"
             title="Download image"
             className="grid h-11 w-11 place-items-center rounded-full border border-white/25 bg-white/10 text-white transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
           >
             <DownloadIcon className="h-5 w-5" />
-          </a>
+          </button>
           <button
             ref={closeRef}
             type="button"

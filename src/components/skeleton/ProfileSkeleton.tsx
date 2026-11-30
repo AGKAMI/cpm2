@@ -103,7 +103,7 @@ export function ProfileSkeleton() {
         <div className="flex items-center gap-4">
           <div className="relative shrink-0">
             <SkeletonBlock width="80px" height="80px" radius="full" />
-            <SkeletonBlock width="76px" height="22px" radius="9999px" className="absolute bottom-0 left-1/2 z-10 -translate-x-1/2 translate-y-1/2" />
+            <SkeletonBlock width="66px" height="18px" radius="9999px" className="absolute bottom-0 left-1/2 z-10 -translate-x-1/2 translate-y-1/2" />
           </div>
           <div className="min-w-0 flex-1 space-y-2">
             <SkeletonBlock width="min(180px, 60%)" height="20px" radius="4px" />

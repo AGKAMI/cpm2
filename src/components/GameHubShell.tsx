@@ -9,6 +9,8 @@ import Link from "next/link";
 import type { VantaCategory, VantaProduct } from "@/lib/store/client";
 import { sectionForCategory } from "@/lib/store/catalogue";
 import { BackLink } from "@/components/ui/BackLink";
+import { CoverArt } from "@/components/CoverArt";
+import { SECTION_COVERS, type CoverPanel } from "@/lib/store/covers";
 
 export type GameSection = {
   slug: string;
@@ -16,20 +18,33 @@ export type GameSection = {
   hint: string;
 };
 
-function Tile({ href, label, hint, children }: {
+function Tile({ href, label, hint, panels, children }: {
   href: string;
   label: string;
   hint: string;
+  /** Cover for this section: its image, or the collage of its options'. */
+  panels: CoverPanel[];
   children: React.ReactNode;
 }) {
   return (
     <Link
       href={href}
-      className="flex flex-col gap-2 rounded-2xl border border-border bg-secondary px-4 py-5 transition-colors hover:border-primary/60"
+      className="group flex flex-col overflow-hidden rounded-2xl border border-border bg-secondary transition-colors hover:border-primary/60"
     >
-      <span className="text-ink-soft">{children}</span>
-      <span className="text-sm font-bold uppercase tracking-[0.14em] text-foreground">{label}</span>
-      <span className="text-[11px] leading-relaxed text-ink-faint">{hint}</span>
+      <span className="relative block aspect-[16/7] w-full overflow-hidden bg-background">
+        <CoverArt panels={panels} />
+        <span
+          aria-hidden="true"
+          className="absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-black/45 to-transparent"
+        />
+      </span>
+      <span className="flex flex-col gap-1 px-4 py-4">
+        <span className="flex items-center gap-2 text-sm font-bold uppercase tracking-[0.14em] text-foreground">
+          <span className="text-ink-soft">{children}</span>
+          {label}
+        </span>
+        <span className="text-[11px] leading-relaxed text-ink-faint">{hint}</span>
+      </span>
     </Link>
   );
 }
@@ -96,7 +111,13 @@ export function GameHubShell({
         {sections.map((s) => {
           const Icon = ICONS[s.slug] ?? IconCar;
           return (
-            <Tile key={s.slug} href={`/store/${game}/${s.slug}`} label={s.label} hint={s.hint}>
+            <Tile
+              key={s.slug}
+              href={`/store/${game}/${s.slug}`}
+              label={s.label}
+              hint={s.hint}
+              panels={SECTION_COVERS[game][s.slug] ?? []}
+            >
               <Icon />
             </Tile>
           );

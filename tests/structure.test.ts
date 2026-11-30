@@ -494,8 +494,8 @@ describe("mobile layout, eyebrow retirement and store gating", () => {
   it("game selection is image-led and the profile gains an account menu", () => {
     const hub = read("components/StoreHub.tsx");
     assert.ok(hub.includes("Your games"), "the game picker needs its section title");
-    assert.ok(hub.includes('imageUrl={gameCover("cpm2")}'), "CPM 2 tile must carry catalogue art");
-    assert.ok(hub.includes('imageUrl={gameCover("cpm1")}'), "CPM 1 tile must carry catalogue art");
+    assert.ok(hub.includes("coverPanels={GAME_COVER_PANELS.cpm2}"), "CPM 2 tile must wear the collage of its options' covers");
+    assert.ok(hub.includes("coverPanels={GAME_COVER_PANELS.cpm1}"), "CPM 1 tile must wear the collage of its options' covers");
     assert.ok(hub.includes("aspect-[16/9]"), "game tiles must be image cards, not icon buttons");
     assert.ok(!hub.includes("Locked"), "our games are not locked — no borrowed locked state");
 
@@ -509,6 +509,33 @@ describe("mobile layout, eyebrow retirement and store gating", () => {
     assert.ok(profile.includes("Legal policies"), "the legal shortcut row must exist");
     assert.ok(profile.includes('setOpenPolicy("terms")'), "legal shortcuts must open the policy modal");
     assert.ok(!profile.includes("Delete account"), "no delete-account action without a backend");
+  });
+
+  it("game and section covers are collages of their options' own images", () => {
+    const covers = read("lib/store/covers.ts");
+    // CPM1 has 3 options inside it, CPM2 has 2 — the home tiles carry
+    // exactly that many panels, each panel being an option's own cover.
+    assert.ok(covers.includes("GAME_COVER_PANELS"), "home game tiles must compose their covers from the options inside");
+    for (const asset of ["cpm1-accounts-hd-logo", "cpm1-accounts-anime", "cpm1-accounts-full-50m-30k", "cpm1-accounts-full-50m-500k"]) {
+      assert.ok(covers.includes(`/covers/${asset}.jpg`), `${asset} cover must be wired`);
+    }
+    for (const asset of ["cpm1-cars", "cpm1-services", "cpm2-cars", "cpm2-accounts"]) {
+      assert.ok(covers.includes(`/covers/${asset}.jpg`), `${asset} cover must be wired`);
+    }
+    // The four CPM1 account types, as named by the owner.
+    for (const slug of ["hd-logo", "anime", "full-50m-30k", "full-50m-500k"]) {
+      assert.ok(covers.includes(`slug: "${slug}"`), `account type ${slug} must exist`);
+    }
+    assert.ok(covers.includes("50M + 500K Coins"), "the 500K full account must be labelled");
+
+    const hubShell = read("components/GameHubShell.tsx");
+    assert.ok(hubShell.includes("SECTION_COVERS[game][s.slug]"), "hub section tiles must wear their covers");
+    assert.ok(hubShell.includes("<CoverArt"), "hub tiles must compose collages, not bake them");
+
+    const sectionList = read("components/GameSectionList.tsx");
+    assert.ok(sectionList.includes("CPM1_ACCOUNT_OPTIONS"), "CPM1 accounts must offer its account-type tiles");
+    assert.ok(sectionList.includes("productMatchesAccountType"), "account-type tiles must filter the listing");
+    assert.ok(sectionList.includes("?type="), "account-type tiles must link through the type filter");
   });
 
   it("orders page adopts the grouped purchase-history shape in our style", () => {

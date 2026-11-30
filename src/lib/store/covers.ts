@@ -13,7 +13,9 @@
  *   /store/cpm1       Accounts tile = collage of its 4 account-type images;
  *                     Cars / Services tiles = their single images
  *   /store/cpm1/accounts   the 4 account-type tiles, one image each
- *   /store/cpm2       Accounts / Cars tiles = their single images
+ *   /store/cpm2       Accounts tile = its one account type's image (a
+ *                     collage of one); Cars tile = its single image
+ *   /store/cpm2/accounts   the single account-type tile (50M + 20-24K)
  *
  * Generation prompts (Car Parking Multiplayer key-art style, no text/UI).
  * All covers are generated WIDE 16:9 LANDSCAPE — the tiles are landscape
@@ -30,9 +32,10 @@
  * - cpm2-cars:    "one flagship modern sports car, three-quarter front hero
  *                  pose, bright modern dealership showroom, glossy floor
  *                  reflections, photorealistic mobile game render"
- * - cpm2-accounts:"bright modern showroom garage, row of unlocked high-end
- *                  cars, open roller door with warm sunset light, ready-to-
- *                  play premium account feeling, photorealistic render"
+ * - cpm2-accounts-full-50m-20-24k: "Wide 16:9 landscape… CPM2 full account
+ *                  showcase, bright showroom garage of premium cars, stacks
+ *                  of gold coins and cash in the foreground, photorealistic
+ *                  render"
  * - cpm1-accounts-hd-logo:    "polished metallic-gold circular HD logo
  *                  emblem floating over dark carbon fibre, spotlight,
  *                  luxury esports badge, abstract emblem, no letters"
@@ -96,6 +99,23 @@ export const CPM1_ACCOUNT_OPTIONS: AccountTypeOption[] = [
   },
 ];
 
+/** CPM2 accounts come in one spec: full account, 50M + 20-24K coins. */
+export const CPM2_ACCOUNT_OPTIONS: AccountTypeOption[] = [
+  {
+    slug: "full-50m-20-24k",
+    label: "Full Account · 50M + 20–24K Coins",
+    blurb: "Every CPM2 account: 50M cash with 20–24K coins.",
+    image: "/covers/cpm2-accounts-full-50m-20-24k.jpg",
+    tokens: ["20k", "22k", "24k"],
+  },
+];
+
+/** Account types per game — a game's Accounts section offers these tiles. */
+export const ACCOUNT_OPTIONS_BY_GAME: Record<GameKey, AccountTypeOption[]> = {
+  cpm1: CPM1_ACCOUNT_OPTIONS,
+  cpm2: CPM2_ACCOUNT_OPTIONS,
+};
+
 /**
  * Cover panels per section, in section order. More than one panel = the
  * section itself has options, so its cover is the collage of theirs.
@@ -107,7 +127,7 @@ export const SECTION_COVERS: Record<GameKey, Record<string, CoverPanel[]>> = {
     services: ["/covers/cpm1-services.jpg"],
   },
   cpm2: {
-    accounts: ["/covers/cpm2-accounts.jpg"],
+    accounts: [CPM2_ACCOUNT_OPTIONS.map((o) => o.image)],
     cars: ["/covers/cpm2-cars.jpg"],
   },
 };
@@ -119,5 +139,5 @@ export const GAME_COVER_PANELS: Record<GameKey, CoverPanel[]> = {
     "/covers/cpm1-cars.jpg",
     "/covers/cpm1-services.jpg",
   ],
-  cpm2: ["/covers/cpm2-accounts.jpg", "/covers/cpm2-cars.jpg"],
+  cpm2: [CPM2_ACCOUNT_OPTIONS.map((o) => o.image), "/covers/cpm2-cars.jpg"],
 };

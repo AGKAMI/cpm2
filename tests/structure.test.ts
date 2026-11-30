@@ -519,9 +519,12 @@ describe("mobile layout, eyebrow retirement and store gating", () => {
     for (const asset of ["cpm1-accounts-hd-logo", "cpm1-accounts-anime", "cpm1-accounts-full-50m-30k", "cpm1-accounts-full-50m-500k"]) {
       assert.ok(covers.includes(`/covers/${asset}.jpg`), `${asset} cover must be wired`);
     }
-    for (const asset of ["cpm1-cars", "cpm1-services", "cpm2-cars", "cpm2-accounts"]) {
+    for (const asset of ["cpm1-cars", "cpm1-services", "cpm2-cars", "cpm2-accounts-full-50m-20-24k"]) {
       assert.ok(covers.includes(`/covers/${asset}.jpg`), `${asset} cover must be wired`);
     }
+    // CPM2 accounts sell one spec: full account, 50M + 20-24K coins.
+    assert.ok(covers.includes('slug: "full-50m-20-24k"'), "the CPM2 account spec tile must exist");
+    assert.ok(covers.includes("50M + 20–24K Coins"), "the CPM2 account spec must be labelled");
     // The four CPM1 account types, as named by the owner.
     for (const slug of ["hd-logo", "anime", "full-50m-30k", "full-50m-500k"]) {
       assert.ok(covers.includes(`slug: "${slug}"`), `account type ${slug} must exist`);
@@ -533,7 +536,7 @@ describe("mobile layout, eyebrow retirement and store gating", () => {
     assert.ok(hubShell.includes("<CoverArt"), "hub tiles must compose collages, not bake them");
 
     const sectionList = read("components/GameSectionList.tsx");
-    assert.ok(sectionList.includes("CPM1_ACCOUNT_OPTIONS"), "CPM1 accounts must offer its account-type tiles");
+    assert.ok(sectionList.includes("ACCOUNT_OPTIONS_BY_GAME[game]"), "accounts sections must offer their game's account-type tiles");
     assert.ok(sectionList.includes("productMatchesAccountType"), "account-type tiles must filter the listing");
     assert.ok(sectionList.includes("?type="), "account-type tiles must link through the type filter");
   });

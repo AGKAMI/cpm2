@@ -14,7 +14,7 @@ import { formatPrice } from "@/lib/store/client";
 import { approxStarsForCents } from "@/lib/store/pricing";
 import { productsForCategory, sectionForCategory, productImageFrameClass } from "@/lib/store/catalogue.ts";
 import { NewTag } from "@/components/NewTag";
-import { CPM1_ACCOUNT_OPTIONS, type AccountTypeOption } from "@/lib/store/covers";
+import { ACCOUNT_OPTIONS_BY_GAME, type AccountTypeOption } from "@/lib/store/covers";
 
 export type SectionKey = "accounts" | "cars" | "services";
 
@@ -93,16 +93,18 @@ export function GameSectionList({
   /** Categories for THIS game only, supplied by the server page. */
   categories?: VantaCategory[];
   activeCategorySlug?: string;
-  /** Account-type filter (CPM1 accounts only), from ?type=. */
+  /** Account-type filter (accounts sections), from ?type=. */
   activeType?: string;
 }) {
   const meta = SECTION_META[section];
   const inSection = productsForSection(products, game, section);
-  // CPM1 Accounts is sold by account type; every other section lists its
+  // Accounts are sold by account type in both games (CPM1: four types,
+  // CPM2: the single 50M + 20-24K spec); every other section lists its
   // products straight.
-  const showAccountTypes = game === "cpm1" && section === "accounts";
+  const accountOptions = section === "accounts" ? ACCOUNT_OPTIONS_BY_GAME[game] : [];
+  const showAccountTypes = accountOptions.length > 0;
   const activeOption = showAccountTypes
-    ? CPM1_ACCOUNT_OPTIONS.find((o) => o.slug === activeType)
+    ? accountOptions.find((o) => o.slug === activeType)
     : undefined;
   const typeFiltered = activeOption
     ? inSection.filter((p) => productMatchesAccountType(p, activeOption, categories))
@@ -123,7 +125,7 @@ export function GameSectionList({
 
       {showAccountTypes && (
         <nav aria-label="Account types" className="mb-5 grid grid-cols-2 gap-3">
-          {CPM1_ACCOUNT_OPTIONS.map((option) => {
+          {accountOptions.map((option) => {
             const active = activeOption?.slug === option.slug;
             return (
               <Link

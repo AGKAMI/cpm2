@@ -10,6 +10,7 @@ import Link from "next/link";
 import { StoreShell } from "@/components/StoreShell";
 import { PageHeading } from "@/components/PageHeading";
 import { Button } from "@/components/ui/Button";
+import { DashboardSkeleton } from "@/components/skeleton";
 import { vantaApi, formatPrice, type VantaOrder } from "@/lib/store/client";
 
 type OrderCardProps = {
@@ -102,7 +103,7 @@ export default function DashboardClient() {
     return (
       <StoreShell>
         <PageHeading folio="CD" title="Customer Dashboard" />
-        <p className="text-muted-foreground">Loading your orders…</p>
+        <DashboardSkeleton />
       </StoreShell>
     );
   }

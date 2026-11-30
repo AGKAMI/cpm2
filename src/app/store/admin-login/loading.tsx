@@ -1,10 +1,5 @@
-import { StoreShell } from "@/components/StoreShell";
-import { AuthSkeleton } from "@/components/skeleton";
+import { AdminLoginSkeleton } from "@/components/skeleton";
 
 export default function Loading() {
-  return (
-    <StoreShell>
-      <AuthSkeleton />
-    </StoreShell>
-  );
+  return <AdminLoginSkeleton />;
 }

@@ -13,6 +13,7 @@ import { useSearchParams } from "next/navigation";
 import { StoreShell } from "@/components/StoreShell";
 import { PageHeading } from "@/components/PageHeading";
 import { Button } from "@/components/ui/Button";
+import { WalletSkeleton } from "@/components/skeleton";
 import { vantaApi, formatPrice } from "@/lib/store/client";
 
 const PRESETS_CENTS = [5000, 10000, 20000, 50000]; // R50 / R100 / R200 / R500
@@ -215,9 +216,7 @@ export default function WalletPage() {
       fallback={
         <StoreShell>
           <PageHeading folio="W" title="Wallet" backHref="/store" />
-          <main className="mx-auto w-full max-w-2xl px-4 pb-24">
-            <p className="text-xs text-muted-foreground">Loading…</p>
-          </main>
+          <WalletSkeleton />
         </StoreShell>
       }
     >

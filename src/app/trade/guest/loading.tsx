@@ -2,6 +2,6 @@ import { TradeSkeleton } from "@/components/skeleton";
 
 export default function Loading() {
   return (
-    <TradeSkeleton />
+    <TradeSkeleton variant="guest" />
   );
 }

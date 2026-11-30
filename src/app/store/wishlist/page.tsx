@@ -80,6 +80,7 @@ export default function WishlistPage() {
   if (loading) {
     return (
       <StoreShell>
+        <PageHeading folio="WL" title="Wishlist" backHref="/store" />
         <WishlistSkeleton />
       </StoreShell>
     );

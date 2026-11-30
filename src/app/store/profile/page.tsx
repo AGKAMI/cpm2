@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { headers } from "next/headers";
 import { ProfileClient } from "@/components/ProfileClient";
 import { ProfileSkeleton } from "@/components/skeleton";
+import { StoreShell } from "@/components/StoreShell";
 import { getCustomerByPlatformIdentity } from "@/lib/store/customers";
 import { getStoreDb } from "@/lib/store-db";
 import { verifySessionToken, readRequestCookie, SESSION_COOKIE } from "@/lib/auth";
@@ -201,7 +202,7 @@ async function ProfileContent() {
 
 export default function ProfilePage() {
   return (
-    <Suspense fallback={<ProfileSkeleton />}>
+    <Suspense fallback={<StoreShell><ProfileSkeleton /></StoreShell>}>
       <ProfileContent />
     </Suspense>
   );

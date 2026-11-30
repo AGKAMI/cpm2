@@ -313,11 +313,9 @@ export function CartPanel({ variant = "page", onNavigate }: CartPanelProps) {
 
   if (loading)
     return inModal ? (
-      <CartSkeleton />
+      <CartSkeleton variant="modal" />
     ) : (
-      <div className="panel rounded-xl border border-border p-6">
-        <CartSkeleton />
-      </div>
+      <CartSkeleton variant="page" />
     );
 
   if (items.length === 0)

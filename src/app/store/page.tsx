@@ -39,7 +39,7 @@ async function StoreContent() {
 
 export default function StorePage() {
   return (
-    <Suspense fallback={<StoreHomeSkeleton />}>
+    <Suspense fallback={<StoreShell><StoreHomeSkeleton /></StoreShell>}>
       <StoreContent />
     </Suspense>
   );

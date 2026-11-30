@@ -67,7 +67,10 @@ export function SkeletonHeading() {
   return (
     <div className="mb-1" aria-hidden="true">
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-3">
-        <SkeletonBlock width="min(420px, 70%)" height="40px" radius="8px" />
+        <div className="flex min-w-0 items-center gap-3">
+          <SkeletonBlock width="92px" height="32px" radius="9999px" />
+          <SkeletonBlock width="min(420px, 70%)" height="40px" radius="8px" />
+        </div>
       </div>
       <div className="rule-double mt-4" />
     </div>

@@ -4,7 +4,7 @@ import { CartSkeleton } from "@/components/skeleton";
 export default function Loading() {
   return (
     <StoreShell>
-      <CartSkeleton />
+      <CartSkeleton variant="page" />
     </StoreShell>
   );
 }

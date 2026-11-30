@@ -1,36 +1,40 @@
 export { SkeletonBlock, SkeletonLines, SkeletonHeading, SkeletonPanel, SkeletonRows, SkeletonStats, SkeletonForm } from "./SkeletonBlock";
 export { StoreHomeSkeleton } from "./StoreHomeSkeleton";
-export { CategoriesSkeleton } from "./CategoriesSkeleton";
 export { ProductSkeleton } from "./ProductSkeleton";
-export { CheckoutSkeleton } from "./CheckoutSkeleton";
+export { CheckoutSkeleton, BulkCheckoutSkeleton } from "./CheckoutSkeleton";
 export { OrdersSkeleton } from "./OrdersSkeleton";
 export { WishlistSkeleton } from "./WishlistSkeleton";
 export { CartSkeleton } from "./CartSkeleton";
 export { DashboardSkeleton } from "./DashboardSkeleton";
-export { SettingsSkeleton, ProfileSkeleton, AccountsSkeleton } from "./ProfileSkeleton";
-export { AdminSkeleton, AdminCatalogueSkeleton, AdminStatsSkeleton, AdminListSkeleton, AdminFormSkeleton } from "./AdminSkeleton";
+export { SettingsSkeleton, ProfileSkeleton } from "./ProfileSkeleton";
+export { AdminSkeleton, AdminBulkSkeleton, AdminConfigSkeleton } from "./AdminSkeleton";
 export {
   AdminWalletSkeleton,
   AdminPromotionsSkeleton,
   AdminDashboardSkeleton,
-  AdminEftSkeleton,
   AdminSupportSkeleton,
   AdminAnalyticsSkeleton,
   AdminDeliveriesSkeleton,
   AdminAccountsSkeleton,
+  AdminEftSkeleton,
 } from "./AdminSubSkeletons";
 export {
   GameHubSkeleton,
   SectionListSkeleton,
   AppSelectionSkeleton,
-  FleetSkeleton,
+  FleetHomeSkeleton,
+  FleetRegisterSkeleton,
+  AccountDetailSkeleton,
   AuthSkeleton,
+  LoginSkeleton,
+  AdminLoginSkeleton,
   LegalSkeleton,
   NotificationsSkeleton,
-  PanelListSkeleton,
+  SupportSkeleton,
+  AppointmentsSkeleton,
+  WalletSkeleton,
   OwnerSkeleton,
   OrderDetailSkeleton,
   ThankYouSkeleton,
   TradeSkeleton,
-  PageSkeleton,
 } from "./RouteSkeletons";

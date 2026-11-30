@@ -14,7 +14,6 @@ import { useEffect, useState } from "react";
 import { StoreShell } from "@/components/StoreShell";
 import { AdminPromotionsSkeleton } from "@/components/skeleton";
 import { PageHeading } from "@/components/PageHeading";
-import { AdminListSkeleton } from "@/components/skeleton";
 import { Button } from "@/components/ui/Button";
 
 type Promotion = {

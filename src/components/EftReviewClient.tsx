@@ -5,7 +5,7 @@ import Link from "next/link";
 import { vantaApi, formatPrice, type VantaOrder } from "@/lib/store/client";
 import { StoreShell } from "@/components/StoreShell";
 import { PageHeading } from "@/components/PageHeading";
-import { AdminListSkeleton } from "@/components/skeleton";
+import { AdminEftSkeleton } from "@/components/skeleton";
 import { Button } from "@/components/ui/Button";
 import { ImageLightbox } from "@/components/ImageLightbox";
 import { Modal } from "@/components/ui/Modal";
@@ -158,7 +158,7 @@ export function EftReviewClient() {
     return (
       <StoreShell>
         <PageHeading folio="05" title="EFT Review" backHref="/store/admin" />
-        <AdminListSkeleton rows={4} />
+        <AdminEftSkeleton />
       </StoreShell>
     );
 

@@ -1,6 +1,6 @@
 "use strict";
 
-import { SkeletonBlock, SkeletonRows, SkeletonStats, SkeletonPanel, SkeletonForm } from "./SkeletonBlock";
+import { SkeletonBlock } from "./SkeletonBlock";
 
 /**
  * Admin Product Manager skeleton — mirrors the CURRENT admin layout, not the
@@ -34,69 +34,42 @@ export function AdminSkeleton() {
   );
 }
 
-/** Catalogue view skeleton — the game picker comes FIRST (choosing which
- *  game's catalogue to customise is the entry step), then filters + rows. */
-export function AdminCatalogueSkeleton() {
+
+/** Bulk upload — mirrors the CSV Import panel on the bulk page. */
+export function AdminBulkSkeleton() {
   return (
     <div aria-busy="true">
-      <div className="mb-6 flex items-center gap-2">
-        <SkeletonBlock width="130px" height="38px" radius="4px" />
-      </div>
-      <SkeletonBlock width="150px" height="36px" radius="8px" className="mb-4" />
-      <section className="admin-section panel rounded-xl border border-border p-4">
-        <div className="mb-4 grid gap-3 sm:grid-cols-3">
-          {[0, 1, 2].map((i) => (
-            <SkeletonBlock key={i} width="100%" height="72px" radius="12px" />
-          ))}
+      <section className="panel mb-8 rounded-xl border border-border p-8">
+        <SkeletonBlock width="110px" height="14px" radius="4px" className="mb-4" />
+        <SkeletonBlock width="min(520px, 90%)" height="11px" radius="4px" className="mb-4" />
+        <div className="space-y-3">
+          <SkeletonBlock width="100%" height="112px" radius="8px" />
+          <SkeletonBlock width="150px" height="40px" radius="8px" />
         </div>
-        <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      </section>
+      <span className="sr-only">Loading bulk upload…</span>
+    </div>
+  );
+}
+
+/** Store configuration — mirrors the System Settings key rows. */
+export function AdminConfigSkeleton() {
+  return (
+    <div aria-busy="true">
+      <div className="mb-6">
+        <SkeletonBlock width="140px" height="12px" radius="4px" className="mb-3" />
+        <SkeletonBlock width="min(520px, 90%)" height="11px" radius="4px" className="mb-4" />
+        <div className="space-y-3">
           {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="space-y-1.5">
-              <SkeletonBlock width="40%" height="10px" radius="4px" />
-              <SkeletonBlock width="100%" height="40px" radius="6px" />
-            </div>
+            <article key={i} className="panel rounded-xl border border-border p-4">
+              <div className="mb-2 flex items-baseline justify-between"><SkeletonBlock width="40%" height="12px" radius="4px" /><SkeletonBlock width="80px" height="10px" radius="4px" /></div>
+              <div className="flex items-center justify-between gap-3"><SkeletonBlock width="55%" height="14px" radius="4px" /><div className="flex gap-1"><SkeletonBlock width="58px" height="32px" radius="6px" /><SkeletonBlock width="68px" height="32px" radius="6px" /></div></div>
+              <SkeletonBlock width="120px" height="10px" radius="4px" className="mt-1" />
+            </article>
           ))}
         </div>
-        <SkeletonRows rows={6} />
-      </section>
-      <span className="sr-only">Loading catalogue…</span>
-    </div>
-  );
-}
-
-/** Generic admin subpage skeleton: stats row + two stacked panels — the
- *  shared shape of dashboard / analytics / deliveries / support pages. */
-export function AdminStatsSkeleton() {
-  return (
-    <div aria-busy="true">
-      <SkeletonStats count={4} />
-      <SkeletonPanel lines={4} className="mb-8" />
-      <SkeletonPanel lines={3} />
-      <span className="sr-only">Loading…</span>
-    </div>
-  );
-}
-
-/** Admin list skeleton: heading stats + row list (accounts, EFT, tickets…). */
-export function AdminListSkeleton({ rows = 5 }: { rows?: number }) {
-  return (
-    <div aria-busy="true">
-      <SkeletonPanel lines={2} className="mb-8" />
-      <SkeletonRows rows={rows} />
-      <span className="sr-only">Loading…</span>
-    </div>
-  );
-}
-
-/** Admin form skeleton: one panel carrying a field grid (config, bulk…). */
-export function AdminFormSkeleton() {
-  return (
-    <div aria-busy="true">
-      <section className="panel rounded-xl border border-border p-6 sm:p-8">
-        <SkeletonForm fields={6} />
-        <SkeletonBlock width="180px" height="42px" radius="8px" className="mt-6" />
-      </section>
-      <span className="sr-only">Loading…</span>
+      </div>
+      <span className="sr-only">Loading store configuration…</span>
     </div>
   );
 }

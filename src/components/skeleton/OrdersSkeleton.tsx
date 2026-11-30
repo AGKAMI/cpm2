@@ -8,7 +8,7 @@ import { SkeletonBlock } from "./SkeletonBlock";
  */
 export function OrdersSkeleton() {
   return (
-    <div className="mx-auto w-full max-w-3xl" aria-hidden="true">
+    <div className="mx-auto w-full max-w-3xl" aria-busy="true">
       <div className="rounded-[24px] border border-border p-5 sm:p-6">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0 flex-1 space-y-3">
@@ -25,7 +25,7 @@ export function OrdersSkeleton() {
         <SkeletonBlock width="76px" height="26px" radius="999px" />
       </div>
 
-      <div className="divide-y divide-border overflow-hidden rounded-[24px] border border-border">
+      <div className="divide-y divide-border overflow-hidden rounded-[24px] border border-border bg-secondary shadow-sm">
         {Array.from({ length: 3 }).map((_, i) => (
           <div key={i} className="flex items-start gap-3 px-4 py-4 sm:px-5">
             <div className="min-w-0 flex-1 space-y-2">
@@ -39,6 +39,13 @@ export function OrdersSkeleton() {
           </div>
         ))}
       </div>
+
+      <div className="mt-10 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 border-t border-border pt-5">
+        <SkeletonBlock width="52px" height="12px" radius="4px" />
+        <SkeletonBlock width="58px" height="12px" radius="4px" />
+        <SkeletonBlock width="62px" height="12px" radius="4px" />
+      </div>
+      <span className="sr-only">Loading orders…</span>
     </div>
   );
 }

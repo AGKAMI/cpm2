@@ -16,6 +16,7 @@ import { Modal } from "@/components/ui/Modal";
 import { LEGAL_DOCS } from "@/lib/legal-docs";
 import { useToast } from "@/components/ui/Toaster";
 import { ProfileSkeleton } from "@/components/skeleton";
+import { Wallet, Box, Heart, LifeBuoy, ChevronRight, LogOut, UserRound } from "lucide-react";
 import { vantaApi, formatPrice, type VantaCustomer, type TelegramUser } from "@/lib/store/client";
 
 type Order = {
@@ -816,9 +817,13 @@ export function ProfileClient({
         <section className="mb-8 px-4">
           {/* Edit profile card — CPM2 ID + stats */}
           <div className="panel rounded-[20px] p-5 mb-4">
-            <h3 className="text-sm font-semibold text-foreground mb-4">
-              Edit profile
-            </h3>
+            <div className="mb-4 flex items-center justify-between gap-2">
+              <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                <UserRound className="h-4 w-4 text-primary" aria-hidden="true" />
+                Personal information
+              </h3>
+              <span className="text-[11px] text-ink-faint">Edit your details</span>
+            </div>
             <div className="flex items-center justify-between px-3 py-2 rounded-lg border border-border bg-background group">
               <span className="text-xs font-medium text-muted-foreground">CPM2 ID</span>
               <div className="flex items-center gap-2">
@@ -864,6 +869,85 @@ export function ProfileClient({
               {isActive ? "Active buyer" : "No orders yet. Browse the catalogue"}
             </p>
           </div>
+          {/* Account shortcuts — wallet, orders, wishlist, support,
+              with the live numbers on the right. */}
+          <div className="panel mb-4 rounded-[20px] p-2">
+            {[
+              {
+                href: "/store/wallet",
+                icon: Wallet,
+                title: "Digital wallet",
+                sub: "Balance and top-ups",
+                value: wallet ? formatPrice(wallet.balanceCents, wallet.currency) : "—",
+              },
+              {
+                href: "/store/orders",
+                icon: Box,
+                title: "Your orders",
+                sub: "Purchases and delivery status",
+                value: String(ordersCount),
+              },
+              {
+                href: "/store/wishlist",
+                icon: Heart,
+                title: "Wishlist",
+                sub: "Saved for later",
+                value: String(wishlistCount),
+              },
+              {
+                href: "/store/support",
+                icon: LifeBuoy,
+                title: "Support",
+                sub: "Help and guides",
+                value: "",
+              },
+            ].map((row) => (
+              <Link
+                key={row.href}
+                href={row.href}
+                className="flex items-center gap-3 rounded-2xl px-3 py-3 transition-colors hover:bg-secondary"
+              >
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-border bg-background text-primary">
+                  <row.icon className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold text-foreground">
+                    {row.title}
+                  </span>
+                  <span className="block truncate text-xs text-ink-soft">{row.sub}</span>
+                </span>
+                {row.value ? (
+                  <span className="num shrink-0 text-sm font-bold text-foreground">
+                    {row.value}
+                  </span>
+                ) : null}
+                <ChevronRight className="h-4 w-4 shrink-0 text-ink-faint" aria-hidden="true" />
+              </Link>
+            ))}
+            <div className="mt-1 flex items-center justify-between border-t border-border px-3 pb-2 pt-3">
+              <span className="text-xs text-ink-soft">Legal policies</span>
+              <span className="flex items-center gap-2 text-xs font-semibold">
+                <button
+                  type="button"
+                  onClick={() => setOpenPolicy("terms")}
+                  aria-haspopup="dialog"
+                  className="text-foreground transition-colors hover:text-primary"
+                >
+                  Terms
+                </button>
+                <span aria-hidden="true" className="text-ink-faint">·</span>
+                <button
+                  type="button"
+                  onClick={() => setOpenPolicy("privacy")}
+                  aria-haspopup="dialog"
+                  className="text-foreground transition-colors hover:text-primary"
+                >
+                  Privacy
+                </button>
+              </span>
+            </div>
+          </div>
+
           <div className="space-y-3">
             {customer.email && (
               <div className="mb-4 px-3 py-2 rounded-lg border border-border bg-background flex items-center justify-between">
@@ -1142,6 +1226,7 @@ export function ProfileClient({
               disabled={saving}
               className="w-full border-destructive/60 text-destructive hover:bg-destructive/10"
             >
+              <LogOut className="mr-2 h-4 w-4" aria-hidden="true" />
               {saving ? "Logging out…" : "Log out"}
             </Button>
           </div>

@@ -402,6 +402,26 @@ describe("mobile layout, eyebrow retirement and store gating", () => {
     assert.ok(!bell.includes("View all"), "the bell modal replaces the view-all page link");
   });
 
+  it("game selection is image-led and the profile gains an account menu", () => {
+    const hub = read("components/StoreHub.tsx");
+    assert.ok(hub.includes("Your games"), "the game picker needs its section title");
+    assert.ok(hub.includes('imageUrl={gameCover("cpm2")}'), "CPM 2 tile must carry catalogue art");
+    assert.ok(hub.includes('imageUrl={gameCover("cpm1")}'), "CPM 1 tile must carry catalogue art");
+    assert.ok(hub.includes("aspect-[16/9]"), "game tiles must be image cards, not icon buttons");
+    assert.ok(!hub.includes("Locked"), "our games are not locked — no borrowed locked state");
+
+    const profile = read("components/ProfileClient.tsx");
+    assert.ok(profile.includes("Personal information"), "the edit card must read as personal information");
+    assert.ok(profile.includes("Digital wallet"), "the account menu must link the wallet");
+    assert.ok(profile.includes('href: "/store/wallet"'), "wallet row must target the wallet page");
+    assert.ok(profile.includes('href: "/store/orders"'), "orders row must target the orders page");
+    assert.ok(profile.includes('href: "/store/wishlist"'), "wishlist row must target the wishlist page");
+    assert.ok(profile.includes('href: "/store/support"'), "support row must target support");
+    assert.ok(profile.includes("Legal policies"), "the legal shortcut row must exist");
+    assert.ok(profile.includes('setOpenPolicy("terms")'), "legal shortcuts must open the policy modal");
+    assert.ok(!profile.includes("Delete account"), "no delete-account action without a backend");
+  });
+
   it("orders page adopts the grouped purchase-history shape in our style", () => {
     const orders = read("components/OrdersClient.tsx");
     assert.ok(orders.includes("Your purchases."), "orders need the summary panel title");

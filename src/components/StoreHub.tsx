@@ -44,6 +44,8 @@ function GameTile({
   href,
   onClick,
   label,
+  subtitle,
+  imageUrl,
   active,
   children,
   className,
@@ -51,10 +53,58 @@ function GameTile({
   href?: string;
   onClick?: () => void;
   label: string;
+  subtitle?: string;
+  imageUrl?: string | null;
   active?: boolean;
   children: React.ReactNode;
   className?: string;
 }) {
+  // Image-led game card (cover art on top, name + count below); tiles
+  // without art fall back to the compact icon tile.
+  if (imageUrl) {
+    const card = (
+      <>
+        <span className="relative block aspect-[16/9] w-full overflow-hidden bg-background">
+          <img
+            src={imageUrl}
+            alt=""
+            loading="lazy"
+            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+          />
+          <span
+            aria-hidden="true"
+            className="absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-black/50 to-transparent"
+          />
+        </span>
+        <span className="flex items-center justify-between gap-2 px-4 py-3">
+          <span className="min-w-0">
+            <span className="block truncate text-base font-bold">{label}</span>
+            {subtitle ? (
+              <span className="mt-0.5 block truncate text-xs text-ink-soft">{subtitle}</span>
+            ) : null}
+          </span>
+          <span aria-hidden="true" className="shrink-0 text-ink-faint">
+            →
+          </span>
+        </span>
+      </>
+    );
+    const cardClass = `group block overflow-hidden rounded-3xl border text-left shadow-sm transition-colors ${
+      active
+        ? "border-primary bg-secondary text-foreground"
+        : "border-border bg-secondary text-foreground hover:border-primary"
+    } ${className ?? ""}`;
+    return onClick ? (
+      <button type="button" onClick={onClick} className={cardClass} aria-label={label}>
+        {card}
+      </button>
+    ) : (
+      <Link href={href!} className={cardClass}>
+        {card}
+      </Link>
+    );
+  }
+
   const base = `flex flex-col items-center justify-center gap-3 rounded-2xl border px-3 py-6 text-center transition-colors ${
     active
       ? "border-primary bg-primary/10 text-foreground"
@@ -290,6 +340,14 @@ export function StoreHub({ products, categories }: StoreHubData) {
     .slice(0, 4);
   const router = useRouter();
   const [supportOpen, setSupportOpen] = useState(false);
+  // Game-card art from the catalogue itself (product cover, else the
+  // game's category art) so the picker always shows real stock.
+  const gameCover = (game: "cpm1" | "cpm2"): string | null =>
+    products.find((p) => (p.game ?? "cpm2") === game && p.coverUrl)?.coverUrl ??
+    categories.find((c) => (c.game ?? "cpm2") === game && c.imageUrl)?.imageUrl ??
+    null;
+  const gameCount = (game: "cpm1" | "cpm2"): number =>
+    products.filter((p) => (p.game ?? "cpm2") === game).length;
 
   return (
     <>
@@ -301,11 +359,27 @@ export function StoreHub({ products, categories }: StoreHubData) {
       <ActivityCarousel />
 
       {/* ---------- game picker ---------- */}
-      <nav aria-label="Browse" className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <GameTile href="/store/cpm2" label="CPM 2">
+      <div className="mb-3 mt-8 flex items-center justify-between gap-3">
+        <h2 className="text-lg font-bold text-foreground">Your games</h2>
+        <span className="rounded-full border border-border bg-secondary px-3 py-1 text-xs font-semibold text-ink-soft">
+          2 games
+        </span>
+      </div>
+      <nav aria-label="Browse" className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <GameTile
+          href="/store/cpm2"
+          label="CPM 2"
+          subtitle={`${gameCount("cpm2")} item${gameCount("cpm2") === 1 ? "" : "s"} in the shop`}
+          imageUrl={gameCover("cpm2")}
+        >
           <IconGamepad />
         </GameTile>
-        <GameTile href="/store/cpm1" label="CPM 1">
+        <GameTile
+          href="/store/cpm1"
+          label="CPM 1"
+          subtitle={`${gameCount("cpm1")} item${gameCount("cpm1") === 1 ? "" : "s"} in the shop`}
+          imageUrl={gameCover("cpm1")}
+        >
           <IconGamepad />
         </GameTile>
         <GameTile label="Support" onClick={() => setSupportOpen(true)} className="col-span-2 sm:col-span-1">

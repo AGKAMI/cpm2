@@ -234,10 +234,15 @@ describe("fleet account image downloads", () => {
   it("every account image offers a download (grid tile + lightbox)", () => {
     const accountPage = readFileSync(join(appDir, "accounts", "[id]", "page.tsx"), "utf8");
     assert.ok(accountPage.includes("DownloadIcon"), "account gallery must render the download icon");
-    assert.match(accountPage, /download=\{`account-\$\{id\}-image-/, "grid tiles download with a friendly filename");
+    // Downloads go through the blob-save helper (a bare a[download] is ignored
+    // cross-origin / in the WebView) and confirm with a toast.
+    assert.match(accountPage, /downloadImage\(img\.imageUrl, name\)/, "grid tiles save via the download helper");
+    assert.ok(accountPage.includes("`account-${id}-image-"), "grid tiles download with a friendly filename");
+    assert.ok(accountPage.includes("toast.success"), "grid tile downloads confirm with a toast");
     const lightbox = readFileSync(join(appDir, "..", "components", "ImageLightbox.tsx"), "utf8");
     assert.ok(lightbox.includes("DownloadIcon"), "lightbox must render the download icon");
-    assert.match(lightbox, /download=\{image\.src\.split/, "lightbox downloads the viewed image");
+    assert.match(lightbox, /downloadImage\(image\.src, name\)/, "lightbox downloads the viewed image");
+    assert.ok(lightbox.includes("toast.success"), "lightbox downloads confirm with a toast");
     const icon = readFileSync(join(appDir, "..", "components", "DownloadIcon.tsx"), "utf8");
     assert.ok(icon.includes("M12 13V4"), "download glyph path must stay the Flowbite outline download");
   });

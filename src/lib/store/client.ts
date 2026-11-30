@@ -32,6 +32,8 @@ const PRIVATE_PATH_PREFIXES = [
   "/admin",
   "/appointments",
   "/trade",
+  "/wallet",
+  "/owner",
 ];
 
 function isCacheablePath(path: string): boolean {

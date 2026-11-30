@@ -124,13 +124,65 @@ export function ProfileClient({
   const [openPolicy, setOpenPolicy] = useState<string | null>(null);
 
   async function checkSession() {
+    const initData =
+      typeof window !== "undefined" && typeof window.Telegram !== "undefined"
+        ? window.Telegram.WebApp?.initData ?? ""
+        : "";
+    const headers: HeadersInit = {};
+    if (initData) headers["X-Telegram-Init-Data"] = initData;
+
+    // Profile, orders, wishlist and wallet are independent reads with the
+    // same auth headers — fire them together instead of the old chain
+    // (profile → orders/wishlist → wallet), which stacked three round
+    // trips on every profile visit. Each fills its own state as it lands;
+    // the page leaves its loading state when the profile settles, not
+    // when the slowest stat does.
+    const loadOrders = async () => {
+      try {
+        const ordersRes = await fetch("/api/store/orders", { credentials: "include", headers });
+        if (!ordersRes.ok) return;
+        const ordersData = await ordersRes.json();
+        const list = Array.isArray(ordersData.orders) ? ordersData.orders : [];
+        setOrdersCount(list.length);
+        const verifiedStars = list.filter(
+          (o: { paymentState?: string; paymentMethod?: string }) =>
+            o.paymentState === "verified" && o.paymentMethod === "stars",
+        );
+        setTopUpCount(verifiedStars.length);
+        const starsCents = verifiedStars.reduce(
+          (sum: number, o: { amountCents?: number }) => sum + Number(o.amountCents ?? 0),
+          0,
+        );
+        setSpentStars(approxStarsForCents(starsCents));
+      } catch {
+        // Stats are decorative — a failed read leaves the zeroes.
+      }
+    };
+    const loadWishlist = async () => {
+      try {
+        const wishlistRes = await fetch("/api/store/wishlist", { credentials: "include", headers });
+        if (!wishlistRes.ok) return;
+        const wishlistData = await wishlistRes.json();
+        setWishlistCount(Array.isArray(wishlistData.items) ? wishlistData.items.length : 0);
+      } catch {
+        // Same as orders: never block the page on a stat.
+      }
+    };
+    // Real wallet balance for the profile's wallet card. The wallet API
+    // refuses unlinked guests — that just leaves the card link-only.
+    const loadWallet = async () => {
+      try {
+        const w = await vantaApi.wallet();
+        setWallet(w.wallet);
+      } catch {
+        setWallet(null);
+      }
+    };
+    void loadOrders();
+    void loadWishlist();
+    void loadWallet();
+
     try {
-      const initData =
-        typeof window !== "undefined" && typeof window.Telegram !== "undefined"
-          ? window.Telegram.WebApp?.initData ?? ""
-          : "";
-      const headers: HeadersInit = {};
-      if (initData) headers["X-Telegram-Init-Data"] = initData;
       const res = await fetch("/api/store/profile", { credentials: "include", headers });
       if (res.ok) {
         const data = await res.json();
@@ -139,41 +191,6 @@ export function ProfileClient({
           setNotificationsEnabled(data.customer?.notificationsEnabled ?? true);
         }
         if (data.telegramUser) setTelegramUser(data.telegramUser);
-
-        // Fetch stats
-        const [ordersRes, wishlistRes] = await Promise.all([
-          fetch("/api/store/orders", { credentials: "include", headers }),
-          fetch("/api/store/wishlist", { credentials: "include", headers }),
-        ]);
-
-        if (ordersRes.ok) {
-          const ordersData = await ordersRes.json();
-          const list = Array.isArray(ordersData.orders) ? ordersData.orders : [];
-          setOrdersCount(list.length);
-          const verifiedStars = list.filter(
-            (o: { paymentState?: string; paymentMethod?: string }) =>
-              o.paymentState === "verified" && o.paymentMethod === "stars",
-          );
-          setTopUpCount(verifiedStars.length);
-          const starsCents = verifiedStars.reduce(
-            (sum: number, o: { amountCents?: number }) => sum + Number(o.amountCents ?? 0),
-            0,
-          );
-          setSpentStars(approxStarsForCents(starsCents));
-        }
-        if (wishlistRes.ok) {
-          const wishlistData = await wishlistRes.json();
-          setWishlistCount(Array.isArray(wishlistData.items) ? wishlistData.items.length : 0);
-        }
-
-        // Real wallet balance for the profile's wallet card. The wallet API
-        // refuses unlinked guests — that just leaves the card link-only.
-        try {
-          const w = await vantaApi.wallet();
-          setWallet(w.wallet);
-        } catch {
-          setWallet(null);
-        }
       }
     } catch {
       // ignore

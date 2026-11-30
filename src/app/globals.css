@@ -193,6 +193,38 @@
 [data-theme="paper"] .metallic-indigo {
   background: var(--brand-gold-deep);
 }
+/* Quick Login button (profile) — the metallic accent, themed. Painted
+   entirely from the palette tokens: --brand-gold* tracks every palette
+   switch (blue on Azure, pink on Neon, silver on Titanium, darker cuts
+   on paper) and the label rides --primary-foreground, the mode-aware
+   on-accent colour, instead of fixed black/white per role. The
+   !important enforcement is what lets it show at all: the Button's
+   outline variant paints bg-background through a manual !important
+   utility, which silently flattened the old .metallic-gold fill to the
+   page background in every theme. */
+.quick-login-btn {
+  background: linear-gradient(
+    105deg,
+    var(--brand-gold-light) 0%,
+    var(--brand-gold) 48%,
+    var(--brand-gold-deep) 100%
+  ) !important;
+  border-color: var(--brand-gold-deep) !important;
+  color: var(--primary-foreground) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.28);
+}
+.quick-login-btn:hover {
+  background: linear-gradient(
+    105deg,
+    var(--brand-gold-light) 0%,
+    var(--primary-hover) 48%,
+    var(--brand-gold-deep) 100%
+  ) !important;
+  border-color: var(--brand-gold-deep) !important;
+  color: var(--primary-foreground) !important;
+}
 /* Card cart button — expands into an "ADDED TO CART" pill, then collapses
    back to the cart icon (entry 38). Label sits over the icon side while
    the button grows to its width. */

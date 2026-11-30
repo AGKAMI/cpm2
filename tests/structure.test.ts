@@ -449,6 +449,22 @@ describe("mobile layout, eyebrow retirement and store gating", () => {
     const service = read("lib/store/admin-service.ts");
     assert.ok(service.includes("assertTelegramAuth"), "admin status must come from signed Telegram initData");
     assert.ok(service.includes("isSignedOwnerSession"), "web owner status must come from the signed session only");
+
+    // The button must follow the active theme like everything else. Its
+    // old metallic fill was flattened by the Button outline variant's
+    // !important bg-background, and its label was hardcoded black/white
+    // per role — palette switches never reached it.
+    assert.ok(profile.includes("quick-login-btn"), "the button must wear the themed quick-login class");
+    assert.ok(!profile.includes("metallic-gold text-black"), "owner must not hardcode gold/black");
+    assert.ok(!profile.includes("metallic-indigo text-white"), "admin must not hardcode indigo/white");
+    const globals = read("app/globals.css");
+    const qlStart = globals.indexOf(".quick-login-btn {");
+    const qlBlock = globals.slice(qlStart, globals.indexOf(".quick-login-btn:hover", qlStart));
+    assert.ok(qlBlock.includes("var(--brand-gold-light)"), "the fill must start from the palette's light accent");
+    assert.ok(qlBlock.includes("var(--brand-gold)"), "the fill must ride the palette accent");
+    assert.ok(qlBlock.includes("var(--brand-gold-deep)"), "the fill must end at the palette's deep accent");
+    assert.ok(qlBlock.includes("var(--primary-foreground)"), "the label must use the mode-aware on-accent colour");
+    assert.ok(qlBlock.includes("!important"), "the fill must beat the outline variant's !important background");
   });
 
   it("the dock remembers verified admin/owner status across page switches", () => {

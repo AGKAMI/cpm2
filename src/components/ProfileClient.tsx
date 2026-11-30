@@ -817,7 +817,7 @@ export function ProfileClient({
             variant="outline"
             onClick={quickLogin}
             disabled={quickLoginBusy}
-            className={`relative overflow-hidden w-full flex items-center justify-center gap-2 border-2 border-background transition-all ${adminRole === "owner" ? "metallic-gold text-black" : "metallic-indigo text-white"}`}
+            className="quick-login-btn relative overflow-hidden w-full flex items-center justify-center gap-2 border-2 transition-all"
           >
             <span className="relative z-10">
               {quickLoginBusy ? "Logging in…" : "Quick Login"}

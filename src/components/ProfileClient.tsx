@@ -112,6 +112,10 @@ export function ProfileClient({
   const toast = useToast();
   const [quickLoginBusy, setQuickLoginBusy] = useState(false);
   const [adminRole, setAdminRole] = useState<"owner" | "admin" | null>(null);
+  // Mirror of the previously-verified admin session flag. localStorage must
+  // never be read during render (SSR can't see it, and a mismatched first
+  // render breaks hydration), so it is synced into state after mount.
+  const [adminSessionFlag, setAdminSessionFlag] = useState(false);
   const [notificationsSaving, setNotificationsSaving] = useState(false);
   const [profileTab, setProfileTab] = useState<"account" | "appearance" | "security">("account");
   // Security-tab policies open in a modal over the profile — no navigation
@@ -193,40 +197,75 @@ export function ProfileClient({
     };
   }, []);
 
-  // Detect admin/owner via Telegram ID — no login required.
-  // If your Telegram ID matches the owner or an admin, the Quick Login button shows.
-  // Telegram's WebView script may not have executed yet on mount, so poll
-  // briefly for initData before checking — otherwise the check runs with no
-  // header, fails silently, and the Quick Login button stays hidden until the
-  // next focus event.
+  // Mirror the admin session flag (see the state note above).
+  useEffect(() => {
+    const sync = () =>
+      setAdminSessionFlag(
+        typeof window !== "undefined" &&
+          localStorage.getItem("vanta_admin_session") === "true",
+      );
+    sync();
+    window.addEventListener("storage", sync);
+    window.addEventListener("vanta-admin-session", sync);
+    return () => {
+      window.removeEventListener("storage", sync);
+      window.removeEventListener("vanta-admin-session", sync);
+    };
+  }, []);
+
+  // Detect admin/owner — no separate login required, on any platform.
+  // Inside Telegram the identity is the signed initData; on the web it is
+  // the signed session (an email/password login whose linked Telegram ID
+  // is the owner/an admin, or the console owner session). Either way the
+  // server verifies it — nothing client-side is trusted. If your identity
+  // matches, the Quick Login button shows.
+  // Re-runs when the customer changes so a web login/logout re-detects
+  // without a reload.
+  const customerId = customer?.id ?? null;
   useEffect(() => {
     let alive = true;
-    const detectAdmin = async () => {
-      const deadline = Date.now() + 4000;
-      let initData = "";
-      for (;;) {
-        initData =
-          typeof window !== "undefined" && typeof window.Telegram !== "undefined"
-            ? window.Telegram.WebApp?.initData ?? ""
-            : "";
-        if (initData || Date.now() >= deadline) break;
-        await new Promise((r) => setTimeout(r, 150));
-      }
-      if (!alive) return;
+    const readInitData = () =>
+      typeof window !== "undefined" && typeof window.Telegram !== "undefined"
+        ? window.Telegram.WebApp?.initData ?? ""
+        : "";
+    const check = async (initData: string) => {
       const headers: HeadersInit = {};
       if (initData) headers["X-Telegram-Init-Data"] = initData;
+      const r = await fetch("/api/store/admin/is-admin", {
+        cache: "no-store",
+        credentials: "include",
+        headers,
+      });
+      if (!r.ok) return undefined; // transient (503) — keep the last-known role
+      const data = await r.json();
+      return data?.isOwner ? "owner" : data?.isAdmin ? "admin" : null;
+    };
+    const detectAdmin = async () => {
       try {
-        const r = await fetch("/api/store/admin/is-admin", {
-          cache: "no-store",
-          headers,
-        });
+        // Check immediately with whatever identity already exists — on the
+        // web this resolves at once through the signed session instead of
+        // waiting out the Telegram poll below.
+        const firstData = readInitData();
+        const first = await check(firstData);
         if (!alive) return;
-        if (!r.ok) {
-          setAdminRole(null);
-          return;
+        if (first !== undefined) setAdminRole(first);
+        if (first || firstData) return;
+        // Telegram's WebView script may not have executed yet on mount, so
+        // poll briefly for initData before giving up — otherwise the check
+        // runs with no header and the button stays hidden until the next
+        // focus event. (On the web no initData ever arrives; the session
+        // check above already answered, so there is nothing to wait for.)
+        const deadline = Date.now() + 4000;
+        let initData = "";
+        while (Date.now() < deadline) {
+          await new Promise((r) => setTimeout(r, 150));
+          if (!alive) return;
+          initData = readInitData();
+          if (initData) break;
         }
-        const data = await r.json();
-        setAdminRole(data?.isOwner ? "owner" : data?.isAdmin ? "admin" : null);
+        if (!initData || !alive) return;
+        const second = await check(initData);
+        if (alive && second !== undefined) setAdminRole(second);
       } catch {
         // Network hiccup — keep the last-known role rather than hiding the button.
       }
@@ -235,7 +274,7 @@ export function ProfileClient({
     return () => {
       alive = false;
     };
-  }, []);
+  }, [customerId]);
 
   // --- CPM2 ID edit ---
   const startEditingCpm2Id = () => {
@@ -377,6 +416,7 @@ export function ProfileClient({
 
       // Mark admin session active so the dock buttons appear
       localStorage.setItem("vanta_admin_session", "true");
+      setAdminSessionFlag(true);
       // Tell the shell to re-check admin status (same-tab + other tabs)
       window.dispatchEvent(new Event("focus"));
       window.dispatchEvent(new Event("vanta-admin-session"));
@@ -764,13 +804,14 @@ export function ProfileClient({
       </section>
 
       {/* Quick login for owner/admin — skip email/password.
-          Telegram-only: outside the app there's no initData to authenticate
-          with, so the button would just fail — hide it (user request). */}
-      {!customer &&
-        isTelegramWebApp &&
-        (adminRole ||
-          (typeof window !== "undefined" &&
-            localStorage.getItem("vanta_admin_session") === "true")) && (
+          Shows wherever the server verified an admin/owner identity:
+          Telegram initData in the app, the signed web session (an
+          email/password login whose linked Telegram ID is owner/admin),
+          or the console owner session — never from the old unsigned
+          cookie, which let anyone forge owner. The detection above is
+          advisory only; the click re-verifies server-side before
+          enabling anything. */}
+      {(adminRole || adminSessionFlag) && (
         <div className="mb-5">
           <Button
             variant="outline"

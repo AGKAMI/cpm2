@@ -23,6 +23,7 @@ export default function AdminLoginForm() {
 
         const r = await fetch("/api/store/admin/is-admin", {
           cache: "no-store",
+          credentials: "include",
           headers,
         });
         if (!r.ok) throw new Error("Auth check failed");
@@ -42,7 +43,7 @@ export default function AdminLoginForm() {
         }
       } catch {
         if (!cancelled) {
-          setError("Could not verify admin status. Make sure you are opening this through Telegram.");
+          setError("Could not verify admin status. Open this through Telegram, or sign in with the account linked to the owner/admin Telegram ID.");
           setLoading(false);
         }
       }
@@ -60,7 +61,7 @@ export default function AdminLoginForm() {
         <div className="animate-pulse rounded-full h-12 w-12 bg-border mb-4" />
         <h2 className="text-lg font-medium">Verifying admin access…</h2>
         <p className="text-sm text-muted-foreground mt-2">
-          Please make sure you are opening this through Telegram.
+          Checking Telegram and any signed-in account linked to it.
         </p>
       </div>
     );

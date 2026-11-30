@@ -429,6 +429,28 @@ describe("mobile layout, eyebrow retirement and store gating", () => {
     assert.ok(!profile.includes("href={`/store/profile/legal/${p.slug}`}"), "security-tab policies must not navigate away");
   });
 
+  it("quick login shows wherever admin/owner is verified, not only in Telegram", () => {
+    const profile = read("components/ProfileClient.tsx");
+    // The button used to be Telegram-only: outside the app there was no
+    // initData, so web admins never saw it. Detection now also resolves
+    // through the signed web session, so the gate is the verified role
+    // (or the previously-verified session flag) on any platform.
+    assert.ok(profile.includes("(adminRole || adminSessionFlag)"), "the button must render on a verified role or session flag, any platform");
+    assert.ok(!profile.includes("Telegram-only: outside the app"), "the Telegram-only gate must be gone");
+    // Detection must not wait out the Telegram initData poll on the web:
+    // it checks the signed session immediately and re-runs on login/logout.
+    assert.ok(profile.includes("const first = await check(firstData)"), "detection must check the existing identity immediately");
+    assert.ok(profile.includes("}, [customerId]);"), "detection must re-run when the customer logs in or out");
+    // The session flag is mirrored into state, never read during render —
+    // reading localStorage in render is what broke hydration before.
+    assert.ok(profile.includes("setAdminSessionFlag"), "the session flag must be mirrored into state");
+    assert.ok(!profile.includes('localStorage.getItem("vanta_admin_session") === "true")) && ('), "the button must not read localStorage during render");
+    // The click still re-verifies server-side; display is never authority.
+    const service = read("lib/store/admin-service.ts");
+    assert.ok(service.includes("assertTelegramAuth"), "admin status must come from signed Telegram initData");
+    assert.ok(service.includes("isSignedOwnerSession"), "web owner status must come from the signed session only");
+  });
+
   it("the dock remembers verified admin/owner status across page switches", () => {
     const shell = read("components/StoreShell.tsx");
     // Every page remounts StoreShell; without the session cache the dock

@@ -402,6 +402,19 @@ describe("mobile layout, eyebrow retirement and store gating", () => {
     assert.ok(!bell.includes("View all"), "the bell modal replaces the view-all page link");
   });
 
+  it("profile uses one padding source and its tabs always fit", () => {
+    const profile = read("components/ProfileClient.tsx");
+    // StoreShell's <main> already pads the page; sections padding again
+    // doubled the inset and left cards narrower than the frame.
+    assert.ok(!profile.includes('className="mb-8 px-4"'), "sections must not double-pad (mb-8)");
+    assert.ok(!profile.includes('className="mb-5 px-4"'), "sections must not double-pad (mb-5)");
+    // Equal-share tabs: three wide-tracked labels in a nowrap row overflow
+    // phones and let the WebView pan, shifting every card sideways.
+    assert.ok(profile.includes("flex-1 px-2 py-2 text-center"), "profile tabs must share the row equally");
+    assert.ok(!profile.includes("shrink-0 px-4 py-2"), "the old overflowing tab sizing must be gone");
+    assert.ok(profile.includes('className="switch shrink-0"'), "the notifications switch must never be pushed out");
+  });
+
   it("game selection is image-led and the profile gains an account menu", () => {
     const hub = read("components/StoreHub.tsx");
     assert.ok(hub.includes("Your games"), "the game picker needs its section title");

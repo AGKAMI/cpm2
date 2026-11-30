@@ -699,7 +699,7 @@ export function ProfileClient({
       )}
 
       {/* ============ PROFILE HEADER ============ */}
-      <section className="mb-5 px-4">
+      <section className="mb-5">
         <div className="flex items-center gap-4 relative">
           <div className="relative shrink-0">
             <div className="h-20 w-20 rounded-full p-[3px] metallic-silver">
@@ -771,7 +771,7 @@ export function ProfileClient({
         (adminRole ||
           (typeof window !== "undefined" &&
             localStorage.getItem("vanta_admin_session") === "true")) && (
-        <div className="mb-5 px-4">
+        <div className="mb-5">
           <Button
             variant="outline"
             onClick={quickLogin}
@@ -792,7 +792,7 @@ export function ProfileClient({
       {/* ============ TAB BAR ============ */}
       {/* Appearance/security tabs must be reachable when signed out too -
           gating the bar on `customer` hid the theme switcher entirely. */}
-      <div className="mb-5 px-4">
+      <div className="mb-5">
         <div className="flex gap-1 border-b border-border">
           {(["account", "appearance", "security"] as const).map((t) => (
             <button
@@ -800,7 +800,7 @@ export function ProfileClient({
               type="button"
               onClick={() => setProfileTab(t)}
               aria-pressed={profileTab === t}
-              className={`shrink-0 px-4 py-2 text-[11px] font-bold uppercase tracking-[0.18em] border-b-2 -mb-px cursor-pointer transition-colors ${
+              className={`flex-1 px-2 py-2 text-center text-[11px] font-bold uppercase tracking-[0.12em] border-b-2 -mb-px cursor-pointer transition-colors ${
                 profileTab === t
                   ? "border-gold text-foreground"
                   : "border-transparent text-muted-foreground hover:text-foreground"
@@ -814,7 +814,7 @@ export function ProfileClient({
 
       {/* ============ EDIT PROFILE (account tab only — top) ============ */}
       {customer && profileTab === "account" && (
-        <section className="mb-8 px-4">
+        <section className="mb-8">
           {/* Edit profile card — CPM2 ID + stats */}
           <div className="panel rounded-[20px] p-5 mb-4">
             <div className="mb-4 flex items-center justify-between gap-2">
@@ -1237,7 +1237,7 @@ export function ProfileClient({
           Account tab only. Two buttons — Log in / Create account — both open
           the styled auth form (user request: the inline field card goes away). */}
       {!customer && profileTab === "account" && (
-        <section className="mb-8 px-4">
+        <section className="mb-8">
           {!authView ? (
             <div className="flex flex-col gap-3 sm:flex-row">
               <Button variant="primary" className="sm:flex-1" onClick={() => setAuthView("login")}>
@@ -1324,7 +1324,7 @@ export function ProfileClient({
 
       {/* ============ APPEARANCE TAB ============ */}
       {profileTab === "appearance" && (
-        <section className="mb-8 px-4">
+        <section className="mb-8">
           <ThemeGallery />
         </section>
       )}
@@ -1334,18 +1334,18 @@ export function ProfileClient({
           the home for account security AND the /legal doc links. Notifications
           still need a signed-in customer; policies are public. */}
       {profileTab === "security" && (
-        <section className="mb-8 px-4">
+        <section className="mb-8">
           {customer && (
             <div className="panel rounded-[20px] p-5 mb-4">
               <h3 className="text-sm font-semibold text-foreground mb-4">
                 Notifications
               </h3>
-              <div className="flex items-center justify-between">
-                <div>
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
                   <span className="text-sm font-medium text-foreground">Telegram notifications</span>
                   <p className="text-[10px] text-ink-soft">Get order updates via Telegram bot</p>
                 </div>
-                <label className="switch">
+                <label className="switch shrink-0">
                   <input
                     type="checkbox"
                     checked={notificationsEnabled === true}
@@ -1388,7 +1388,7 @@ export function ProfileClient({
 
       {/* ============ PROFILE STATS (bottom, account tab only) ============ */}
       {customer && profileTab === "account" && (
-        <section className="mb-8 px-4">
+        <section className="mb-8">
           <div className="grid grid-cols-2 gap-3">
             <div className="rounded-2xl border border-border bg-secondary p-4">
               <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-ink-soft">

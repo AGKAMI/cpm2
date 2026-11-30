@@ -22,6 +22,7 @@ import { approxStarsForCents } from "@/lib/store/pricing";
 import { sectionForCategory, productImageFrameClass } from "@/lib/store/catalogue";
 import { Modal } from "@/components/ui/Modal";
 import { WalletHeader } from "@/components/WalletHeader";
+import { ActivityCarousel } from "@/components/ActivityCarousel";
 import { NewTag } from "@/components/NewTag";
 
 /** The hub is NOT a shop window, so it does not take StoreHomeData -- it needs
@@ -295,6 +296,9 @@ export function StoreHub({ products, categories }: StoreHubData) {
       <main className="mx-auto w-full max-w-3xl px-4 pb-24">
       {/* ---------- identity + wallet header (restored) ---------- */}
       <WalletHeader />
+
+      {/* ---------- live activity (restored carousel; modal viewer) ---------- */}
+      <ActivityCarousel />
 
       {/* ---------- game picker ---------- */}
       <nav aria-label="Browse" className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">

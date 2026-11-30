@@ -13,6 +13,7 @@ export const dynamic = "force-dynamic";
 interface ActivityItem {
   customerName: string; // pre-masked server-side: first 2 + ••• + last 2
   productName: string;
+  productId: number;
   amountCents: number;
   currency: string;
   createdAt: string;
@@ -43,6 +44,7 @@ export async function GET(request: Request) {
           o.amount_cents,
           o.currency,
           o.created_at,
+          o.product_id,
           c.in_game_name,
           pi.platform_username AS telegram_username,
           p.name AS product_name
@@ -68,6 +70,7 @@ export async function GET(request: Request) {
         return {
           customerName: maskName(rawName),
           productName: (r.product_name as string | null) ?? "Vehicle",
+          productId: Number(r.product_id ?? 0),
           amountCents: Number(r.amount_cents),
           currency: (r.currency as string) ?? "ZAR",
           createdAt: r.created_at as string,

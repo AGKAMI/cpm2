@@ -429,6 +429,27 @@ describe("mobile layout, eyebrow retirement and store gating", () => {
     assert.ok(!profile.includes("href={`/store/profile/legal/${p.slug}`}"), "security-tab policies must not navigate away");
   });
 
+  it("the dock remembers verified admin/owner status across page switches", () => {
+    const shell = read("components/StoreShell.tsx");
+    // Every page remounts StoreShell; without the session cache the dock
+    // reset to null on each navigation and ADMIN/OWNER popped in only after
+    // the is-admin fetch — looking like the app forgot the login.
+    assert.ok(shell.includes("let lastDockStatus"), "the shell must cache the last verified dock status");
+    assert.ok(shell.includes("cachedDockStatus()?.isAdmin ?? null"), "admin state must seed from the cache on remount");
+    assert.ok(shell.includes("cachedDockStatus()?.isOwner ?? null"), "owner state must seed from the cache on remount");
+    assert.ok(shell.includes("lastDockStatus = {"), "every verified check must refresh the cache");
+    // …but never during the hydration render or on the server: reading
+    // browser state there caused the React #418 black page before.
+    assert.ok(shell.includes("shellHasMounted"), "cache reads must be gated on a completed first mount");
+    assert.ok(shell.includes("shellHasMounted = true"), "the first mount must open the cache gate");
+
+    // The cache only survives if page switches stay in-app: the dock must
+    // navigate client-side, never with a full document load.
+    const dock = read("components/ui/dock.tsx");
+    assert.ok(dock.includes("router.push(href)"), "dock taps must navigate client-side");
+    assert.ok(!dock.includes("window.location.href"), "the dock must not force a full page load");
+  });
+
   it("activity, cart and notifications open as modals, not pages", () => {
     const hub = read("components/StoreHub.tsx");
     assert.ok(hub.includes("<ActivityCarousel />"), "home must carry the restored live activity strip");

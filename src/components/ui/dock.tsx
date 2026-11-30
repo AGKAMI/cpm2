@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 
 interface DockProps {
@@ -30,6 +31,7 @@ const DockIconButton = React.forwardRef<
   DockIconButtonProps
 >(
   ({ icon: Icon, label, href, active, mode, className, badge }, ref) => {
+    const router = useRouter();
     return (
       <button
         ref={ref}
@@ -39,7 +41,10 @@ const DockIconButton = React.forwardRef<
           className
         )}
         onClick={() => {
-          if (href) window.location.href = href;
+          // Client-side navigation: a full document load here remounted the
+          // whole shell, resetting its auth state — the dock "forgot" the
+          // login and ADMIN/OWNER popped back in after each page switch.
+          if (href) router.push(href);
         }}
       >
         <Icon

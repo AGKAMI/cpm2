@@ -51,10 +51,35 @@ interface StoreShellProps {
   dock?: ReactNode;
 }
 
+// Last server-verified dock status for THIS tab session. Every store page
+// renders its own StoreShell, so a page switch remounts the shell and used
+// to reset isAdmin/isOwner to null — the ADMIN/OWNER dock buttons vanished
+// and popped back in once /api/store/admin/is-admin returned, which read as
+// "the app forgot my login". Seeding remounts from this cache paints the
+// dock correctly on the first render of every navigation, while the mount
+// effect still re-verifies against the server and refreshes the cache.
+//
+// Hydration safety: the cache is only read once a shell has mounted in this
+// tab (shellHasMounted), never during the initial hydration render and
+// never on the server (effects don't run there, so the flag stays false) —
+// SSR HTML and the first client render still agree, and no status can leak
+// into another user's server render: the cache lives only in this tab's
+// memory and is never persisted.
+let lastDockStatus: { isAdmin: boolean; isOwner: boolean } | null = null;
+let shellHasMounted = false;
+
+function cachedDockStatus(): { isAdmin: boolean; isOwner: boolean } | null {
+  return typeof window !== "undefined" && shellHasMounted ? lastDockStatus : null;
+}
+
 export function StoreShell({ children, dock }: StoreShellProps) {
   const pathname = usePathname();
-  const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
-  const [isOwner, setIsOwner] = useState<boolean | null>(null);
+  const [isAdmin, setIsAdmin] = useState<boolean | null>(
+    () => cachedDockStatus()?.isAdmin ?? null,
+  );
+  const [isOwner, setIsOwner] = useState<boolean | null>(
+    () => cachedDockStatus()?.isOwner ?? null,
+  );
   const [profile, setProfile] = useState<{ photoUrl?: string; displayName?: string; username?: string } | null>(null);
   const [customerLoggedIn, setCustomerLoggedIn] = useState<boolean>(false);
   const [loaded, setLoaded] = useState<boolean>(true);
@@ -64,7 +89,12 @@ export function StoreShell({ children, dock }: StoreShellProps) {
   // so an admin's first client render computed a different dock than the SSR
   // HTML (React #418 → hydration recovery wipes <main> → black page). Mirror
   // the flag into state after mount instead — same eventual UI, safe hydration.
-  const [adminSessionFlag, setAdminSessionFlag] = useState<boolean>(false);
+  const [adminSessionFlag, setAdminSessionFlag] = useState<boolean>(
+    () =>
+      typeof window !== "undefined" &&
+      shellHasMounted &&
+      localStorage.getItem("vanta_admin_session") === "true",
+  );
   // Cart opens as a modal over the current page (no navigation); the badge
   // mirrors the local cart so it stays live as items are added/removed.
   const [cartOpen, setCartOpen] = useState(false);
@@ -113,8 +143,12 @@ export function StoreShell({ children, dock }: StoreShellProps) {
       });
       if (r.ok) {
         const data = await r.json();
-        setIsAdmin(Boolean(data?.isAdmin));
-        setIsOwner(Boolean(data?.isOwner));
+        lastDockStatus = {
+          isAdmin: Boolean(data?.isAdmin),
+          isOwner: Boolean(data?.isOwner),
+        };
+        setIsAdmin(lastDockStatus.isAdmin);
+        setIsOwner(lastDockStatus.isOwner);
         if (data?.isAdmin || data?.isOwner) {
           localStorage.setItem("vanta_admin_session", "true");
         }
@@ -139,6 +173,9 @@ export function StoreShell({ children, dock }: StoreShellProps) {
 
   // Mount + focus + storage: refresh status once, no polling.
   useEffect(() => {
+    // Past the hydration render from here on: later shell remounts (page
+    // switches) may seed the dock from the verified-status cache.
+    shellHasMounted = true;
     refreshStatus();
     const onFocus = () => void refreshStatus();
     const onStorage = () => void refreshStatus();

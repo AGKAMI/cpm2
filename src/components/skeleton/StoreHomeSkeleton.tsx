@@ -68,9 +68,12 @@ export function StoreHomeSkeleton() {
             </div>
           </div>
         ))}
-        <div className="col-span-2 flex flex-col items-center justify-center gap-3 rounded-2xl border border-border bg-secondary px-3 py-6 sm:col-span-1">
-          <SkeletonBlock width="26px" height="26px" radius="6px" />
-          <SkeletonBlock width="52px" height="13px" radius="4px" />
+        <div className="col-span-2 overflow-hidden rounded-3xl border border-border bg-secondary sm:col-span-1">
+          <SkeletonBlock width="100%" height="auto" radius="0px" className="aspect-[16/9]" shimmer={false} />
+          <div className="space-y-1.5 px-4 py-3">
+            <SkeletonBlock width="60%" height="15px" radius="4px" />
+            <SkeletonBlock width="80%" height="11px" radius="4px" />
+          </div>
         </div>
       </div>
 

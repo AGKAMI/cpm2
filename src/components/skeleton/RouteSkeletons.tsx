@@ -27,10 +27,12 @@ export function GameHubSkeleton({ sections = 2 }: { sections?: 2 | 3 }) {
       <TitleBlockSkeleton />
       <div className="grid gap-3 sm:grid-cols-2">
         {Array.from({ length: sections }).map((_, i) => (
-          <div key={i} className="flex flex-col gap-2 rounded-2xl border border-border bg-secondary px-4 py-5">
-            <SkeletonBlock width="26px" height="26px" radius="6px" />
-            <SkeletonBlock width="55%" height="15px" radius="4px" />
-            <SkeletonBlock width="85%" height="11px" radius="4px" />
+          <div key={i} className="flex flex-col overflow-hidden rounded-2xl border border-border bg-secondary">
+            <SkeletonBlock width="100%" height="auto" radius="0px" className="aspect-[16/7]" shimmer={false} />
+            <div className="flex flex-col gap-2 px-4 py-4">
+              <SkeletonBlock width="55%" height="15px" radius="4px" />
+              <SkeletonBlock width="85%" height="11px" radius="4px" />
+            </div>
           </div>
         ))}
       </div>

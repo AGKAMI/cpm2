@@ -27,13 +27,14 @@ export default async function Cpm1SectionPage({
   searchParams,
 }: {
   params: Promise<{ section: string }>;
-  searchParams: Promise<{ category?: string | string[] }>;
+  searchParams: Promise<{ category?: string | string[]; type?: string | string[] }>;
 }) {
   const { section } = await params;
   const key = resolveSection(section);
   if (!key) notFound();
-  const { category } = await searchParams;
+  const { category, type } = await searchParams;
   const activeCategory = Array.isArray(category) ? category[0] : category;
+  const activeType = Array.isArray(type) ? type[0] : type;
 
   const [productRows, categories] = await Promise.all([
     enrichProductsWithCovers(
@@ -86,6 +87,7 @@ export default async function Cpm1SectionPage({
         products={products}
         categories={categories}
         activeCategorySlug={activeCategory}
+        activeType={activeType}
       />
     </StoreShell>
   );

@@ -14,6 +14,7 @@ import { formatPrice } from "@/lib/store/client";
 import { approxStarsForCents } from "@/lib/store/pricing";
 import { productsForCategory, sectionForCategory, productImageFrameClass } from "@/lib/store/catalogue.ts";
 import { NewTag } from "@/components/NewTag";
+import { CPM1_ACCOUNT_OPTIONS, type AccountTypeOption } from "@/lib/store/covers";
 
 export type SectionKey = "accounts" | "cars" | "services";
 
@@ -48,6 +49,24 @@ export function productsForSection(
   return visible.filter((p) => p.kind !== "account" && p.kind !== "service");
 }
 
+function tokenHit(text: string, token: string): boolean {
+  return new RegExp(`(^|[^a-z0-9])${token}([^a-z0-9]|$)`, "i").test(text);
+}
+
+/** An account product belongs to an account-type option when the type's
+ *  token appears in the product name or its category's name/slug — the
+ *  types are sold under those names ("Anime Account", "…50M + 500K…"). */
+function productMatchesAccountType(
+  product: VantaProduct,
+  option: AccountTypeOption,
+  categories: VantaCategory[],
+): boolean {
+  const category = categories.find((c) => c.id === product.categoryId);
+  const texts = [product.name, category?.name ?? "", category?.slug ?? ""];
+  if (option.exclude?.some((t) => texts.some((x) => tokenHit(x, t)))) return false;
+  return option.tokens.some((t) => texts.some((x) => tokenHit(x, t)));
+}
+
 const SECTION_META: Record<SectionKey, { title: string; blurb: string }> = {
   accounts: {
     title: "Accounts",
@@ -66,6 +85,7 @@ export function GameSectionList({
   products,
   categories = [],
   activeCategorySlug,
+  activeType,
 }: {
   game: "cpm1" | "cpm2";
   section: SectionKey;
@@ -73,13 +93,24 @@ export function GameSectionList({
   /** Categories for THIS game only, supplied by the server page. */
   categories?: VantaCategory[];
   activeCategorySlug?: string;
+  /** Account-type filter (CPM1 accounts only), from ?type=. */
+  activeType?: string;
 }) {
   const meta = SECTION_META[section];
   const inSection = productsForSection(products, game, section);
+  // CPM1 Accounts is sold by account type; every other section lists its
+  // products straight.
+  const showAccountTypes = game === "cpm1" && section === "accounts";
+  const activeOption = showAccountTypes
+    ? CPM1_ACCOUNT_OPTIONS.find((o) => o.slug === activeType)
+    : undefined;
+  const typeFiltered = activeOption
+    ? inSection.filter((p) => productMatchesAccountType(p, activeOption, categories))
+    : inSection;
   const activeCategory = categories.find((c) => c.slug === activeCategorySlug);
   const items = activeCategory
-    ? productsForCategory(inSection, activeCategory)
-    : inSection;
+    ? productsForCategory(typeFiltered, activeCategory)
+    : typeFiltered;
 
   return (
     <div className="mx-auto w-full max-w-3xl px-4 pb-24">
@@ -89,6 +120,46 @@ export function GameSectionList({
         <h1 className="mt-3 text-2xl font-bold text-foreground">{meta.title}</h1>
         <p className="mt-1 text-[12px] text-ink-faint">{meta.blurb}</p>
       </div>
+
+      {showAccountTypes && (
+        <nav aria-label="Account types" className="mb-5 grid grid-cols-2 gap-3">
+          {CPM1_ACCOUNT_OPTIONS.map((option) => {
+            const active = activeOption?.slug === option.slug;
+            return (
+              <Link
+                key={option.slug}
+                href={active ? `/store/${game}/${section}` : `/store/${game}/${section}?type=${option.slug}`}
+                aria-current={active ? "true" : undefined}
+                className={`group overflow-hidden rounded-2xl border bg-secondary text-left transition-colors ${
+                  active ? "border-primary" : "border-border hover:border-primary/60"
+                }`}
+              >
+                <span className="relative block aspect-[16/9] w-full overflow-hidden bg-background">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={option.image}
+                    alt=""
+                    loading="lazy"
+                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-black/45 to-transparent"
+                  />
+                </span>
+                <span className="block px-3 py-2.5">
+                  <span className="block text-[12px] font-bold leading-tight text-foreground">
+                    {option.label}
+                  </span>
+                  <span className="mt-0.5 block text-[11px] leading-snug text-ink-faint">
+                    {option.blurb}
+                  </span>
+                </span>
+              </Link>
+            );
+          })}
+        </nav>
+      )}
 
       {categories.length > 0 && (
         <nav aria-label="Categories" className="mb-4 flex flex-wrap gap-2">

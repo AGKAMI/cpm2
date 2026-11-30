@@ -24,6 +24,8 @@ import { Modal } from "@/components/ui/Modal";
 import { WalletHeader } from "@/components/WalletHeader";
 import { ActivityCarousel } from "@/components/ActivityCarousel";
 import { NewTag } from "@/components/NewTag";
+import { CoverArt } from "@/components/CoverArt";
+import { GAME_COVER_PANELS, type CoverPanel } from "@/lib/store/covers";
 
 /** The hub is NOT a shop window, so it does not take StoreHomeData -- it needs
  *  the raw catalogue to derive its discovery shelves plus the promotions feed. */
@@ -45,7 +47,7 @@ function GameTile({
   onClick,
   label,
   subtitle,
-  imageUrl,
+  coverPanels,
   active,
   children,
   className,
@@ -54,23 +56,19 @@ function GameTile({
   onClick?: () => void;
   label: string;
   subtitle?: string;
-  imageUrl?: string | null;
+  coverPanels?: CoverPanel[];
   active?: boolean;
   children: React.ReactNode;
   className?: string;
 }) {
   // Image-led game card (cover art on top, name + count below); tiles
-  // without art fall back to the compact icon tile.
-  if (imageUrl) {
+  // without art fall back to the compact icon tile. The cover is a collage
+  // of the game's own option covers — one panel per section inside it.
+  if (coverPanels) {
     const card = (
       <>
         <span className="relative block aspect-[16/9] w-full overflow-hidden bg-background">
-          <img
-            src={imageUrl}
-            alt=""
-            loading="lazy"
-            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-          />
+          <CoverArt panels={coverPanels} />
           <span
             aria-hidden="true"
             className="absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-black/50 to-transparent"
@@ -340,12 +338,6 @@ export function StoreHub({ products, categories }: StoreHubData) {
     .slice(0, 4);
   const router = useRouter();
   const [supportOpen, setSupportOpen] = useState(false);
-  // Game-card art from the catalogue itself (product cover, else the
-  // game's category art) so the picker always shows real stock.
-  const gameCover = (game: "cpm1" | "cpm2"): string | null =>
-    products.find((p) => (p.game ?? "cpm2") === game && p.coverUrl)?.coverUrl ??
-    categories.find((c) => (c.game ?? "cpm2") === game && c.imageUrl)?.imageUrl ??
-    null;
   const gameCount = (game: "cpm1" | "cpm2"): number =>
     products.filter((p) => (p.game ?? "cpm2") === game).length;
 
@@ -370,7 +362,7 @@ export function StoreHub({ products, categories }: StoreHubData) {
           href="/store/cpm2"
           label="CPM 2"
           subtitle={`${gameCount("cpm2")} item${gameCount("cpm2") === 1 ? "" : "s"} in the shop`}
-          imageUrl={gameCover("cpm2")}
+          coverPanels={GAME_COVER_PANELS.cpm2}
         >
           <IconGamepad />
         </GameTile>
@@ -378,7 +370,7 @@ export function StoreHub({ products, categories }: StoreHubData) {
           href="/store/cpm1"
           label="CPM 1"
           subtitle={`${gameCount("cpm1")} item${gameCount("cpm1") === 1 ? "" : "s"} in the shop`}
-          imageUrl={gameCover("cpm1")}
+          coverPanels={GAME_COVER_PANELS.cpm1}
         >
           <IconGamepad />
         </GameTile>

@@ -1,12 +1,14 @@
 /**
  * Structural regressions that must never come back:
- * - every page route has its own loading.tsx skeleton (per-page loaders),
+ * - loading.tsx only guards routes whose server awaits data (client-fetched
+ *   pages skeleton themselves after mount — a route twin in front of them is
+ *   a second fake wait before the real one),
  * - account photos never open in a new browser tab (in-app viewer only),
  * - exactly one <header> per shell (the global header rule).
  */
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync, statSync, existsSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -145,11 +147,36 @@ describe("legal documents", () => {
 });
 
 describe("app structure", () => {
-  it("every page route has a sibling loading.tsx skeleton", () => {
-    const pages = walk(appDir).filter((f) => f.endsWith("page.tsx"));
-    assert.ok(pages.length >= 40, `expected 40+ pages, found ${pages.length}`);
-    const missing = pages.filter((p) => !existsSync(join(dirname(p), "loading.tsx")));
-    assert.deepEqual(missing, [], `pages without loading.tsx: ${missing.join(", ")}`);
+  it("loading.tsx only guards routes whose server awaits data", () => {
+    // A route-level skeleton earns its place only when the server awaits
+    // data before any UI can render — those navigations would otherwise
+    // sit frozen on the previous page. Client-fetched pages render their
+    // own skeleton after mount, so a loading.tsx twin in front of them
+    // flashes a second, fake wait before the real one.
+    const serverDataRoutes = [
+      join("store", "cpm1", "loading.tsx"),
+      join("store", "cpm2", "loading.tsx"),
+      join("store", "cpm1", "[section]", "loading.tsx"),
+      join("store", "cpm2", "[section]", "loading.tsx"),
+      join("store", "checkout", "[productId]", "loading.tsx"),
+      join("store", "products", "[id]", "loading.tsx"),
+    ];
+    const expected = serverDataRoutes.map((rel) => join(appDir, rel)).sort();
+    const actual = walk(appDir)
+      .filter((f) => f.endsWith("loading.tsx"))
+      .sort();
+    assert.deepEqual(
+      actual,
+      expected,
+      "loading.tsx must exist exactly on the server-data routes and nowhere else",
+    );
+    // The kept guards still await real catalogue data on the server.
+    for (const rel of [join("store", "cpm1", "page.tsx"), join("store", "cpm2", "page.tsx")]) {
+      assert.ok(
+        readFileSync(join(appDir, rel), "utf8").includes("await listProducts"),
+        `${rel} must fetch its catalogue on the server (that is why it keeps its loading guard)`,
+      );
+    }
   });
 
   it("account images open in-app, never a new tab", () => {
@@ -205,18 +232,11 @@ describe("app structure", () => {
       assert.ok(!skel("index.ts").includes(stale), `${stale} must not be exported`);
     }
 
-    // Loading files choose the skeleton for their exact route.
+    // The surviving loading files (server-data routes only) choose the
+    // skeleton for their exact route and game frame.
     const loading = (rel: string) => readFileSync(join(appDir, rel), "utf8");
-    assert.ok(loading(join("fleet", "loading.tsx")).includes("FleetHomeSkeleton"), "/fleet must load as the game picker");
-    assert.ok(loading(join("fleet", "cpm1", "loading.tsx")).includes("FleetRegisterSkeleton"), "/fleet/cpm1 must load as a register");
-    assert.ok(loading(join("accounts", "[id]", "loading.tsx")).includes("AccountDetailSkeleton"), "account detail must load as an account page");
-    assert.ok(loading(join("login", "loading.tsx")).includes("LoginSkeleton"), "/login must not reuse the player auth skeleton");
     assert.ok(loading(join("store", "cpm1", "[section]", "loading.tsx")).includes('game="cpm1"'), "CPM1 sections must use the CPM1 frame");
     assert.ok(loading(join("store", "cpm2", "[section]", "loading.tsx")).includes('game="cpm2"'), "CPM2 sections must use the CPM2 frame");
-    assert.ok(loading(join("store", "admin", "eft", "loading.tsx")).includes("AdminEftSkeleton"), "EFT review must load as EFT cards, not a generic list");
-    assert.ok(loading(join("store", "admin", "config", "loading.tsx")).includes("AdminConfigSkeleton"), "config must load as config rows, not a generic form");
-    assert.ok(loading(join("store", "cart", "checkout", "loading.tsx")).includes("BulkCheckoutSkeleton"), "bulk checkout must not reuse the single-product checkout skeleton");
-    assert.ok(loading(join("store", "checkout", "thank-you", "loading.tsx")).includes('title="Thank You"'), "thank-you loading must keep the real heading above its panel");
   });
 
   it("no hard-coded light-slate skeleton fills remain", () => {

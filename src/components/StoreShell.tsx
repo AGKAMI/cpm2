@@ -12,6 +12,8 @@ import { LucideIcon } from "lucide-react";
 import { Home, List, ShoppingCart } from "lucide-react";
 
 import { NotificationBell } from "@/components/NotificationBell";
+import { CartModal } from "@/components/CartModal";
+import { cartCountLocal, subscribeCart } from "@/lib/store/cart-client";
 import { FleetProvider } from "@/components/FleetProvider";
 import { vantaApi } from "@/lib/store/client";
 import { useTheme } from "@/hooks/useTheme";
@@ -63,6 +65,16 @@ export function StoreShell({ children, dock }: StoreShellProps) {
   // HTML (React #418 → hydration recovery wipes <main> → black page). Mirror
   // the flag into state after mount instead — same eventual UI, safe hydration.
   const [adminSessionFlag, setAdminSessionFlag] = useState<boolean>(false);
+  // Cart opens as a modal over the current page (no navigation); the badge
+  // mirrors the local cart so it stays live as items are added/removed.
+  const [cartOpen, setCartOpen] = useState(false);
+  const [cartCount, setCartCount] = useState(0);
+  useEffect(() => {
+    setCartCount(cartCountLocal());
+    return subscribeCart((items) =>
+      setCartCount(items.reduce((sum, i) => sum + i.quantity, 0)),
+    );
+  }, []);
   useEffect(() => {
     const sync = () =>
       setAdminSessionFlag(
@@ -306,13 +318,23 @@ export function StoreShell({ children, dock }: StoreShellProps) {
                 </span>
               </button>
               <NotificationBell />
-              <Link
-                href="/store/cart"
-                aria-label="Cart"
-                className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-border bg-background text-foreground transition-colors hover:border-primary/60"
+              <button
+                type="button"
+                onClick={() => setCartOpen(true)}
+                aria-label={cartCount > 0 ? `Cart, ${cartCount} item${cartCount === 1 ? "" : "s"}` : "Cart"}
+                aria-haspopup="dialog"
+                className="relative grid h-11 w-11 shrink-0 place-items-center rounded-full border border-border bg-background text-foreground transition-colors hover:border-primary/60"
               >
                 <ShoppingCart className="h-5 w-5" />
-              </Link>
+                {cartCount > 0 && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full border-2 border-background bg-primary px-0.5 text-[9px] font-bold text-primary-foreground"
+                  >
+                    {cartCount > 9 ? "9+" : cartCount}
+                  </span>
+                )}
+              </button>
             </div>
             </div>
         </header>
@@ -334,6 +356,7 @@ export function StoreShell({ children, dock }: StoreShellProps) {
           active: activeTab === item.key,
         }))}
       />
+      <CartModal open={cartOpen} onClose={() => setCartOpen(false)} />
     </div>
   );
 }

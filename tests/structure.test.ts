@@ -332,7 +332,7 @@ describe("mobile layout, eyebrow retirement and store gating", () => {
       "components/CheckoutClient.tsx",
       "components/ProductPageClient.tsx",
       "components/CategoryProductsClient.tsx",
-      "components/CartClient.tsx",
+      "components/CartPanel.tsx",
       "app/store/cart/checkout/page.tsx",
     ]) {
       assert.ok(read(rel).includes("useStoreAuth"), `${rel} must check sign-in before buying`);
@@ -372,6 +372,34 @@ describe("mobile layout, eyebrow retirement and store gating", () => {
     assert.ok(profile.includes("<Modal"), "policies must open in the shared modal");
     assert.ok(profile.includes("activePolicy.body"), "the modal must render the selected document");
     assert.ok(!profile.includes("href={`/store/profile/legal/${p.slug}`}"), "security-tab policies must not navigate away");
+  });
+
+  it("activity, cart and notifications open as modals, not pages", () => {
+    const hub = read("components/StoreHub.tsx");
+    assert.ok(hub.includes("<ActivityCarousel />"), "home must carry the restored live activity strip");
+    const carousel = read("components/ActivityCarousel.tsx");
+    assert.ok(carousel.includes("/api/store/activity"), "the strip must read the live activity feed");
+    assert.ok(carousel.includes("<ActivityModal"), "tapping activity must open the modal viewer");
+    assert.ok(carousel.includes("Live activity"), "the strip must be labelled as live activity");
+    const activityModal = read("components/ActivityModal.tsx");
+    assert.ok(activityModal.includes("<Modal"), "activity viewing must be a modal");
+    assert.ok(activityModal.includes("Today's activity"), "the activity modal must be titled");
+    const activityRoute = read("app/api/store/activity/route.ts");
+    assert.ok(activityRoute.includes("productId: Number(r.product_id"), "activity rows must carry their product for deep links");
+
+    const shell = read("components/StoreShell.tsx");
+    assert.ok(shell.includes("<CartModal"), "the header cart must open the cart modal");
+    assert.ok(shell.includes("setCartOpen(true)"), "the cart button must open the modal");
+    assert.ok(!shell.includes('href="/store/cart"'), "the header cart must not navigate to a cart page");
+    const cartModal = read("components/CartModal.tsx");
+    assert.ok(cartModal.includes('variant="modal"'), "the cart modal must render the modal cart panel");
+    const cartPanel = read("components/CartPanel.tsx");
+    assert.ok(cartPanel.includes("useStoreAuth"), "the cart panel must keep the members-only checkout guard");
+
+    const bell = read("components/NotificationBell.tsx");
+    assert.ok(bell.includes("<Modal"), "notifications must open in a modal");
+    assert.ok(!bell.includes("/store/notifications"), "the bell must not link to a notifications page");
+    assert.ok(!bell.includes("View all"), "the bell modal replaces the view-all page link");
   });
 
   it("orders page adopts the grouped purchase-history shape in our style", () => {

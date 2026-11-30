@@ -1,11 +1,14 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import { Modal } from "@/components/ui/Modal";
+import { Button } from "@/components/ui/Button";
 
 /**
- * VANTA GARAGE — Notification bell with real backend.
- * Fetches unread count from /api/store/customers/[id]/notifications/list
- * Marks all as read on click via /api/store/customers/[id]/notifications/read-all
+ * VANTA GARAGE — Notification bell.
+ * Fetches unread count from /api/store/customers/[id]/notifications/list.
+ * Clicking the bell opens the notifications MODAL (no separate page);
+ * rows mark themselves read, and the footer marks all as read.
  * Falls back to localStorage only if the API is unreachable.
  */
 
@@ -75,14 +78,14 @@ export function NotificationBell() {
       );
       if (res.ok) {
         setUnread(0);
-        setNotifications(notifications.map((n) => ({ ...n, isRead: true })));
+        setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
         localStorage.setItem("vanta_notifications_unread", "0");
       }
     } catch {
       setUnread(0);
       localStorage.setItem("vanta_notifications_unread", "0");
     }
-  }, [customerId, notifications]);
+  }, [customerId]);
 
   const markOneRead = useCallback(
     async (id: number) => {
@@ -98,25 +101,26 @@ export function NotificationBell() {
         setNotifications((prev) =>
           prev.map((n) => (n.id === id ? { ...n, isRead: true } : n)),
         );
-        setUnread((prev) => Math.max(0, prev - 1));
-        localStorage.setItem(
-          "vanta_notifications_unread",
-          String(Math.max(0, unread - 1)),
-        );
+        setUnread((prev) => {
+          const next = Math.max(0, prev - 1);
+          localStorage.setItem("vanta_notifications_unread", String(next));
+          return next;
+        });
       } catch {
         // Non-fatal
       }
     },
-    [customerId, unread],
+    [customerId],
   );
 
   return (
-    <div className="relative">
+    <>
       <button
         type="button"
-        onClick={() => setOpen(!open)}
-        className="relative h-11 w-11 rounded-full border border-border bg-background flex items-center justify-center text-ink-soft hover:border-gold hover:text-gold transition-colors disabled:opacity-50"
+        onClick={() => setOpen(true)}
+        className="relative flex h-11 w-11 items-center justify-center rounded-full border border-border bg-background text-ink-soft transition-colors hover:border-gold hover:text-gold disabled:opacity-50"
         aria-label="Notifications"
+        aria-haspopup="dialog"
         aria-expanded={open}
         disabled={loading}
       >
@@ -135,70 +139,80 @@ export function NotificationBell() {
         </svg>
         {unread > 0 && (
           <span
-            className="absolute -right-1 -top-1 w-4 h-4 rounded-full bg-destructive border-2 border-background text-[9px] font-bold flex items-center justify-center text-background"
+            className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full border-2 border-background bg-destructive text-[9px] font-bold text-background"
             aria-label={`${unread} unread`}
           >
             {unread > 9 ? "9+" : unread}
           </span>
         )}
         {loading && (
-          <span className="absolute -top-2 -right-2 w-2 h-2 rounded-full bg-primary animate-pulse" />
+          <span className="absolute -right-2 -top-2 h-2 w-2 animate-pulse rounded-full bg-primary" />
         )}
       </button>
 
-      {open && (
-        <div
-          className="absolute right-0 mt-2 w-80 rounded-lg border border-border bg-background shadow-lg z-50 flex flex-col"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <div className="px-4 py-2 border-b border-border flex items-center justify-between gap-2">
-            <span className="text-sm font-semibold text-foreground">Notifications</span>
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                onClick={markAllRead}
-                className="text-[10px] text-gold font-medium hover:underline underline-link"
-                disabled={unread === 0}
-              >
-                Mark all as read
-              </button>
-              <a
-                href="/store/notifications"
-                className="text-[10px] text-gold font-medium hover:underline underline-link"
-                onClick={() => setOpen(false)}
-              >
-                View all
-              </a>
-            </div>
-          </div>
-
-          {notifications.length === 0 ? (
-            <div className="px-4 py-4 text-center text-xs text-muted-foreground">
-              No notifications yet
-            </div>
-          ) : (
-            <div className="max-h-96 overflow-y-auto">
-              {notifications.map((n) => (
-                <div
-                  key={n.id}
-                  className={`px-4 py-3 border-b border-border cursor-pointer hover:bg-surface-deep transition-colors ${n.isRead ? "text-muted-foreground" : "text-foreground"}`}
+      <Modal
+        open={open}
+        onClose={() => setOpen(false)}
+        title="Notifications"
+        subtitle={
+          notifications.length === 0
+            ? undefined
+            : `${notifications.length} total · ${unread} unread`
+        }
+        width="max-w-lg"
+        footer={
+          notifications.length > 0 ? (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={markAllRead}
+              disabled={unread === 0}
+            >
+              Mark all as read
+            </Button>
+          ) : undefined
+        }
+      >
+        {notifications.length === 0 ? (
+          <p className="py-6 text-center text-sm text-ink-soft">
+            {customerId
+              ? "No notifications yet."
+              : "Sign in to see your notifications."}
+          </p>
+        ) : (
+          <ul className="flex flex-col overflow-hidden rounded-2xl border border-border">
+            {notifications.map((n) => (
+              <li key={n.id} className="border-b border-border last:border-b-0">
+                <button
+                  type="button"
                   onClick={() => markOneRead(n.id)}
+                  disabled={n.isRead}
+                  className={`w-full px-4 py-3 text-left transition-colors ${
+                    n.isRead
+                      ? "cursor-default text-muted-foreground"
+                      : "cursor-pointer text-foreground hover:bg-secondary"
+                  }`}
                 >
-                  <div className="flex justify-between items-start mb-1">
-                    <span className="text-sm font-medium">{n.title}</span>
-                    <span className="text-[10px] text-ink-faint">
+                  <span className="mb-1 flex items-start justify-between gap-3">
+                    <span className="flex items-center gap-2 text-sm font-medium">
+                      {!n.isRead && (
+                        <span className="inline-block h-2 w-2 shrink-0 rounded-full bg-gold" />
+                      )}
+                      {n.title}
+                    </span>
+                    <span className="shrink-0 text-[10px] text-ink-faint">
                       {new Date(n.createdAt).toLocaleDateString()}
                     </span>
-                  </div>
-                  <p className="text-xs text-ink-soft">{n.message}</p>
-                  {!n.isRead && (
-                    <span className="inline-block mt-1 w-2 h-2 rounded-full bg-gold" />
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-    </div>
+                  </span>
+                  <span className="block text-xs leading-5 text-ink-soft">
+                    {n.message}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Modal>
+    </>
   );
 }

@@ -487,6 +487,33 @@ describe("mobile layout, eyebrow retirement and store gating", () => {
     assert.ok(qlBlock.includes("!important"), "the fill must beat the outline variant's !important background");
   });
 
+  it("hot paths fire independent reads together, and private data is never cached", () => {
+    // Profile used to chain profile → orders/wishlist → wallet: three
+    // stacked round trips before the stats filled in. The reads share
+    // auth headers and depend on nothing from each other, so they must
+    // be launched concurrently, and the loading state must end with the
+    // profile read, not the slowest stat.
+    const profile = read("components/ProfileClient.tsx");
+    assert.ok(profile.includes("void loadOrders();"), "orders must launch without awaiting the profile");
+    assert.ok(profile.includes("void loadWishlist();"), "wishlist must launch without awaiting the profile");
+    assert.ok(profile.includes("void loadWallet();"), "wallet must launch without awaiting the profile");
+
+    // The shell status check runs on every mount/focus: admin status and
+    // profile must be one parallel pair, not two sequential trips.
+    const shell = read("components/StoreShell.tsx");
+    assert.ok(
+      shell.includes("await Promise.all([checkAdmin(), checkProfile()]);"),
+      "shell status reads must run in parallel",
+    );
+
+    // The client cache (public catalogue, 30s) must never hold a private
+    // response — a shared browser would leak it to the next user.
+    const client = read("lib/store/client.ts");
+    for (const prefix of ['"/profile"', '"/orders"', '"/wallet"', '"/owner"', '"/admin"']) {
+      assert.ok(client.includes(prefix), `${prefix} must be on the never-cache list`);
+    }
+  });
+
   it("the dock remembers verified admin/owner status across page switches", () => {
     const shell = read("components/StoreShell.tsx");
     // Every page remounts StoreShell; without the session cache the dock

@@ -130,45 +130,54 @@ export function StoreShell({ children, dock }: StoreShellProps) {
     return window.Telegram.WebApp?.initData ?? "";
   };
 
-  // Combined admin + profile status check.
+  // Combined admin + profile status check. The two reads are independent
+  // — run them together; this fires on every page mount and focus, so the
+  // old sequential chain taxed every navigation with two stacked round
+  // trips.
   const refreshStatus = async () => {
     const initData = await getTelegramInitData();
     const headers: HeadersInit = {};
     if (initData) headers["X-Telegram-Init-Data"] = initData;
 
-    try {
-      const r = await fetch("/api/store/admin/is-admin", {
-        cache: "no-store",
-        headers,
-      });
-      if (r.ok) {
-        const data = await r.json();
-        lastDockStatus = {
-          isAdmin: Boolean(data?.isAdmin),
-          isOwner: Boolean(data?.isOwner),
-        };
-        setIsAdmin(lastDockStatus.isAdmin);
-        setIsOwner(lastDockStatus.isOwner);
-        if (data?.isAdmin || data?.isOwner) {
-          localStorage.setItem("vanta_admin_session", "true");
-        }
-      }
-    } catch {
-      // Keep last-known state.
-    }
-
-    try {
-      const data = await vantaApi.profile();
-      if (data.telegramUser) {
-        setProfile({
-          photoUrl: data.telegramUser.photoUrl,
-          displayName: data.telegramUser.displayName,
-          username: data.telegramUser.username,
+    const checkAdmin = async () => {
+      try {
+        const r = await fetch("/api/store/admin/is-admin", {
+          cache: "no-store",
+          headers,
         });
+        if (r.ok) {
+          const data = await r.json();
+          lastDockStatus = {
+            isAdmin: Boolean(data?.isAdmin),
+            isOwner: Boolean(data?.isOwner),
+          };
+          setIsAdmin(lastDockStatus.isAdmin);
+          setIsOwner(lastDockStatus.isOwner);
+          if (data?.isAdmin || data?.isOwner) {
+            localStorage.setItem("vanta_admin_session", "true");
+          }
+        }
+      } catch {
+        // Keep last-known state.
       }
-    } catch {
-      // Profile fetch is non-fatal.
-    }
+    };
+
+    const checkProfile = async () => {
+      try {
+        const data = await vantaApi.profile();
+        if (data.telegramUser) {
+          setProfile({
+            photoUrl: data.telegramUser.photoUrl,
+            displayName: data.telegramUser.displayName,
+            username: data.telegramUser.username,
+          });
+        }
+      } catch {
+        // Profile fetch is non-fatal.
+      }
+    };
+
+    await Promise.all([checkAdmin(), checkProfile()]);
   };
 
   // Mount + focus + storage: refresh status once, no polling.

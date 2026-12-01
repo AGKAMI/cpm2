@@ -317,6 +317,11 @@ export const vantaApi = {
       `/admin/orders/${encodeURIComponent(orderId)}/delivery-evidence`,
       { method: "POST", body: JSON.stringify({ orderId, evidenceUrl }) },
     ),
+  advanceOrderState: (orderId: string, orderState: string) =>
+    request<{ orderId: string; orderState: string; previousState: string }>(
+      `/admin/orders/${encodeURIComponent(orderId)}/state`,
+      { method: "PATCH", body: JSON.stringify({ orderId, orderState }) },
+    ),
 };
 
 export type VantaProduct = {

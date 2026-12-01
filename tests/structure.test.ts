@@ -450,6 +450,16 @@ describe("mobile layout, eyebrow retirement and store gating", () => {
     assert.ok(globals.includes(".card-tag-new"), "the NEW tag needs its brushed-gold class");
     assert.ok(globals.includes(".metallic-pill::after"), "sale/featured/sold-out pills must run the shine sweep");
     assert.ok(globals.includes(".promo-pill::after"), "the promoted pill must run the shine sweep");
+    // Same metal strength, same shape: the pills brush with the NEW
+    // tag's bright/mid/deep 105deg bands (not the old smooth vertical
+    // fade), and NEW wears the promoted pill's exact geometry.
+    assert.ok(globals.includes("linear-gradient(105deg, color-mix(in srgb, var(--pill-hue) 45%, white) 0%"), "the pills must brush in bands like the NEW tag");
+    assert.ok(!globals.includes("var(--pill-hue) 88%, white"), "the pills' smooth vertical fade must be gone");
+    const newTagBlock = globals.slice(globals.indexOf(".card-tag-new {"), globals.indexOf(".promo-pill {"));
+    assert.ok(newTagBlock.includes("border-radius: 999px"), "the NEW tag must have the promoted pill's rounded shape");
+    assert.ok(newTagBlock.includes("padding: 2px 8px"), "the NEW tag must have the promoted pill's padding");
+    assert.ok(newTagBlock.includes("font-size: 8px"), "the NEW tag must have the promoted pill's type size");
+    assert.ok(!tags.includes("card-tag-new rounded-md"), "NEW must not sit as a rounded rectangle beside the pills");
     assert.ok(!globals.includes("linear-gradient(105deg, #a8a292 0%, #7a7466 20%, #4a4436 38%"), "the promotion card's hardcoded bronze must be gone");
   });
 

@@ -147,5 +147,5 @@ export const GAME_COVER_PANELS: Record<GameKey, CoverPanel[]> = {
     "/covers/cpm1-cars.jpg",
     "/covers/cpm1-services.jpg",
   ],
-  cpm2: [CPM2_ACCOUNT_OPTIONS.map((o) => o.image), "/covers/cpm2-cars.jpg"],
+  cpm2: [CPM2_ACCOUNT_OPTIONS[0].image, "/covers/cpm2-cars.jpg"],
 };

@@ -18,9 +18,9 @@ import {
  *  tapping an entry opens the activity modal. Renders nothing until
  *  there is something to show.
  *
- *  The strip's dark surface (#14171a / #262a30 borders) is a deliberate
- *  fixed treatment, like a news ticker band under the header, in both
- *  colour modes.
+ *  The strip's surface and ink follow the live palette / cabin mode via
+ *  theme tokens (secondary surface, ink ramp, ok-green live dot), so the
+ *  ticker restyles like the rest of the store rather than staying a fixed band.
  *
  *  Pause wiring, learned the hard way: touch pause listens for
  *  pointerup AND pointercancel — a scroll gesture that starts on the
@@ -69,7 +69,7 @@ export function ActivityCarousel() {
 
   return (
     <>
-      <div className="border-t border-[#262a30] bg-[#14171a]">
+      <div className="border-t border-border bg-secondary">
         <div
           aria-label="Live activity"
           data-paused={paused ? "true" : undefined}
@@ -82,7 +82,7 @@ export function ActivityCarousel() {
           <div
             className="activity-ticker-track flex w-max items-center whitespace-nowrap"
             style={{
-              animationDuration: `${Math.max(16, sequence.length * 4)}s`,
+              animationDuration: `${Math.max(24, sequence.length * 8)}s`,
               animationPlayState: paused ? "paused" : undefined,
             }}
           >
@@ -112,24 +112,24 @@ export function ActivityCarousel() {
                         aria-hidden="true"
                         className="relative flex h-1.5 w-1.5 shrink-0"
                       >
-                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#22c55e] opacity-60" />
-                        <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[#22c55e]" />
+                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-ok opacity-60" />
+                        <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-ok" />
                       </span>
-                      <span className="text-[#9ca3af]">
+                      <span className="text-ink-soft">
                         {item.customerName} bought
                       </span>
-                      <span className="font-semibold text-[#f3f4f6]">
+                      <span className="font-semibold text-foreground">
                         {item.productName}
                       </span>
-                      <span className="text-[#9ca3af]">for</span>
-                      <span className="num font-semibold text-[#f3f4f6]">
+                      <span className="text-ink-soft">for</span>
+                      <span className="num font-semibold text-foreground">
                         {formatPrice(item.amountCents, item.currency)}
                       </span>
-                      <span className="text-[#6b7280]">
+                      <span className="text-ink-faint">
                         • {relativeActivityTime(item.createdAt)}
                       </span>
                     </button>
-                    <span aria-hidden="true" className="mx-3 text-[#6b7280]">
+                    <span aria-hidden="true" className="mx-3 text-ink-faint">
                       |
                     </span>
                   </span>

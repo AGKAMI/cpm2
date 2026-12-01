@@ -80,10 +80,10 @@ function cachedDockStatus(): { isAdmin: boolean; isOwner: boolean } | null {
 export function StoreShell({ children, dock, headerStrip }: StoreShellProps) {
   const pathname = usePathname();
   const [isAdmin, setIsAdmin] = useState<boolean | null>(
-    () => cachedDockStatus()?.isAdmin ?? null,
+    null,
   );
   const [isOwner, setIsOwner] = useState<boolean | null>(
-    () => cachedDockStatus()?.isOwner ?? null,
+    null,
   );
   const [profile, setProfile] = useState<{ photoUrl?: string; displayName?: string; username?: string } | null>(null);
   const [customerLoggedIn, setCustomerLoggedIn] = useState<boolean>(false);
@@ -245,8 +245,8 @@ export function StoreShell({ children, dock, headerStrip }: StoreShellProps) {
 
   const visibleNav = STORE_NAV.filter(
     (t) =>
-      // ADMIN: server-verified admin or the mirrored session flag (hydration-safe).
-      (t.key !== "admin" || isAdmin === true || adminSessionFlag) &&
+      // ADMIN: only the server-verified admin result (nothing client-side reveals it).
+      (t.key !== "admin" || isAdmin === true) &&
       // OWNER: only the server-verified owner result — a plain admin must
       // never see the owner dock entry just because vanta_admin_session is set.
       (t.key !== "owner" || isOwner === true),

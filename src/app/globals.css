@@ -2503,6 +2503,15 @@ input[type="number"] {
    The material and shine are FIXED (locked): a brushed-metal gradient with a
    specular sweep. Only the HUE is per-promotion, passed in as --pill-hue.
    ────────────────────────────────────────────────────────────────────────── */
+/* NEW card tag — brushed gold metal (light/mid/deep stops like the
+   other metallic elements), with the locked shine sweep above. It
+   replaces the flat .metallic-gold fill, which was a solid colour
+   with bevel shading only — not actually metal. */
+.card-tag-new {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(105deg, #f6e3a0 0%, #e6c56a 20%, #8f6b23 38%, #f6e3a0 50%, #e6c56a 66%, #8f6b23 84%, #f6e3a0 100%);
+}
 .promo-pill {
   position: relative;
   display: inline-block;
@@ -2529,7 +2538,9 @@ input[type="number"] {
     inset 0 -1px 0 rgb(0 0 0 / 25%),
     0 1px 3px rgb(0 0 0 / 35%);
 }
-.promo-pill::after {
+.promo-pill::after,
+.metallic-pill::after,
+.card-tag-new::after {
   /* Locked shine: a specular sweep across the metal. */
   content: "";
   position: absolute;

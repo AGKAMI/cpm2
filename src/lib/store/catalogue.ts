@@ -9,6 +9,28 @@
 
 import { effectiveUnitPriceCents } from "./pricing.ts";
 
+export type CardTagKind = "soldout" | "new" | "promoted" | "sale" | "featured";
+
+/** Overlay-tag hierarchy for product cards, in display order. Sold out
+ *  dominates: it is the ONLY tag shown, suppressing new/promo/sale —
+ *  an unavailable product must not still shout its promotion. Otherwise
+ *  NEW first, then PROMOTED, then SALE, then FEATURED, all on one line. */
+export function orderedCardTags(input: {
+  soldOut?: boolean;
+  isNew?: boolean;
+  promoted?: boolean;
+  onSale?: boolean;
+  featured?: boolean;
+}): CardTagKind[] {
+  if (input.soldOut) return ["soldout"];
+  const kinds: CardTagKind[] = [];
+  if (input.isNew) kinds.push("new");
+  if (input.promoted) kinds.push("promoted");
+  if (input.onSale) kinds.push("sale");
+  if (input.featured) kinds.push("featured");
+  return kinds;
+}
+
 export type ProductGame = "cpm1" | "cpm2";
 export type GameFilter = "all" | ProductGame;
 

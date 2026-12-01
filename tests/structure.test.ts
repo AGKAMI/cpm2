@@ -424,13 +424,29 @@ describe("mobile layout, eyebrow retirement and store gating", () => {
     assert.ok(header.includes("StarIcon"), "stars must use the app SVG, never an emoji");
   });
 
-  it("new products wear the metallic NEW tag on their images", () => {
-    const tag = read("components/NewTag.tsx");
-    assert.ok(tag.includes("metallic-gold"), "the NEW tag must be metallic");
-    assert.ok(tag.includes("NEW"), "the tag must say NEW");
-    for (const rel of ["components/GameSectionList.tsx", "components/CategoryProductsClient.tsx", "components/StoreHub.tsx"]) {
-      assert.ok(read(rel).includes("p.isNew && <NewTag />"), `${rel} must overlay the tag on new products`);
+  it("card tags form one ordered row and sold out dominates", () => {
+    const tags = read("components/CardTags.tsx");
+    assert.ok(tags.includes("metallic-gold"), "the NEW tag must stay brushed gold");
+    assert.ok(tags.includes("NEW"), "the tag must say NEW");
+    assert.ok(tags.includes("orderedCardTags"), "the row must follow the shared hierarchy");
+    assert.ok(tags.includes("flex-nowrap"), "tags must sit on ONE line, never stack or overlap");
+    assert.ok(tags.includes("soldout"), "sold out must have its dominating pill");
+    for (const rel of ["components/GameSectionList.tsx", "components/CategoryProductsClient.tsx", "components/StoreHub.tsx", "components/ProductPageClient.tsx"]) {
+      assert.ok(read(rel).includes("<CardTags"), `${rel} must render the shared tag row`);
     }
+    // No card may paint the promotion's colours as a flat background
+    // wash any more — promoted cards are brushed metal in the chosen
+    // colour, and the tag row replaces the old centred pill strip.
+    for (const rel of ["components/GameSectionList.tsx", "components/CategoryProductsClient.tsx", "components/StoreHub.tsx", "components/ProductPageClient.tsx"]) {
+      const src = read(rel);
+      assert.ok(!src.includes("accentColor}22"), `${rel} must not flat-wash the promo colours`);
+      assert.ok(!src.includes("flex justify-center pt-1.5"), `${rel} must not centre a lone promo pill`);
+    }
+    const globals = read("app/globals.css");
+    assert.ok(globals.includes(".promo-metal-card"), "promoted cards need the metallic treatment");
+    assert.ok(globals.includes("--promo-metal"), "the metal must come from the promotion's chosen colour");
+    assert.ok(globals.includes("animation: promotionShine 3s infinite linear;"), "the metal must run the shine sweep");
+    assert.ok(!globals.includes("linear-gradient(105deg, #a8a292 0%, #7a7466 20%, #4a4436 38%"), "the promotion card's hardcoded bronze must be gone");
   });
 
   it("notification broadcasts honour the opt-out and price drops fan out", () => {

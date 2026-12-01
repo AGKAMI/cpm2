@@ -13,7 +13,7 @@ import { BackLink } from "@/components/ui/BackLink";
 import { formatPrice } from "@/lib/store/client";
 import { approxStarsForCents } from "@/lib/store/pricing";
 import { productsForCategory, sectionForCategory, productImageFrameClass } from "@/lib/store/catalogue.ts";
-import { NewTag } from "@/components/NewTag";
+import { CardTags } from "@/components/CardTags";
 import { StarIcon } from "@/components/StarIcon";
 import { ACCOUNT_OPTIONS_BY_GAME, type AccountTypeOption } from "@/lib/store/covers";
 
@@ -210,12 +210,13 @@ export function GameSectionList({
                 <Link
                   href={`/store/products/${p.id}`}
                   className={`flex h-full flex-col overflow-hidden rounded-xl border transition-colors ${
-                    // SOLD OUT turns the whole card red — it wins over promo
-                    // colours: an unavailable promoted car reads as red first.
+                    // SOLD OUT turns the whole card red — it wins over the
+                    // promo metal: an unavailable promoted car reads as
+                    // red first, and its promotion tag disappears.
                     soldOut
                       ? ""
                       : p.promo
-                        ? "promo-card hover:brightness-110"
+                        ? "promo-metal-card hover:brightness-110"
                         : "border-border bg-background hover:border-primary/60"
                   }`}
                   style={
@@ -230,30 +231,28 @@ export function GameSectionList({
                         }
                       : p.promo
                         ? {
-                            // The promotion's own Primary/Secondary colours —
-                            // NOT the theme's black/white accents.
-                            background: `linear-gradient(160deg, ${p.promo.backgroundColor}, ${p.promo.accentColor}22)`,
-                            borderColor: p.promo.accentColor,
+                            // The promotion's Primary colour becomes the
+                            // card's brushed metal (--promo-metal), NOT a
+                            // flat background wash.
+                            ["--promo-metal" as string]: p.promo.backgroundColor,
                           }
                         : undefined
                   }
                 >
-                  {p.promo && (
-                    <div className="flex justify-center pt-1.5">
-                      <span
-                        className="promo-pill"
-                        style={{ ["--pill-hue" as string]: p.promo.pillColor }}
-                      >
-                        Promoted
-                      </span>
-                    </div>
-                  )}
-                  <div className={`relative ${productImageFrameClass(game)} w-full overflow-hidden border-b border-border bg-secondary`}>
+                  <div className={`relative ${productImageFrameClass(game)} w-full overflow-hidden border-b ${p.promo && !soldOut ? "promo-metal-media" : "border-border bg-secondary"}`}>
                     {/* Only products whose image renders reach this list. */}
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     {/* object-contain: the whole poster shows, never cropped */}
                     <img src={p.coverUrl ?? ""} alt={p.name} className="h-full w-full object-contain" />
-                    {p.isNew && <NewTag />}
+                    <CardTags
+                      className="absolute left-2 top-2 z-20"
+                      soldOut={soldOut}
+                      isNew={p.isNew}
+                      promoted={Boolean(p.promo)}
+                      pillColor={p.promo?.pillColor}
+                      onSale={p.isSale}
+                      featured={p.isFeatured}
+                    />
                     {soldOut && (
                       <div
                         aria-hidden

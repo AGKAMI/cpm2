@@ -26,6 +26,13 @@ import { Toast } from "@/components/ui/Toast";
 import { useToast } from "@/components/ui/Toaster";
 import { Uploader } from "@/components/ui/Uploader";
 import { StagedProgress } from "@/components/ui/StagedProgress";
+import { PromotionPreview } from "@/components/PromotionPreview";
+import {
+  toLocalInputValue,
+  fromLocalInputValue,
+  formatScheduleDate,
+  scheduleState,
+} from "@/lib/store/datetime";
 import { AdminSkeleton } from "@/components/skeleton";
 import { PlusCircleIcon, MinusCircleIcon } from "@/components/ui/icons";
 import {
@@ -92,6 +99,7 @@ type ProductForm = {
   description: string;
   basePriceCents: string;
   discountPercent: string;
+  discountExpiresAt: string;
   currency: string;
   stockQuantity: string;
   airSuspension: boolean;
@@ -112,6 +120,7 @@ const EMPTY_FORM: ProductForm = {
   description: "",
   basePriceCents: "",
   discountPercent: "0",
+  discountExpiresAt: "",
   currency: "ZAR",
   stockQuantity: "1",
   airSuspension: false,
@@ -157,6 +166,8 @@ type PromotionForm = {
   accentColor: string;
   imageUrl: string;
   isActive: boolean;
+  startDate: string;
+  endDate: string;
   sortOrder: string;
 };
 
@@ -175,6 +186,8 @@ const EMPTY_PROMOTION_FORM: PromotionForm = {
   accentColor: "#d4af4f",
   imageUrl: "",
   isActive: true,
+  startDate: "",
+  endDate: "",
   sortOrder: "0",
 };
 
@@ -185,6 +198,7 @@ const PICK_IMAGE_STEPS = [{ label: "Optimizing image" }, { label: "Preparing pre
 export default function AdminPage() {
   const router = useRouter();
   const [products, setProducts] = useState<VantaProduct[]>([]);
+  const [mountedAt] = useState(() => Date.now());
   const [categories, setCategories] = useState<VantaCategory[]>([]);
   const [promotions, setPromotions] = useState<VantaPromotion[]>([]);
   // Admin works one card at a time instead of a long scroll: a section menu
@@ -262,7 +276,6 @@ export default function AdminPage() {
   const [productConverterError, setProductConverterError] = useState<string | null>(null);
   const [productConverterUploading, setProductConverterUploading] = useState(false);
   const [promotionConverterFile, setPromotionConverterFile] = useState<File | null>(null);
-  const [promotionConverterResult, setPromotionConverterResult] = useState<string | null>(null);
   const [promotionConverterError, setPromotionConverterError] = useState<string | null>(null);
   const [categoryConverterFile, setCategoryConverterFile] = useState<File | null>(null);
   const [categoryConverterResult, setCategoryConverterResult] = useState<string | null>(null);
@@ -421,6 +434,7 @@ export default function AdminPage() {
         description: p.description,
         basePriceCents: String(p.basePriceCents / 100),
         discountPercent: String(p.discountPercent ?? 0),
+        discountExpiresAt: toLocalInputValue(p.discountExpiresAt),
         currency: p.currency,
         stockQuantity: String(p.stockQuantity),
         airSuspension: p.airSuspension,
@@ -506,6 +520,8 @@ export default function AdminPage() {
           hdLogo: form.hdLogo,
           isFeatured: form.isFeatured,
           discountPercent: v.discountPercent ? parseInt(v.discountPercent, 10) : 0,
+          // Empty field = no expiry (explicit null clears one set earlier).
+          discountExpiresAt: fromLocalInputValue(form.discountExpiresAt),
           isSale: form.isSale,
           isPublished: form.isPublished,
           categoryId: v.categoryId ? Number(v.categoryId) : undefined,
@@ -682,6 +698,8 @@ export default function AdminPage() {
         accentColor: /^#[0-9a-f]{6}$/i.test(p.accentColor) ? p.accentColor : "#d4af4f",
         imageUrl: p.imageUrl,
         isActive: p.isActive,
+        startDate: toLocalInputValue(p.startDate),
+        endDate: toLocalInputValue(p.endDate),
         sortOrder: String(p.sortOrder),
       });
       setEditingPromotionId(p.id);
@@ -738,6 +756,10 @@ export default function AdminPage() {
           accentColor: v.accentColor,
           imageUrl: v.imageUrl || undefined,
           isActive: v.isActive,
+          // Run window: empty = unbounded on that side. Explicit nulls
+          // clear dates set earlier so shortening a promotion sticks.
+          startDate: fromLocalInputValue(v.startDate),
+          endDate: fromLocalInputValue(v.endDate),
           sortOrder: parseInt(v.sortOrder, 10),
         };
         if (editingPromotionId) {
@@ -1322,11 +1344,9 @@ export default function AdminPage() {
                           try {
                             const dataUrl = await convertFileToDataUrl(await compressImageForUpload(file));
                             setPromotionImageProgress({ step: 1 });
-                            setPromotionConverterResult(dataUrl);
                             // Auto-convert to URL — no extra click needed
                             setPromotionForm((f) => ({ ...f, imageUrl: dataUrl }));
                             setPromotionConverterFile(null);
-                            setPromotionConverterResult(null);
                             setPromotionImageProgress({ step: PICK_IMAGE_STEPS.length });
                             window.setTimeout(() => setPromotionImageProgress(null), 900);
                           } catch {
@@ -1356,39 +1376,55 @@ export default function AdminPage() {
                       </div>
                     )}
                           {promotionConverterError && <p className="text-xs text-destructive mt-1">{promotionConverterError}</p>}
-                          {promotionConverterResult && (
-                          <div
-                            className="relative mt-3 overflow-hidden rounded-md border border-border h-32"
-                            style={{ backgroundColor: promotionForm.backgroundColor || "var(--color-paper-raised)" }}
-                          >
-                            {promotionForm.imageUrl && (
-                              <>
-                                <img
-                                  src={promotionForm.imageUrl}
-                                  alt="Banner preview"
-                                  className="absolute inset-y-0 right-0 h-full w-[55%] object-cover"
-                                />
-                                <div
-                                  className="absolute inset-y-0 right-0 w-[55%] pointer-events-none"
-                                  style={{
-                                    background: `linear-gradient(90deg, ${promotionForm.backgroundColor || "var(--color-paper-raised)"} 0%, transparent 100%)`,
-                                  }}
-                                />
-                              </>
-                            )}
-                            <div className="relative z-10 p-3">
-                              <p
-                                className="text-[10px] uppercase tracking-[0.2em]"
-                                style={{ color: promotionForm.accentColor || "#d4af4f" }}
-                              >
-                                {promotionForm.subtitle || "Special offer"}
-                              </p>
-                              <p className="font-serif font-bold text-lg">
-                                {promotionForm.title || "Title"}
-                              </p>
-                            </div>
-                          </div>
-                          )}
+                  </Field>
+                  {/* Live preview: rendered from the form on every keystroke
+                      and image attach, with the same component the posted
+                      promotion renders with — no transient upload state, so
+                      attaching an image can never make it vanish again. */}
+                  <div>
+                    <p className="text-xs text-muted-foreground mb-1.5">Preview — how this promotion will look</p>
+                    <div className="overflow-hidden rounded-xl border border-border">
+                      <PromotionPreview
+                        promo={{
+                          title: promotionForm.title,
+                          subtitle: promotionForm.subtitle,
+                          description: promotionForm.description,
+                          discountPercent: parseInt(promotionForm.discountPercent, 10) || 0,
+                          discountCode: promotionForm.discountCode,
+                          ctaText: promotionForm.ctaText,
+                          backgroundColor: promotionForm.backgroundColor,
+                          accentColor: promotionForm.accentColor,
+                          imageUrl: promotionForm.imageUrl,
+                        }}
+                      />
+                    </div>
+                    <p className="mt-1.5 text-[11px] text-muted-foreground">
+                      {(() => {
+                        const start = fromLocalInputValue(promotionForm.startDate);
+                        const end = fromLocalInputValue(promotionForm.endDate);
+                        const state = scheduleState(start, end);
+                        if (state === "expired") return `Ended ${formatScheduleDate(end)} — it will not show on the storefront.`;
+                        if (state === "scheduled") return `Starts ${formatScheduleDate(start)}${end ? ` · ends ${formatScheduleDate(end)}` : ""}.`;
+                        if (state === "live") return end ? `Live now · ends ${formatScheduleDate(end)}.` : "Live now · no end date.";
+                        return "No start or end set — it runs until you switch it off.";
+                      })()}
+                    </p>
+                  </div>
+                  <Field label="Starts (optional)" error={promotionErrors.startDate} hint="Leave empty to start as soon as it is posted.">
+                    <input
+                      type="datetime-local"
+                      value={promotionForm.startDate}
+                      onChange={(e) => setPromotionForm((f) => ({ ...f, startDate: e.target.value }))}
+                      className="w-full border border-input bg-background px-3 py-2 rounded-md text-sm text-foreground"
+                    />
+                  </Field>
+                  <Field label="Ends (optional)" error={promotionErrors.endDate} hint="After this time the promotion leaves the storefront on its own — no need to come back and switch it off.">
+                    <input
+                      type="datetime-local"
+                      value={promotionForm.endDate}
+                      onChange={(e) => setPromotionForm((f) => ({ ...f, endDate: e.target.value }))}
+                      className="w-full border border-input bg-background px-3 py-2 rounded-md text-sm text-foreground"
+                    />
                   </Field>
                   <Field label="Active">
                     <div className="flex items-center gap-2">
@@ -1437,67 +1473,9 @@ export default function AdminPage() {
                       key={p.id}
                       className="flex flex-col h-full rounded-[22px] border border-border overflow-hidden bg-raised shadow-sm"
                     >
-                      {/* Miniature of the live home promotion card */}
-                      <div
-                        className="promotion-card relative overflow-hidden p-5 flex-1 min-h-[160px]"
-                        style={{
-                          backgroundColor: p.backgroundColor || "var(--color-paper-raised)",
-                          color: p.accentColor ? "var(--color-paper-sunken)" : undefined,
-                        }}
-                      >
-                        {p.imageUrl && (
-                          <>
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                              src={p.imageUrl}
-                              alt=""
-                              className="absolute inset-y-0 right-0 h-full w-[55%] object-cover pointer-events-none"
-                            />
-                            <div className="promo-metal-fade absolute inset-0 pointer-events-none" />
-                          </>
-                        )}
-                        <div className="relative z-10">
-                          <span
-                            className="text-[9px] uppercase tracking-[0.2em]"
-                            style={{ color: p.accentColor || "#d4af4f" }}
-                          >
-                            {p.subtitle || "Special offer"}
-                          </span>
-                          <h4
-                            className="font-serif font-bold text-[18px] leading-none mt-0.5"
-                            style={{ color: p.accentColor || undefined }}
-                          >
-                            {p.title}
-                          </h4>
-                          {p.description && (
-                            <p className="text-[10px] text-ink mt-1">{p.description}</p>
-                          )}
-                          {(p.discountPercent > 0 || p.discountCode) && (
-                            <p
-                              className="text-[10px] mt-1"
-                              style={{ color: p.accentColor || undefined }}
-                            >
-                              {p.discountCode ? (
-                                <>
-                                  Code <b className="text-[10px] font-bold tracking-[0.12em]">{p.discountCode}</b>
-                                  {p.discountPercent > 0 ? ` · ${p.discountPercent}% off` : ""}
-                                </>
-                              ) : (
-                                `${p.discountPercent}% off`
-                              )}
-                            </p>
-                          )}
-                          <span
-                            className="inline-block mt-2 text-[10px] font-bold tracking-wider border rounded-full px-3 py-1"
-                            style={{
-                              borderColor: p.accentColor || undefined,
-                              color: p.accentColor || undefined,
-                            }}
-                          >
-                            {p.ctaText || "Shop now"} ▸
-                          </span>
-                        </div>
-                      </div>
+                      {/* Miniature of the live home promotion card — the same
+                          component the create/edit preview renders with. */}
+                      <PromotionPreview promo={p} />
                       {/* Meta + actions row */}
                       <div className="flex items-center justify-between gap-2 px-3 py-2 border-t border-border bg-background">
                         <div className="flex items-center gap-1 min-w-0">
@@ -1520,6 +1498,15 @@ export default function AdminPage() {
                             <span className="text-[10px] text-primary font-bold">ACTIVE</span>
                           ) : (
                             <span className="text-[10px] text-muted-foreground font-bold">INACTIVE</span>
+                          )}
+                          {p.endDate &&
+                            (scheduleState(p.startDate, p.endDate) === "expired" ? (
+                              <span className="text-[10px] font-bold text-destructive">EXPIRED {formatScheduleDate(p.endDate).toUpperCase()}</span>
+                            ) : (
+                              <span className="text-[10px] text-muted-foreground">ENDS {formatScheduleDate(p.endDate).toUpperCase()}</span>
+                            ))}
+                          {!p.endDate && p.startDate && scheduleState(p.startDate, p.endDate) === "scheduled" && (
+                            <span className="text-[10px] text-muted-foreground">STARTS {formatScheduleDate(p.startDate).toUpperCase()}</span>
                           )}
                         </div>
                         <div className="flex gap-1 shrink-0">
@@ -1808,6 +1795,20 @@ export default function AdminPage() {
               onChange={(e) => handleChange("discountPercent", e.target.value)}
               className="w-full border border-input bg-background px-3 py-2 rounded-md text-sm text-foreground"
             />
+          </Field>
+          <Field label="Discount ends (optional)" htmlFor="discount-ends" hint="The discount applies until this time, then the product returns to full price on its own. Leave empty to run it until you remove it.">
+            <input
+              id="discount-ends"
+              type="datetime-local"
+              value={form.discountExpiresAt}
+              onChange={(e) => handleChange("discountExpiresAt", e.target.value)}
+              className="w-full border border-input bg-background px-3 py-2 rounded-md text-sm text-foreground"
+            />
+            {form.discountExpiresAt && new Date(form.discountExpiresAt).getTime() <= mountedAt && (
+              <p className="mt-1 text-[11px] font-semibold text-warning">
+                That end time has already passed, so this discount is not applying. Pick a future time and check the % to run it again.
+              </p>
+            )}
           </Field>
           <Field
             label="Stock"

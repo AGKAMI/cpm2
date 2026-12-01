@@ -241,7 +241,7 @@ export function ProductPageClient({
                         {product.isNew && (
                           <span
                             className="metallic-pill"
-                            style={{ "--pill-hue": "#3b82f6" }}
+                            style={{ ["--pill-hue" as string]: "#3b82f6" }}
                           >
                             New
                           </span>
@@ -249,7 +249,7 @@ export function ProductPageClient({
                         {product.isSale && (
                           <span
                             className="metallic-pill"
-                            style={{ "--pill-hue": "#ef4444" }}
+                            style={{ ["--pill-hue" as string]: "#ef4444" }}
                           >
                             Sale
                           </span>
@@ -257,7 +257,7 @@ export function ProductPageClient({
                         {product.isFeatured && (
                           <span
                             className="metallic-pill"
-                            style={{ "--pill-hue": "#d4af4f" }}
+                            style={{ ["--pill-hue" as string]: "#d4af4f" }}
                           >
                             Featured
                           </span>
@@ -265,7 +265,7 @@ export function ProductPageClient({
                         {product.stockQuantity === 0 && (
                           <span
                             className="metallic-pill"
-                            style={{ "--pill-hue": "#ef4444" }}
+                            style={{ ["--pill-hue" as string]: "#ef4444" }}
                           >
                             Sold out
                           </span>

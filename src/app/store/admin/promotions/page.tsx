@@ -16,6 +16,13 @@ import { AdminPromotionsSkeleton } from "@/components/skeleton";
 import { PageHeading } from "@/components/PageHeading";
 import { Button } from "@/components/ui/Button";
 import { confirmAction } from "@/components/ui/ConfirmDialog";
+import { PromotionPreview } from "@/components/PromotionPreview";
+import {
+  toLocalInputValue,
+  fromLocalInputValue,
+  formatScheduleDate,
+  scheduleState,
+} from "@/lib/store/datetime";
 
 type Promotion = {
   id: number;
@@ -162,6 +169,10 @@ export default function AdminPromotionsPage() {
       const values = draft;
       const body = {
         ...values,
+        // Schedule fields ride the form as local input values; store ISO
+        // (null clears a side — an unbounded window never expires early).
+        startDate: fromLocalInputValue(values.startDate),
+        endDate: fromLocalInputValue(values.endDate),
         imageUrl: values.imageUrl || undefined,
         subtitle: values.subtitle || "",
         description: values.description || "",
@@ -219,6 +230,8 @@ export default function AdminPromotionsPage() {
               accentColor: "#d4af4f",
               pillColor: "#d4af4f",
               isActive: true,
+              startDate: "",
+              endDate: "",
               sortOrder: 0,
               game: null,
               productId: null,
@@ -338,6 +351,15 @@ function PromotionCard({
         {attached && <span className="text-primary">→ {attached.name}</span>}
         {promo.productId !== null && !attached && (
           <span className="text-primary">→ Product #{promo.productId}</span>
+        )}
+        {promo.endDate &&
+          (scheduleState(promo.startDate, promo.endDate) === "expired" ? (
+            <span className="font-bold text-destructive">Expired {formatScheduleDate(promo.endDate)}</span>
+          ) : (
+            <span>Ends {formatScheduleDate(promo.endDate)}</span>
+          ))}
+        {!promo.endDate && promo.startDate && scheduleState(promo.startDate, promo.endDate) === "scheduled" && (
+          <span>Starts {formatScheduleDate(promo.startDate)}</span>
         )}
         {/* Pill preview with the chosen hue — the metal + shine are fixed. */}
         <span className="promo-pill" style={{ ["--pill-hue" as string]: promo.pillColor }}>
@@ -478,6 +500,66 @@ function PromotionCard({
               ))}
             </div>
           </div>
+          <div className="space-y-2">
+            <label className="text-xs text-muted-foreground block">Image URL (optional)</label>
+            <input
+              defaultValue={draft.imageUrl ?? promo.imageUrl}
+              placeholder="https://… or /covers/…"
+              className="w-full border border-border bg-surface-deep rounded px-3 py-2 text-sm focus:outline-none focus:border-gold"
+              onChange={(e) => setDraft({ ...draft, imageUrl: e.target.value })}
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-2">
+              <label className="text-xs text-muted-foreground block">Starts (optional)</label>
+              <input
+                type="datetime-local"
+                defaultValue={draft.startDate ?? ""}
+                className="w-full border border-border bg-surface-deep rounded px-3 py-2 text-sm focus:outline-none focus:border-gold"
+                onChange={(e) => setDraft({ ...draft, startDate: e.target.value })}
+              />
+            </div>
+            <div className="space-y-2">
+              <label className="text-xs text-muted-foreground block">Ends (optional)</label>
+              <input
+                type="datetime-local"
+                defaultValue={draft.endDate ?? ""}
+                className="w-full border border-border bg-surface-deep rounded px-3 py-2 text-sm focus:outline-none focus:border-gold"
+                onChange={(e) => setDraft({ ...draft, endDate: e.target.value })}
+              />
+            </div>
+          </div>
+          {/* Live preview — the same component the posted promotion renders
+              with, fed by the draft on every keystroke and image change. */}
+          <div>
+            <p className="mb-1.5 text-xs text-muted-foreground">Preview — how this promotion will look</p>
+            <div className="overflow-hidden rounded-xl border border-border">
+              <PromotionPreview
+                promo={{
+                  title: draft.title ?? promo.title,
+                  subtitle: draft.subtitle ?? promo.subtitle,
+                  description: draft.description ?? promo.description,
+                  discountPercent: draft.discountPercent ?? promo.discountPercent,
+                  discountCode: draft.discountCode ?? promo.discountCode,
+                  ctaText: draft.ctaText ?? promo.ctaText,
+                  backgroundColor: draft.backgroundColor ?? promo.backgroundColor,
+                  accentColor: draft.accentColor ?? promo.accentColor,
+                  imageUrl: draft.imageUrl ?? promo.imageUrl,
+                }}
+              />
+            </div>
+            <p className="mt-1.5 text-[11px] text-muted-foreground">
+              {(() => {
+                const start = fromLocalInputValue(draft.startDate);
+                const end = fromLocalInputValue(draft.endDate);
+                const state = scheduleState(start, end);
+                if (state === "expired") return `Ended ${formatScheduleDate(end)} — it will not show on the storefront.`;
+                if (state === "scheduled") return `Starts ${formatScheduleDate(start)}${end ? ` · ends ${formatScheduleDate(end)}` : ""}.`;
+                if (state === "live") return end ? `Live now · ends ${formatScheduleDate(end)}.` : "Live now · no end date.";
+                return "No start or end set — it runs until you switch it off.";
+              })()}
+            </p>
+          </div>
           <div className="flex gap-2">
             <Button
               variant="outline"
@@ -508,6 +590,8 @@ function PromotionCard({
               // only accepts hex, so normalise before editing.
               setDraft({
                 ...promo,
+                startDate: toLocalInputValue(promo.startDate),
+                endDate: toLocalInputValue(promo.endDate),
                 backgroundColor: /^#[0-9a-f]{6}$/i.test(promo.backgroundColor)
                   ? promo.backgroundColor
                   : "#1c1c1f",

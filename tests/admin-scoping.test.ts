@@ -118,6 +118,36 @@ describe("admin form validation · game identity", () => {
       assert.equal(defaults.data.pillColor, "#d4af4f");
     }
   });
+
+  it("promotion form accepts a run window and rejects an inverted one", () => {
+    const windowed = validatePromotionForm({
+      ...validPromotion,
+      startDate: "2027-01-01T09:00",
+      endDate: "2027-01-03T21:00",
+    });
+    assert.ok(windowed.ok);
+    if (windowed.ok) {
+      assert.equal(windowed.data.startDate, "2027-01-01T09:00");
+      assert.equal(windowed.data.endDate, "2027-01-03T21:00");
+    }
+    const inverted = validatePromotionForm({
+      ...validPromotion,
+      startDate: "2027-01-03T21:00",
+      endDate: "2027-01-01T09:00",
+    });
+    assert.equal(inverted.ok, false);
+    if (!inverted.ok) assert.ok(inverted.errors.endDate);
+    const openEnded = validatePromotionForm({ ...validPromotion, endDate: "2027-01-03T21:00" });
+    assert.ok(openEnded.ok);
+  });
+
+  it("product form carries the discount end time", () => {
+    const parsed = validateProductForm({ ...validProduct, discountExpiresAt: "2027-01-03T21:00" });
+    assert.ok(parsed.ok);
+    if (parsed.ok) assert.equal(parsed.data.discountExpiresAt, "2027-01-03T21:00");
+    const open = validateProductForm(validProduct);
+    assert.ok(open.ok);
+  });
 });
 
 const catalogueRows = [

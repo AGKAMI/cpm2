@@ -89,6 +89,9 @@ export const productFormSchema = z.object({
     .regex(/^\d{1,2}$/, { error: "Discount must be a whole number 0-90." })
     .refine((v) => Number(v) <= 90, { error: "Discount cannot exceed 90%." })
     .default("0"),
+  // Optional end of the discount window, as a datetime-local value. Empty =
+  // the discount runs until it is removed by hand.
+  discountExpiresAt: z.string().trim().optional(),
 });
 
 export type ProductFormInput = z.infer<typeof productFormSchema>;
@@ -205,12 +208,26 @@ export const promotionFormSchema = z.object({
   isActive: z.boolean({
     error: "Active flag is required.",
   }).default(true),
+  // Optional run window, as datetime-local values. The storefront already
+  // honours start/end (listPromotions filters on them); the form just never
+  // collected them before.
+  startDate: z.string().trim().optional(),
+  endDate: z.string().trim().optional(),
   sortOrder: z
     .string({ error: "Sort order is required." })
     .trim()
     .min(1, { error: "Enter a sort order." })
     .refine((v) => /^\d+$/.test(v), { error: "Sort order must be a whole number." })
     .refine((v) => parseInt(v, 10) >= 0, { error: "Sort order cannot be negative." }),
+}).superRefine((v, ctx) => {
+  // Same-format datetime-local strings compare chronologically.
+  if (v.startDate && v.endDate && v.endDate <= v.startDate) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["endDate"],
+      message: "The end time must be after the start time.",
+    });
+  }
 });
 
 export type PromotionFormInput = z.infer<typeof promotionFormSchema>;

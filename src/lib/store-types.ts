@@ -62,6 +62,10 @@ export type Product = {
   description: string;
   basePriceCents: number;
   discountPercent: number;             // 0-90; sale price = base * (100 - discount) / 100
+  /** When the discount stops applying (ISO), or null = runs until removed.
+   *  Reads normalise an expired discount to discountPercent 0 — this column
+   *  keeps the operator's chosen end time visible in admin. */
+  discountExpiresAt: string | null;
   currency: string;
   stockQuantity: number;
   stockInitial: number;         // baseline at creation / last restock — for ratio color tiers
@@ -165,6 +169,8 @@ export type ProductInput = {
   description?: string;
   basePriceCents: number;
   discountPercent?: number;             // 0-90; sale price = base * (100 - discount) / 100
+  /** ISO end time for the discount; null clears a previously set expiry. */
+  discountExpiresAt?: string | null;
   currency?: string;
   stockQuantity?: number;
   stockInitial?: number;

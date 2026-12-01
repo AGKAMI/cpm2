@@ -16,15 +16,43 @@ export function discountSavingsCents(basePriceCents: number, discountPercent: nu
 }
 
 /**
+ * A product discount may carry an end time; past it the discount is over.
+ */
+export function discountExpired(
+  product: { discountExpiresAt?: string | null },
+  now: Date = new Date(),
+): boolean {
+  if (!product.discountExpiresAt) return false;
+  const end = new Date(product.discountExpiresAt).getTime();
+  return !Number.isNaN(end) && end <= now.getTime();
+}
+
+/**
+ * The discount percent actually in force right now: the configured percent
+ * while its window runs, 0 once the expiry has passed. Every price path
+ * (display, single checkout, cart) reads the percent through here, so an
+ * expired discount stops applying everywhere at the same moment.
+ */
+export function liveDiscountPercent(
+  product: { discountPercent: number; discountExpiresAt?: string | null },
+  now: Date = new Date(),
+): number {
+  return discountExpired(product, now) ? 0 : product.discountPercent;
+}
+
+/**
  * The actual unit price after BOTH discounts: the product's own sale first,
  * then a live product promotion. Display, single checkout and cart checkout
  * all call this so the advertised price is the price that gets charged.
  */
 export function effectiveUnitPriceCents(
-  product: { basePriceCents: number; discountPercent: number },
+  product: { basePriceCents: number; discountPercent: number; discountExpiresAt?: string | null },
   promo?: { discountPercent: number } | null,
 ): number {
-  const afterProductDiscount = discountedPriceCents(product.basePriceCents, product.discountPercent);
+  const afterProductDiscount = discountedPriceCents(
+    product.basePriceCents,
+    liveDiscountPercent(product),
+  );
   return promo && promo.discountPercent > 0
     ? discountedPriceCents(afterProductDiscount, promo.discountPercent)
     : afterProductDiscount;
@@ -47,6 +75,7 @@ export function approxStarsForCents(cents: number, zarPerStar?: number): number 
 }
 
 /** True when a discount is actually in force for this product. */
-export function hasDiscount(product: { basePriceCents: number; discountPercent: number }): boolean {
-  return product.discountPercent > 0 && discountedPriceCents(product.basePriceCents, product.discountPercent) < product.basePriceCents;
+export function hasDiscount(product: { basePriceCents: number; discountPercent: number; discountExpiresAt?: string | null }): boolean {
+  const pct = liveDiscountPercent(product);
+  return pct > 0 && discountedPriceCents(product.basePriceCents, pct) < product.basePriceCents;
 }

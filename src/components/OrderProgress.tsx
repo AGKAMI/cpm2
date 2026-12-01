@@ -1,11 +1,28 @@
+/*
+ * From Uiverse.io by PriyanshuGupta28 - https://uiverse.io/PriyanshuGupta28/orange-newt-23
+ * MIT License, Copyright (c) PriyanshuGupta28 (Priyanshu Gupta)
+ */
+
 "use client";
 
 /**
- * VANTA GARAGE — animated order progress.
+ * VANTA GARAGE — order progress tracking.
  *
- * Maps the REAL order lifecycle (vanta_orders.order_state) to steps and
- * animates the fill + active step so the bar visibly advances when the
- * state changes (polling in the parent keeps it live).
+ * Vertical stepper adapted from the Uiverse card credited above (circles
+ * joined by a line, title + status pill + time per step), restyled on the
+ * app's theme tokens so it follows the active palette instead of the
+ * source's fixed white/slate. It maps the REAL order lifecycle
+ * (vanta_orders.order_state) to steps; the parent polls, so the stepper
+ * advances live when the state changes.
+ *
+ * Two deliberate departures from the source card:
+ *  - No Previous/Next buttons. Those are wizard controls; order progress
+ *    is driven by the real order state, and a button that appears to move
+ *    an order forward would be lying to the customer.
+ *  - No "Estimated:" dates on pending steps — we don't know them. Pending
+ *    steps show their plain-English hint instead. Times appear only where
+ *    the order record actually knows them (placed = createdAt, the
+ *    current step = updatedAt).
  */
 
 export const ORDER_LIFECYCLE = [
@@ -44,86 +61,152 @@ export function orderTerminal(orderState: string) {
   return TERMINAL[orderState] ?? null;
 }
 
-/** Full animated bar for the order detail page. */
+/** "May 28, 10:24 AM" — the source card's time format. Null when the
+ *  timestamp is missing or unparseable, so callers can fall back to the
+ *  step hint rather than inventing a time. */
+function formatStepTime(iso: string | null | undefined): string | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  const date = d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const time = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  return `${date}, ${time}`;
+}
+
+const CHECK_PATH =
+  "M12.736 3.97a.733.733 0 0 1 1.047 0c.286.289.29.756.01 1.05L7.88 12.01a.733.733 0 0 1-1.065.02L3.217 8.384a.757.757 0 0 1 0-1.06.733.733 0 0 1 1.047 0l3.052 3.093 5.4-6.425z";
+
+/** Vertical stepper for the order detail page. */
 export function OrderProgress({
   orderState,
   paymentState,
+  createdAt,
+  updatedAt,
 }: {
   orderState: string;
   paymentState: string;
+  createdAt?: string | null;
+  updatedAt?: string | null;
 }) {
   const terminal = orderTerminal(orderState);
-  const index = orderStepIndex(orderState, paymentState);
-  const total = ORDER_LIFECYCLE.length;
-  const pct = terminal ? 100 : (index / (total - 1)) * 100;
 
-  return (
-    <div className="mb-6">
-      <div className="flex items-center justify-between mb-2">
-        <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-muted-foreground">
-          {terminal ? terminal.label : ORDER_LIFECYCLE[Math.max(index, 0)].label}
-        </span>
-        <span className="num text-[10px] text-muted-foreground">
-          {terminal ? "—" : `Step ${index + 1} of ${total}`}
-        </span>
-      </div>
-
-      {/* Track + animated fill */}
-      <div className="relative h-2 rounded-full bg-secondary overflow-hidden">
-        <div
-          className={`absolute inset-y-0 left-0 rounded-full transition-[width] duration-700 ease-out ${
-            terminal
-              ? terminal.tone === "red"
-                ? "bg-destructive"
-                : "bg-warn"
-              : "bg-primary"
+  if (terminal) {
+    const red = terminal.tone === "red";
+    return (
+      <div className="mb-6 flex gap-4">
+        <span
+          aria-hidden="true"
+          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-base font-bold ${
+            red ? "bg-destructive text-white" : "bg-warn text-white"
           }`}
-          style={{ width: `${pct}%` }}
         >
-          {!terminal && (
-            <span className="absolute inset-0 overflow-hidden rounded-full" aria-hidden="true">
-              <span className="absolute inset-y-0 -left-1/3 w-1/3 animate-progress-shimmer bg-gradient-to-r from-transparent via-white/25 to-transparent" />
-            </span>
-          )}
+          <svg viewBox="0 0 16 16" className="h-4 w-4" fill="currentColor" aria-hidden="true">
+            <path d="M7.002 11a1 1 0 1 1 2 0 1 1 0 0 1-2 0ZM7.1 4.995a.905.905 0 1 1 1.8 0l-.35 3.507a.552.552 0 0 1-1.1 0L7.1 4.995Z" />
+          </svg>
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold text-foreground">{terminal.label}</p>
+          <span
+            className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+              red ? "bg-destructive/15 text-destructive" : "bg-warn/15 text-warn"
+            }`}
+          >
+            {terminal.label}
+          </span>
+          <p className="mt-1 text-xs text-muted-foreground">
+            This order is no longer moving through the steps below.
+          </p>
         </div>
       </div>
+    );
+  }
 
-      {/* Step dots */}
-      <div className="relative mt-2 flex justify-between">
-        {ORDER_LIFECYCLE.map((step, i) => {
-          const done = !terminal && i < index;
-          const active = !terminal && i === index;
-          return (
-            <div key={step.key} className="flex flex-col items-center gap-1" title={step.hint}>
+  const index = orderStepIndex(orderState, paymentState);
+  const allDone = orderState === "completed";
+  const placedTime = formatStepTime(createdAt);
+  const currentTime = formatStepTime(updatedAt) ?? placedTime;
+
+  return (
+    <ol aria-label="Order progress" className="mb-6">
+      {ORDER_LIFECYCLE.map((step, i) => {
+        const done = allDone || i < index;
+        const active = !allDone && i === index;
+        const isLast = i === ORDER_LIFECYCLE.length - 1;
+        // Only honest times: placement is createdAt, the step we're on
+        // began at updatedAt. Completed middle steps have no recorded
+        // timestamp, and pending steps show their hint — never a guess.
+        const time = done
+          ? i === 0
+            ? placedTime
+            : null
+          : active
+            ? i === 0
+              ? placedTime
+              : currentTime
+            : null;
+
+        return (
+          <li
+            key={step.key}
+            aria-current={active ? "step" : undefined}
+            className="relative flex gap-4 pb-8 last:pb-0"
+          >
+            {!isLast && (
               <span
-                className={`h-2 w-2 rounded-full transition-colors duration-500 ${
-                  done
-                    ? "bg-primary"
-                    : active
-                      ? "bg-primary animate-pulse-ring"
-                      : terminal
-                        ? terminal.tone === "red"
-                          ? "bg-destructive/40"
-                          : "bg-warn/40"
-                        : "bg-muted"
-                }`}
+                aria-hidden="true"
+                className="absolute bottom-0 left-[19px] top-10 w-[2px] bg-border"
               />
-              <span
-                className={`hidden sm:block text-[8px] uppercase tracking-[0.08em] ${
-                  active ? "text-foreground font-bold" : "text-muted-foreground"
+            )}
+            <span
+              aria-hidden="true"
+              className={`z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-bold transition-colors duration-500 ${
+                done
+                  ? "bg-foreground text-background"
+                  : active
+                    ? "border-2 border-foreground text-foreground"
+                    : "border-2 border-border text-muted-foreground"
+              }`}
+            >
+              {done ? (
+                <svg
+                  viewBox="0 0 16 16"
+                  className="h-4 w-4"
+                  fill="currentColor"
+                  aria-hidden="true"
+                >
+                  <path d={CHECK_PATH} />
+                </svg>
+              ) : (
+                i + 1
+              )}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p
+                className={`text-sm font-semibold ${
+                  done || active ? "text-foreground" : "text-muted-foreground"
                 }`}
               >
-                {step.label.split(" ")[0]}
+                {step.label}
+              </p>
+              <span
+                className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                  done
+                    ? "bg-ok/15 text-ok"
+                    : active
+                      ? "bg-primary/15 text-primary"
+                      : "bg-muted text-muted-foreground"
+                }`}
+              >
+                {done ? "Completed" : active ? "In Progress" : "Pending"}
               </span>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {time ?? step.hint}
+              </p>
             </div>
-          );
-        })}
-      </div>
-
-      {!terminal && (
-        <p className="mt-2 text-[10px] text-muted-foreground">{ORDER_LIFECYCLE[Math.max(index, 0)].hint}</p>
-      )}
-    </div>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 

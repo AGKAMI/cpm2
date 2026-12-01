@@ -104,7 +104,7 @@ export function OrderPageClient({ orderId }: { orderId: string }) {
         </div>
         <div className="panel rounded-xl border border-border p-6 bg-background">
           <h3 className="text-sm font-semibold text-foreground mb-4">Status</h3>
-          <OrderProgress orderState={order.orderState} paymentState={order.paymentState} />
+          <OrderProgress orderState={order.orderState} paymentState={order.paymentState} createdAt={order.createdAt} updatedAt={order.updatedAt} />
           <div className="flex flex-col gap-2">
             <div className="flex items-baseline gap-2">
               <span className="text-xs text-muted-foreground">Order</span>

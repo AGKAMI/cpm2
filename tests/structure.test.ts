@@ -592,6 +592,28 @@ describe("mobile layout, eyebrow retirement and store gating", () => {
     assert.ok(!bell.includes("View all"), "the bell modal replaces the view-all page link");
   });
 
+  it("order tracking is the Uiverse vertical stepper on theme tokens", () => {
+    const progress = read("components/OrderProgress.tsx");
+    // Attribution for the adapted design must stay at the top of the file.
+    assert.ok(progress.includes("From Uiverse.io by PriyanshuGupta28"), "the Uiverse credit must be kept");
+    assert.ok(progress.includes("orange-newt-23"), "the credit must link the source element");
+    // The stepper's anatomy: numbered/check circles on a joining line,
+    // with the source's Completed / In Progress / Pending status pills.
+    assert.ok(progress.includes("M12.736 3.97"), "completed steps must carry the check mark");
+    assert.ok(progress.includes('"Completed"'), "completed steps must show the Completed pill");
+    assert.ok(progress.includes('"In Progress"'), "the active step must show the In Progress pill");
+    assert.ok(progress.includes('"Pending"'), "pending steps must show the Pending pill");
+    assert.ok(progress.includes("left-[19px]"), "steps must be joined by the vertical line");
+    // Restyled on theme tokens, never the source's fixed white/slate.
+    assert.ok(!progress.includes("#0f172a") && !progress.includes("#e2e8f0"), "the stepper must not hard-paint the source colours");
+    assert.ok(progress.includes("bg-foreground text-background"), "completed circles must resolve through theme tokens");
+    // Real state only: no wizard controls pretending to move an order.
+    assert.ok(!progress.includes("stepper-button") && !progress.includes(">Previous<"), "tracking must not fake Previous/Next controls");
+    const page = read("components/OrderPageClient.tsx");
+    assert.ok(page.includes("createdAt={order.createdAt}"), "the page must hand the stepper the order's real timestamps");
+    assert.ok(page.includes("updatedAt={order.updatedAt}"), "the current step's time must come from the order record");
+  });
+
   it("profile uses one padding source and its tabs always fit", () => {
     const profile = read("components/ProfileClient.tsx");
     // StoreShell's <main> already pads the page; sections padding again

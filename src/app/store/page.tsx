@@ -2,6 +2,7 @@ import { sweepExpiredReservationsThrottled } from "@/lib/store/jobs";
 import { Metadata } from "next";
 import { Suspense } from "react";
 import { StoreHub } from "@/components/StoreHub";
+import { ActivityCarousel } from "@/components/ActivityCarousel";
 import { StoreShell } from "@/components/StoreShell";
 import { StoreHomeSkeleton } from "@/components/skeleton";
 import { enrichProductsWithCovers, listCategories, listProducts } from "@/lib/store/products";
@@ -31,7 +32,7 @@ async function StoreContent() {
   void sweepExpiredReservationsThrottled();
 
   return (
-    <StoreShell>
+    <StoreShell headerStrip={<ActivityCarousel />}>
       <StoreHub products={products} categories={categories} />
     </StoreShell>
   );
@@ -39,7 +40,7 @@ async function StoreContent() {
 
 export default function StorePage() {
   return (
-    <Suspense fallback={<StoreShell><StoreHomeSkeleton /></StoreShell>}>
+    <Suspense fallback={<StoreShell headerStrip={<ActivityCarousel />}><StoreHomeSkeleton /></StoreShell>}>
       <StoreContent />
     </Suspense>
   );

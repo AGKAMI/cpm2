@@ -22,7 +22,6 @@ import { approxStarsForCents } from "@/lib/store/pricing";
 import { sectionForCategory, productImageFrameClass } from "@/lib/store/catalogue";
 import { Modal } from "@/components/ui/Modal";
 import { WalletHeader } from "@/components/WalletHeader";
-import { ActivityCarousel } from "@/components/ActivityCarousel";
 import { NewTag } from "@/components/NewTag";
 import { CoverArt } from "@/components/CoverArt";
 import { StarIcon } from "@/components/StarIcon";
@@ -347,9 +346,6 @@ export function StoreHub({ products, categories }: StoreHubData) {
       <main className="mx-auto w-full max-w-3xl px-4 pb-24">
       {/* ---------- identity + wallet header (restored) ---------- */}
       <WalletHeader />
-
-      {/* ---------- live activity (restored carousel; modal viewer) ---------- */}
-      <ActivityCarousel />
 
       {/* ---------- game picker ---------- */}
       <div className="mb-3 mt-8 flex items-center justify-between gap-3">

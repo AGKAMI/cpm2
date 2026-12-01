@@ -11,7 +11,12 @@ import {
 /** Home-page live activity strip: today's verified purchases as a
  *  horizontally scrolling carousel under the wallet header. Tapping a
  *  purchase (or View all) opens the activity modal — never a page.
- *  Renders nothing until there is something to show. */
+ *  Renders nothing until there is something to show.
+ *
+ *  Placement: this strip is ATTACHED to the shell's sticky header (the home
+ *  page hands it to StoreShell as `headerStrip`), directly under the brand
+ *  row — not a mid-page section. It therefore renders as one compact row:
+ *  the Live label, the scrolling purchase cards, then View all. */
 export function ActivityCarousel() {
   const [activities, setActivities] = useState<ActivityItem[]>([]);
   const [selected, setSelected] = useState<ActivityItem | null>(null);
@@ -56,7 +61,7 @@ export function ActivityCarousel() {
       if (el.scrollLeft + el.clientWidth >= el.scrollWidth - 12) {
         el.scrollTo({ left: 0, behavior: "smooth" });
       } else {
-        el.scrollBy({ left: 264, behavior: "smooth" });
+        el.scrollBy({ left: 220, behavior: "smooth" });
       }
     }, 4000);
     return () => clearInterval(t);
@@ -65,7 +70,7 @@ export function ActivityCarousel() {
   if (activities.length === 0) return null;
 
   const scrollBy = (dir: 1 | -1) =>
-    scrollRef.current?.scrollBy({ left: dir * 264, behavior: "smooth" });
+    scrollRef.current?.scrollBy({ left: dir * 220, behavior: "smooth" });
 
   const openModal = (item: ActivityItem | null) => {
     setSelected(item);
@@ -73,16 +78,50 @@ export function ActivityCarousel() {
   };
 
   return (
-    <section aria-label="Live activity" className="mt-6">
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <h2 className="flex items-center gap-2 text-base font-bold text-foreground">
+    <section aria-label="Live activity" className="mt-3 border-t border-border pt-2.5">
+      <div className="flex items-center gap-2 sm:gap-3">
+        <h2 className="flex shrink-0 items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-foreground">
           <span className="relative flex h-2.5 w-2.5" aria-hidden="true">
             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-ok opacity-60" />
             <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-ok" />
           </span>
           Live activity
         </h2>
-        <div className="flex items-center gap-2">
+
+        <div
+          ref={scrollRef}
+          onPointerDown={() => setPaused(true)}
+          onPointerUp={() => setPaused(false)}
+          onPointerLeave={() => setPaused(false)}
+          onMouseEnter={() => setPaused(true)}
+          onMouseLeave={() => setPaused(false)}
+          className="flex min-w-0 flex-1 snap-x snap-mandatory gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          {activities.map((item) => (
+            <button
+              key={`${item.createdAt}-${item.productName}-${item.customerName}`}
+              type="button"
+              onClick={() => openModal(item)}
+              aria-haspopup="dialog"
+              aria-label={`${item.customerName} bought ${item.productName}`}
+              className="w-[212px] shrink-0 snap-start rounded-xl border border-border bg-secondary px-3 py-2 text-left transition-colors hover:border-primary"
+            >
+              <span className="flex items-baseline justify-between gap-2">
+                <span className="truncate text-[13px] font-semibold text-foreground">
+                  {item.productName}
+                </span>
+                <span className="num shrink-0 text-xs font-bold text-primary">
+                  {formatPrice(item.amountCents, item.currency)}
+                </span>
+              </span>
+              <span className="mt-0.5 block truncate text-[11px] text-ink-soft">
+                {item.customerName} bought · {relativeActivityTime(item.createdAt)}
+              </span>
+            </button>
+          ))}
+        </div>
+
+        <div className="flex shrink-0 items-center gap-2">
           <button
             type="button"
             onClick={() => scrollBy(-1)}
@@ -112,39 +151,6 @@ export function ActivityCarousel() {
             View all
           </button>
         </div>
-      </div>
-
-      <div
-        ref={scrollRef}
-        onPointerDown={() => setPaused(true)}
-        onPointerUp={() => setPaused(false)}
-        onPointerLeave={() => setPaused(false)}
-        onMouseEnter={() => setPaused(true)}
-        onMouseLeave={() => setPaused(false)}
-        className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-      >
-        {activities.map((item) => (
-          <button
-            key={`${item.createdAt}-${item.productName}-${item.customerName}`}
-            type="button"
-            onClick={() => openModal(item)}
-            aria-haspopup="dialog"
-            aria-label={`${item.customerName} bought ${item.productName}`}
-            className="w-[248px] shrink-0 snap-start rounded-2xl border border-border bg-secondary p-3 text-left shadow-sm transition-colors hover:border-primary"
-          >
-            <span className="flex items-baseline justify-between gap-2">
-              <span className="truncate text-sm font-semibold text-foreground">
-                {item.productName}
-              </span>
-              <span className="num shrink-0 text-xs font-bold text-primary">
-                {formatPrice(item.amountCents, item.currency)}
-              </span>
-            </span>
-            <span className="mt-1 block truncate text-xs text-ink-soft">
-              {item.customerName} bought · {relativeActivityTime(item.createdAt)}
-            </span>
-          </button>
-        ))}
       </div>
 
       <ActivityModal

@@ -50,6 +50,10 @@ const ICON_MAP: Record<StoreTab, StoreIcon> = {
 interface StoreShellProps {
   children: ReactNode;
   dock?: ReactNode;
+  /** Optional band rendered INSIDE the sticky header, directly under the
+   *  brand row — attached to the header, so it stays with it on scroll.
+   *  Only the store home passes one (the live activity strip). */
+  headerStrip?: ReactNode;
 }
 
 // Last server-verified dock status for THIS tab session. Every store page
@@ -73,7 +77,7 @@ function cachedDockStatus(): { isAdmin: boolean; isOwner: boolean } | null {
   return typeof window !== "undefined" && shellHasMounted ? lastDockStatus : null;
 }
 
-export function StoreShell({ children, dock }: StoreShellProps) {
+export function StoreShell({ children, dock, headerStrip }: StoreShellProps) {
   const pathname = usePathname();
   const [isAdmin, setIsAdmin] = useState<boolean | null>(
     () => cachedDockStatus()?.isAdmin ?? null,
@@ -384,6 +388,7 @@ export function StoreShell({ children, dock }: StoreShellProps) {
               </button>
             </div>
             </div>
+            {headerStrip}
         </header>
         <main
           id="store-main"

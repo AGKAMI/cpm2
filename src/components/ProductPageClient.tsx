@@ -239,25 +239,37 @@ export function ProductPageClient({
                           </span>
                         )}
                         {product.isNew && (
-                          <span className="rounded-full px-3 py-1.5 border border-blue-500 bg-background text-foreground text-[10px] font-bold uppercase tracking-[0.15em]">
+                          <span
+                            className="metallic-pill"
+                            style={{ "--pill-hue": "#3b82f6" }}
+                          >
                             New
                           </span>
                         )}
                         {product.isSale && (
-                          <span className="rounded-full px-3 py-1.5 border border-red-500 bg-background text-foreground text-[10px] font-bold uppercase tracking-[0.15em]">
+                          <span
+                            className="metallic-pill"
+                            style={{ "--pill-hue": "#ef4444" }}
+                          >
                             Sale
                           </span>
                         )}
                         {product.isFeatured && (
-                          <span className="rounded-full px-3 py-1.5 border border-abs-gold bg-background text-foreground text-[10px] font-bold uppercase tracking-[0.15em]">
+                          <span
+                            className="metallic-pill"
+                            style={{ "--pill-hue": "#d4af4f" }}
+                          >
                             Featured
                           </span>
                         )}
                         {product.stockQuantity === 0 && (
-              <span className="rounded-full px-3 py-1.5 border border-destructive bg-background text-foreground text-[10px] font-bold uppercase tracking-[0.15em]">
-                Sold out
-              </span>
-            )}
+                          <span
+                            className="metallic-pill"
+                            style={{ "--pill-hue": "#ef4444" }}
+                          >
+                            Sold out
+                          </span>
+                        )}
           </div>
         </div>
       </section>

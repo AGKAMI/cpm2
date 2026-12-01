@@ -19,6 +19,7 @@ export function EftReviewClient() {
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<"pending" | "verified" | "all">("pending");
   const [busyIds, setBusyIds] = useState<Set<string>>(new Set());
+  const [advanceBusyIds, setAdvanceBusyIds] = useState<Set<string>>(new Set());
 
   // Rejection modal state
   const [rejectModal, setRejectModal] = useState(false);
@@ -150,6 +151,38 @@ export function EftReviewClient() {
         const next = new Set(prev);
         next.delete(evidenceOrderId ?? "");
         return next;
+      });
+    }
+  };
+
+  /** Advance an order one step forward through the order lifecycle. */
+  const NEXT_STATE: Record<string, { target: string; label: string }> = {
+    payment_confirmed: { target: "processing", label: "Mark as Preparing" },
+    processing: { target: "delivery_scheduled", label: "Schedule Delivery" },
+    delivery_scheduled: { target: "awaiting_delivery", label: "Mark as Ready for Delivery" },
+    awaiting_delivery: { target: "delivery_in_progress", label: "Mark as Delivering" },
+    delivery_in_progress: { target: "delivery_verified", label: "Mark as Delivered" },
+    delivery_verified: { target: "completed", label: "Mark as Completed" },
+  };
+
+  const handleAdvance = async (order: VantaOrder) => {
+    const next = NEXT_STATE[order.orderState];
+    if (!next) return;
+    setAdvanceBusyIds((prev) => new Set([...prev, order.id]));
+    try {
+      await vantaApi.advanceOrderState(order.id, next.target);
+      setOrders((curr) =>
+        curr.map((o) =>
+          o.id === order.id ? { ...o, orderState: next.target } : o,
+        ),
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Advance failed.");
+    } finally {
+      setAdvanceBusyIds((prev) => {
+        const nextSet = new Set(prev);
+        nextSet.delete(order.id);
+        return nextSet;
       });
     }
   };
@@ -430,6 +463,20 @@ function EftOrderCard({
           <span className="col-span-2 flex items-center justify-center gap-1 text-[10px] text-destructive">
             Payment rejected — stock released
           </span>
+        )}
+        {/* State advancement — one step forward through the order lifecycle */}
+        {NEXT_STATE[order.orderState] && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => handleAdvance(order)}
+            disabled={isBusy(order.id) || advanceBusyIds.has(order.id)}
+            className="w-full col-span-2"
+          >
+            {advanceBusyIds.has(order.id)
+              ? "Advancing…"
+              : NEXT_STATE[order.order_state]!.label}
+          </Button>
         )}
       </div>
 

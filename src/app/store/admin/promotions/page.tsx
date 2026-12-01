@@ -15,6 +15,7 @@ import { StoreShell } from "@/components/StoreShell";
 import { AdminPromotionsSkeleton } from "@/components/skeleton";
 import { PageHeading } from "@/components/PageHeading";
 import { Button } from "@/components/ui/Button";
+import { confirmAction } from "@/components/ui/ConfirmDialog";
 
 type Promotion = {
   id: number;
@@ -115,7 +116,7 @@ export default function AdminPromotionsPage() {
   }
 
   async function deletePromotion(id: number) {
-    if (!window.confirm("Delete this promotion?")) return;
+    if (!(await confirmAction("Delete this promotion?", { confirmLabel: "Delete", danger: true }))) return;
     try {
       const res = await fetch(`/api/store/admin/promotions?id=${id}`, {
         method: "DELETE",

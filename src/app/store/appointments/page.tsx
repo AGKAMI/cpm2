@@ -12,6 +12,7 @@ import { StoreShell } from "@/components/StoreShell";
 import { PageHeading } from "@/components/PageHeading";
 import { AppointmentsSkeleton } from "@/components/skeleton";
 import { Button } from "@/components/ui/Button";
+import { confirmAction } from "@/components/ui/ConfirmDialog";
 
 type Appointment = {
   id: string;
@@ -60,7 +61,7 @@ export default function AppointmentsPage() {
   }, []);
 
   async function confirmDelivery(appointmentId: string) {
-    if (!window.confirm("Confirm you received the vehicle?")) return;
+    if (!(await confirmAction("Confirm you received the vehicle?", { confirmLabel: "Confirm" }))) return;
     try {
       const res = await fetch(`/api/store/appointments/${appointmentId}/confirm`, {
         method: "POST",

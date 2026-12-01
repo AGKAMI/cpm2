@@ -12,6 +12,7 @@ import { StoreShell } from "@/components/StoreShell";
 import { PageHeading } from "@/components/PageHeading";
 import { AdminConfigSkeleton } from "@/components/skeleton";
 import { Button } from "@/components/ui/Button";
+import { confirmAction } from "@/components/ui/ConfirmDialog";
 import { Field, TextInput } from "@/components/ui/Field";
 
 type ConfigEntry = {
@@ -93,7 +94,7 @@ export default function ConfigPage() {
   }
 
   async function deleteConfig(key: string) {
-    if (!window.confirm(`Delete config key "${key}"?`)) return;
+    if (!(await confirmAction(`Delete config key "${key}"?`, { confirmLabel: "Delete", danger: true }))) return;
     try {
       const res = await fetch(`/api/store/admin/config/${key}`, {
         method: "DELETE",

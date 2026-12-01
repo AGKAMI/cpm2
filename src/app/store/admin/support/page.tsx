@@ -12,6 +12,7 @@ import { StoreShell } from "@/components/StoreShell";
 import { AdminSupportSkeleton } from "@/components/skeleton";
 import { PageHeading } from "@/components/PageHeading";
 import { Button } from "@/components/ui/Button";
+import { confirmAction } from "@/components/ui/ConfirmDialog";
 
 type Ticket = {
   id: string;
@@ -64,7 +65,7 @@ export default function AdminSupportPage() {
   }
 
   async function resolveTicket(ticketId: string) {
-    if (!window.confirm("Mark this ticket as resolved?")) return;
+    if (!(await confirmAction("Mark this ticket as resolved?", { confirmLabel: "Resolve" }))) return;
     try {
       const res = await fetch(`/api/store/admin/support/tickets/${ticketId}/resolve`, {
         method: "POST",

@@ -14,6 +14,7 @@ import { StoreShell } from "@/components/StoreShell";
 import { PageHeading } from "@/components/PageHeading";
 import { OwnerSkeleton } from "@/components/skeleton";
 import { Button } from "@/components/ui/Button";
+import { confirmAction } from "@/components/ui/ConfirmDialog";
 import { Field, TextInput } from "@/components/ui/Field";
 import { vantaApi, type VantaAdminRecord } from "@/lib/store/client";
 import { useToast } from "@/components/ui/Toaster";
@@ -123,7 +124,7 @@ export default function OwnerPage() {
   }
 
   async function handleRemove(telegramUserId: string) {
-    if (!window.confirm("Remove this admin?")) return;
+    if (!(await confirmAction("Remove this admin?", { confirmLabel: "Remove", danger: true }))) return;
     setSaving(true);
     try {
       await vantaApi.deleteAdmin(telegramUserId);

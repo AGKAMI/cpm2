@@ -1,0 +1,634 @@
+- generic [active] [ref=f53e1]:
+  - generic [ref=f53e2]:
+    - generic [ref=f53e3]:
+      - generic [ref=f53e5]:
+        - link [ref=f53e6] [cursor=pointer]:
+          - /url: /
+          - img "SVG Repo - Search, explore, edit and share open licensed SVG vectors" [ref=f53e8]
+        - generic [ref=f53e10]:
+          - generic [ref=f53e11]: CTRL + K
+          - img "Searching" [ref=f53e15]
+          - textbox "Search vectors and icons" [ref=f53e17]:
+            - /placeholder: Search for vectors and icons...
+        - list [ref=f53e18]:
+          - listitem [ref=f53e19] [cursor=pointer]:
+            - link "Vector Collections" [ref=f53e20]:
+              - /url: /collections/
+          - listitem [ref=f53e21] [cursor=pointer]:
+            - link "Saved Vectors" [ref=f53e22]:
+              - /url: /saved/
+      - generic [ref=f53e25]:
+        - generic [ref=f53e27]:
+          - link "Home" [ref=f53e28] [cursor=pointer]:
+            - /url: /
+          - link "Vectors" [ref=f53e33] [cursor=pointer]:
+            - /url: /collections/
+          - link "Archive" [ref=f53e38] [cursor=pointer]:
+            - /url: /vectors/archive/
+        - heading "Archive Vectors" [level=1] [ref=f53e39]
+        - paragraph [ref=f53e40]: Free Archive SVG Vectors and Icons. Archive icons and vector packs for Sketch, Figma, websites or apps. Browse 50 vector icons about Archive term.
+        - list [ref=f53e42]:
+          - listitem [ref=f53e43]:
+            - link "All Styles" [ref=f53e44] [cursor=pointer]:
+              - /url: /vectors/archive/
+              - text: All
+              - generic [ref=f53e45]: Styles
+          - listitem [ref=f53e46]:
+            - link "Monocolor Vectors Monocolor" [ref=f53e47] [cursor=pointer]:
+              - /url: /vectors/archive/monocolor/
+              - img "Monocolor Vectors" [ref=f53e48]
+              - generic [ref=f53e49]: Monocolor
+          - listitem [ref=f53e50]:
+            - link "Multicolor Vectors Multicolor" [ref=f53e51] [cursor=pointer]:
+              - /url: /vectors/archive/multicolor/
+              - img "Multicolor Vectors" [ref=f53e52]
+              - generic [ref=f53e53]: Multicolor
+          - listitem [ref=f53e54]:
+            - link "Duotone Vectors Duotone" [ref=f53e55] [cursor=pointer]:
+              - /url: /vectors/archive/duotone/
+              - img "Duotone Vectors" [ref=f53e56]
+              - generic [ref=f53e57]: Duotone
+          - listitem [ref=f53e58]:
+            - link "Outlined Vectors Outlined" [ref=f53e59] [cursor=pointer]:
+              - /url: /vectors/archive/outlined/
+              - img "Outlined Vectors" [ref=f53e60]
+              - generic [ref=f53e61]: Outlined
+          - listitem [ref=f53e62]:
+            - link "Filled Vectors Filled" [ref=f53e63] [cursor=pointer]:
+              - /url: /vectors/archive/filled/
+              - img "Filled Vectors" [ref=f53e64]
+              - generic [ref=f53e65]: Filled
+          - listitem [ref=f53e66]:
+            - link "Icon Vectors Icon" [ref=f53e67] [cursor=pointer]:
+              - /url: /vectors/archive/icon/
+              - img "Icon Vectors" [ref=f53e68]
+              - generic [ref=f53e69]: Icon
+          - listitem [ref=f53e70]:
+            - link "Glyph Vectors Glyph" [ref=f53e71] [cursor=pointer]:
+              - /url: /vectors/archive/glyph/
+              - img "Glyph Vectors" [ref=f53e72]
+              - generic [ref=f53e73]: Glyph
+          - listitem [ref=f53e74]:
+            - link "Rounded Vectors Rounded" [ref=f53e75] [cursor=pointer]:
+              - /url: /vectors/archive/rounded/
+              - img "Rounded Vectors" [ref=f53e76]
+              - generic [ref=f53e77]: Rounded
+          - listitem [ref=f53e78]:
+            - link "Sharp Vectors Sharp" [ref=f53e79] [cursor=pointer]:
+              - /url: /vectors/archive/sharp/
+              - img "Sharp Vectors" [ref=f53e80]
+              - generic [ref=f53e81]: Sharp
+        - button "Select icons" [ref=f53e84] [cursor=pointer]
+        - generic [ref=f53e85]:
+          - generic [ref=f53e86]:
+            - link [ref=f53e88] [cursor=pointer]:
+              - /url: /svg/541675/archive
+              - img "Archive SVG File" [ref=f53e89]
+            - generic [ref=f53e90]:
+              - button "Save Archive" [ref=f53e91] [cursor=pointer]
+              - button "Download Archive SVG" [ref=f53e94] [cursor=pointer]
+              - button "Use the collection of Archive" [ref=f53e97] [cursor=pointer]
+              - generic [ref=f53e100]: Archive SVG Icon
+          - generic [ref=f53e101]:
+            - link [ref=f53e103] [cursor=pointer]:
+              - /url: /svg/528849/archive
+              - img "Archive SVG File" [ref=f53e104]
+            - generic [ref=f53e105]:
+              - button "Save Archive" [ref=f53e106] [cursor=pointer]
+              - button "Download Archive SVG" [ref=f53e109] [cursor=pointer]
+              - button "Use the collection of Archive" [ref=f53e112] [cursor=pointer]
+              - generic [ref=f53e115]: Archive SVG Icon
+          - generic [ref=f53e116]:
+            - link [ref=f53e118] [cursor=pointer]:
+              - /url: /svg/527602/archive
+              - img "Archive SVG File" [ref=f53e119]
+            - generic [ref=f53e120]:
+              - button "Save Archive" [ref=f53e121] [cursor=pointer]
+              - button "Download Archive SVG" [ref=f53e124] [cursor=pointer]
+              - button "Use the collection of Archive" [ref=f53e127] [cursor=pointer]
+              - generic [ref=f53e130]: Archive SVG Icon
+          - generic [ref=f53e131]:
+            - link [ref=f53e133] [cursor=pointer]:
+              - /url: /svg/526474/archive
+              - img "Archive SVG File" [ref=f53e134]
+            - generic [ref=f53e135]:
+              - button "Save Archive" [ref=f53e136] [cursor=pointer]
+              - button "Download Archive SVG" [ref=f53e139] [cursor=pointer]
+              - button "Use the collection of Archive" [ref=f53e142] [cursor=pointer]
+              - generic [ref=f53e145]: Archive SVG Icon
+          - generic [ref=f53e146]:
+            - link [ref=f53e148] [cursor=pointer]:
+              - /url: /svg/525230/archive
+              - img "Archive SVG File" [ref=f53e149]
+            - generic [ref=f53e150]:
+              - button "Save Archive" [ref=f53e151] [cursor=pointer]
+              - button "Download Archive SVG" [ref=f53e154] [cursor=pointer]
+              - button "Use the collection of Archive" [ref=f53e157] [cursor=pointer]
+              - generic [ref=f53e160]: Archive SVG Icon
+          - generic [ref=f53e161]:
+            - link [ref=f53e163] [cursor=pointer]:
+              - /url: /svg/523982/archive
+              - img "Archive SVG File" [ref=f53e164]
+            - generic [ref=f53e165]:
+              - button "Save Archive" [ref=f53e166] [cursor=pointer]
+              - button "Download Archive SVG" [ref=f53e169] [cursor=pointer]
+              - button "Use the collection of Archive" [ref=f53e172] [cursor=pointer]
+              - generic [ref=f53e175]: Archive SVG Icon
+          - generic [ref=f53e176]:
+            - link [ref=f53e178] [cursor=pointer]:
+              - /url: /svg/522747/archive
+              - img "Archive SVG File" [ref=f53e179]
+            - generic [ref=f53e180]:
+              - button "Save Archive" [ref=f53e181] [cursor=pointer]
+              - button "Download Archive SVG" [ref=f53e184] [cursor=pointer]
+              - button "Use the collection of Archive" [ref=f53e187] [cursor=pointer]
+              - generic [ref=f53e190]: Archive SVG Icon
+          - generic [ref=f53e191]:
+            - link [ref=f53e193] [cursor=pointer]:
+              - /url: /svg/521458/archive
+              - img "Archive SVG File" [ref=f53e194]
+            - generic [ref=f53e195]:
+              - button "Save Archive" [ref=f53e196] [cursor=pointer]
+              - button "Download Archive SVG" [ref=f53e199] [cursor=pointer]
+              - button "Use the collection of Archive" [ref=f53e202] [cursor=pointer]
+              - generic [ref=f53e205]: Archive SVG Icon
+          - generic [ref=f53e206]:
+            - link [ref=f53e208] [cursor=pointer]:
+              - /url: /svg/521071/archive
+              - img "Archive SVG File" [ref=f53e209]
+            - generic [ref=f53e210]:
+              - button "Save Archive" [ref=f53e211] [cursor=pointer]
+              - button "Download Archive SVG" [ref=f53e214] [cursor=pointer]
+              - button "Use the collection of Archive" [ref=f53e217] [cursor=pointer]
+              - generic [ref=f53e220]: Archive SVG Icon
+          - generic [ref=f53e221]:
+            - link [ref=f53e223] [cursor=pointer]:
+              - /url: /svg/540133/archive-icon
+              - img "Archive Icon SVG File" [ref=f53e224]
+            - generic [ref=f53e225]:
+              - button "Save Archive Icon" [ref=f53e226] [cursor=pointer]
+              - button "Download Archive Icon SVG" [ref=f53e229] [cursor=pointer]
+              - button "Use the collection of Archive Icon" [ref=f53e232] [cursor=pointer]
+              - generic [ref=f53e235]: Archive Icon SVG Icon
+          - generic [ref=f53e236]:
+            - link [ref=f53e238] [cursor=pointer]:
+              - /url: /svg/536399/folder-archive
+              - img "Folder Archive SVG File" [ref=f53e239]
+            - generic [ref=f53e240]:
+              - button "Save Folder Archive" [ref=f53e241] [cursor=pointer]
+              - button "Download Folder Archive SVG" [ref=f53e244] [cursor=pointer]
+              - button "Use the collection of Folder Archive" [ref=f53e247] [cursor=pointer]
+              - generic [ref=f53e250]: Folder Archive SVG Icon
+          - generic [ref=f53e251]:
+            - link [ref=f53e253] [cursor=pointer]:
+              - /url: /svg/535143/archive-box
+              - img "Archive Box SVG File" [ref=f53e254]
+            - generic [ref=f53e255]:
+              - button "Save Archive Box" [ref=f53e256] [cursor=pointer]
+              - button "Download Archive Box SVG" [ref=f53e259] [cursor=pointer]
+              - button "Use the collection of Archive Box" [ref=f53e262] [cursor=pointer]
+              - generic [ref=f53e265]: Archive Box SVG Icon
+          - generic [ref=f53e266]:
+            - link [ref=f53e268] [cursor=pointer]:
+              - /url: /svg/528848/archive-up
+              - img "Archive Up SVG File" [ref=f53e269]
+            - generic [ref=f53e270]:
+              - button "Save Archive Up" [ref=f53e271] [cursor=pointer]
+              - button "Download Archive Up SVG" [ref=f53e274] [cursor=pointer]
+              - button "Use the collection of Archive Up" [ref=f53e277] [cursor=pointer]
+              - generic [ref=f53e280]: Archive Up SVG Icon
+          - generic [ref=f53e281]:
+            - link [ref=f53e283] [cursor=pointer]:
+              - /url: /svg/528847/archive-up-minimlistic
+              - img "Archive Up Minimlistic SVG File" [ref=f53e284]
+            - generic [ref=f53e285]:
+              - button "Save Archive Up Minimlistic" [ref=f53e286] [cursor=pointer]
+              - button "Download Archive Up Minimlistic SVG" [ref=f53e289] [cursor=pointer]
+              - button "Use the collection of Archive Up Minimlistic" [ref=f53e292] [cursor=pointer]
+              - generic [ref=f53e295]: Archive Up Minimlistic SVG Icon
+          - generic [ref=f53e296]:
+            - link [ref=f53e298] [cursor=pointer]:
+              - /url: /svg/528846/archive-down
+              - img "Archive Down SVG File" [ref=f53e299]
+            - generic [ref=f53e300]:
+              - button "Save Archive Down" [ref=f53e301] [cursor=pointer]
+              - button "Download Archive Down SVG" [ref=f53e304] [cursor=pointer]
+              - button "Use the collection of Archive Down" [ref=f53e307] [cursor=pointer]
+              - generic [ref=f53e310]: Archive Down SVG Icon
+          - generic [ref=f53e311]:
+            - link [ref=f53e313] [cursor=pointer]:
+              - /url: /svg/528845/archive-down-minimlistic
+              - img "Archive Down Minimlistic SVG File" [ref=f53e314]
+            - generic [ref=f53e315]:
+              - button "Save Archive Down Minimlistic" [ref=f53e316] [cursor=pointer]
+              - button "Download Archive Down Minimlistic SVG" [ref=f53e319] [cursor=pointer]
+              - button "Use the collection of Archive Down Minimlistic" [ref=f53e322] [cursor=pointer]
+              - generic [ref=f53e325]: Archive Down Minimlistic SVG Icon
+          - generic [ref=f53e326]:
+            - link [ref=f53e328] [cursor=pointer]:
+              - /url: /svg/528844/archive-minimalistic
+              - img "Archive Minimalistic SVG File" [ref=f53e329]
+            - generic [ref=f53e330]:
+              - button "Save Archive Minimalistic" [ref=f53e331] [cursor=pointer]
+              - button "Download Archive Minimalistic SVG" [ref=f53e334] [cursor=pointer]
+              - button "Use the collection of Archive Minimalistic" [ref=f53e337] [cursor=pointer]
+              - generic [ref=f53e340]: Archive Minimalistic SVG Icon
+          - generic [ref=f53e341]:
+            - link [ref=f53e343] [cursor=pointer]:
+              - /url: /svg/528843/archive-check
+              - img "Archive Check SVG File" [ref=f53e344]
+            - generic [ref=f53e345]:
+              - button "Save Archive Check" [ref=f53e346] [cursor=pointer]
+              - button "Download Archive Check SVG" [ref=f53e349] [cursor=pointer]
+              - button "Use the collection of Archive Check" [ref=f53e352] [cursor=pointer]
+              - generic [ref=f53e355]: Archive Check SVG Icon
+          - generic [ref=f53e356]:
+            - link [ref=f53e358] [cursor=pointer]:
+              - /url: /svg/527600/archive-up
+              - img "Archive Up SVG File" [ref=f53e359]
+            - generic [ref=f53e360]:
+              - button "Save Archive Up" [ref=f53e361] [cursor=pointer]
+              - button "Download Archive Up SVG" [ref=f53e364] [cursor=pointer]
+              - button "Use the collection of Archive Up" [ref=f53e367] [cursor=pointer]
+              - generic [ref=f53e370]: Archive Up SVG Icon
+          - generic [ref=f53e371]:
+            - link [ref=f53e373] [cursor=pointer]:
+              - /url: /svg/527599/archive-up-minimlistic
+              - img "Archive Up Minimlistic SVG File" [ref=f53e374]
+            - generic [ref=f53e375]:
+              - button "Save Archive Up Minimlistic" [ref=f53e376] [cursor=pointer]
+              - button "Download Archive Up Minimlistic SVG" [ref=f53e379] [cursor=pointer]
+              - button "Use the collection of Archive Up Minimlistic" [ref=f53e382] [cursor=pointer]
+              - generic [ref=f53e385]: Archive Up Minimlistic SVG Icon
+          - generic [ref=f53e386]:
+            - link [ref=f53e388] [cursor=pointer]:
+              - /url: /svg/527598/archive-down-minimlistic
+              - img "Archive Down Minimlistic SVG File" [ref=f53e389]
+            - generic [ref=f53e390]:
+              - button "Save Archive Down Minimlistic" [ref=f53e391] [cursor=pointer]
+              - button "Download Archive Down Minimlistic SVG" [ref=f53e394] [cursor=pointer]
+              - button "Use the collection of Archive Down Minimlistic" [ref=f53e397] [cursor=pointer]
+              - generic [ref=f53e400]: Archive Down Minimlistic SVG Icon
+          - generic [ref=f53e401]:
+            - link [ref=f53e403] [cursor=pointer]:
+              - /url: /svg/527597/archive-minimalistic
+              - img "Archive Minimalistic SVG File" [ref=f53e404]
+            - generic [ref=f53e405]:
+              - button "Save Archive Minimalistic" [ref=f53e406] [cursor=pointer]
+              - button "Download Archive Minimalistic SVG" [ref=f53e409] [cursor=pointer]
+              - button "Use the collection of Archive Minimalistic" [ref=f53e412] [cursor=pointer]
+              - generic [ref=f53e415]: Archive Minimalistic SVG Icon
+          - generic [ref=f53e416]:
+            - link [ref=f53e418] [cursor=pointer]:
+              - /url: /svg/527596/archive-down
+              - img "Archive Down SVG File" [ref=f53e419]
+            - generic [ref=f53e420]:
+              - button "Save Archive Down" [ref=f53e421] [cursor=pointer]
+              - button "Download Archive Down SVG" [ref=f53e424] [cursor=pointer]
+              - button "Use the collection of Archive Down" [ref=f53e427] [cursor=pointer]
+              - generic [ref=f53e430]: Archive Down SVG Icon
+          - generic [ref=f53e431]:
+            - link [ref=f53e433] [cursor=pointer]:
+              - /url: /svg/527593/archive-check
+              - img "Archive Check SVG File" [ref=f53e434]
+            - generic [ref=f53e435]:
+              - button "Save Archive Check" [ref=f53e436] [cursor=pointer]
+              - button "Download Archive Check SVG" [ref=f53e439] [cursor=pointer]
+              - button "Use the collection of Archive Check" [ref=f53e442] [cursor=pointer]
+              - generic [ref=f53e445]: Archive Check SVG Icon
+          - generic [ref=f53e446]:
+            - link [ref=f53e448] [cursor=pointer]:
+              - /url: /svg/526473/archive-up
+              - img "Archive Up SVG File" [ref=f53e449]
+            - generic [ref=f53e450]:
+              - button "Save Archive Up" [ref=f53e451] [cursor=pointer]
+              - button "Download Archive Up SVG" [ref=f53e454] [cursor=pointer]
+              - button "Use the collection of Archive Up" [ref=f53e457] [cursor=pointer]
+              - generic [ref=f53e460]: Archive Up SVG Icon
+          - generic [ref=f53e461]:
+            - link [ref=f53e463] [cursor=pointer]:
+              - /url: /svg/526471/archive-up-minimlistic
+              - img "Archive Up Minimlistic SVG File" [ref=f53e464]
+            - generic [ref=f53e465]:
+              - button "Save Archive Up Minimlistic" [ref=f53e466] [cursor=pointer]
+              - button "Download Archive Up Minimlistic SVG" [ref=f53e469] [cursor=pointer]
+              - button "Use the collection of Archive Up Minimlistic" [ref=f53e472] [cursor=pointer]
+              - generic [ref=f53e475]: Archive Up Minimlistic SVG Icon
+          - generic [ref=f53e476]:
+            - link [ref=f53e478] [cursor=pointer]:
+              - /url: /svg/526470/archive-minimalistic
+              - img "Archive Minimalistic SVG File" [ref=f53e479]
+            - generic [ref=f53e480]:
+              - button "Save Archive Minimalistic" [ref=f53e481] [cursor=pointer]
+              - button "Download Archive Minimalistic SVG" [ref=f53e484] [cursor=pointer]
+              - button "Use the collection of Archive Minimalistic" [ref=f53e487] [cursor=pointer]
+              - generic [ref=f53e490]: Archive Minimalistic SVG Icon
+          - generic [ref=f53e491]:
+            - link [ref=f53e493] [cursor=pointer]:
+              - /url: /svg/526469/archive-check
+              - img "Archive Check SVG File" [ref=f53e494]
+            - generic [ref=f53e495]:
+              - button "Save Archive Check" [ref=f53e496] [cursor=pointer]
+              - button "Download Archive Check SVG" [ref=f53e499] [cursor=pointer]
+              - button "Use the collection of Archive Check" [ref=f53e502] [cursor=pointer]
+              - generic [ref=f53e505]: Archive Check SVG Icon
+          - generic [ref=f53e506]:
+            - link [ref=f53e508] [cursor=pointer]:
+              - /url: /svg/526468/archive-down-minimlistic
+              - img "Archive Down Minimlistic SVG File" [ref=f53e509]
+            - generic [ref=f53e510]:
+              - button "Save Archive Down Minimlistic" [ref=f53e511] [cursor=pointer]
+              - button "Download Archive Down Minimlistic SVG" [ref=f53e514] [cursor=pointer]
+              - button "Use the collection of Archive Down Minimlistic" [ref=f53e517] [cursor=pointer]
+              - generic [ref=f53e520]: Archive Down Minimlistic SVG Icon
+          - generic [ref=f53e521]:
+            - link [ref=f53e523] [cursor=pointer]:
+              - /url: /svg/526467/archive-down
+              - img "Archive Down SVG File" [ref=f53e524]
+            - generic [ref=f53e525]:
+              - button "Save Archive Down" [ref=f53e526] [cursor=pointer]
+              - button "Download Archive Down SVG" [ref=f53e529] [cursor=pointer]
+              - button "Use the collection of Archive Down" [ref=f53e532] [cursor=pointer]
+              - generic [ref=f53e535]: Archive Down SVG Icon
+          - generic [ref=f53e536]:
+            - link [ref=f53e538] [cursor=pointer]:
+              - /url: /svg/525232/archive-up-minimlistic
+              - img "Archive Up Minimlistic SVG File" [ref=f53e539]
+            - generic [ref=f53e540]:
+              - button "Save Archive Up Minimlistic" [ref=f53e541] [cursor=pointer]
+              - button "Download Archive Up Minimlistic SVG" [ref=f53e544] [cursor=pointer]
+              - button "Use the collection of Archive Up Minimlistic" [ref=f53e547] [cursor=pointer]
+              - generic [ref=f53e550]: Archive Up Minimlistic SVG Icon
+          - generic [ref=f53e551]:
+            - link [ref=f53e553] [cursor=pointer]:
+              - /url: /svg/525231/archive-down-minimlistic
+              - img "Archive Down Minimlistic SVG File" [ref=f53e554]
+            - generic [ref=f53e555]:
+              - button "Save Archive Down Minimlistic" [ref=f53e556] [cursor=pointer]
+              - button "Download Archive Down Minimlistic SVG" [ref=f53e559] [cursor=pointer]
+              - button "Use the collection of Archive Down Minimlistic" [ref=f53e562] [cursor=pointer]
+              - generic [ref=f53e565]: Archive Down Minimlistic SVG Icon
+          - generic [ref=f53e566]:
+            - link [ref=f53e568] [cursor=pointer]:
+              - /url: /svg/525229/archive-minimalistic
+              - img "Archive Minimalistic SVG File" [ref=f53e569]
+            - generic [ref=f53e570]:
+              - button "Save Archive Minimalistic" [ref=f53e571] [cursor=pointer]
+              - button "Download Archive Minimalistic SVG" [ref=f53e574] [cursor=pointer]
+              - button "Use the collection of Archive Minimalistic" [ref=f53e577] [cursor=pointer]
+              - generic [ref=f53e580]: Archive Minimalistic SVG Icon
+          - generic [ref=f53e581]:
+            - link [ref=f53e583] [cursor=pointer]:
+              - /url: /svg/525228/archive-up
+              - img "Archive Up SVG File" [ref=f53e584]
+            - generic [ref=f53e585]:
+              - button "Save Archive Up" [ref=f53e586] [cursor=pointer]
+              - button "Download Archive Up SVG" [ref=f53e589] [cursor=pointer]
+              - button "Use the collection of Archive Up" [ref=f53e592] [cursor=pointer]
+              - generic [ref=f53e595]: Archive Up SVG Icon
+          - generic [ref=f53e596]:
+            - link [ref=f53e598] [cursor=pointer]:
+              - /url: /svg/525227/archive-down
+              - img "Archive Down SVG File" [ref=f53e599]
+            - generic [ref=f53e600]:
+              - button "Save Archive Down" [ref=f53e601] [cursor=pointer]
+              - button "Download Archive Down SVG" [ref=f53e604] [cursor=pointer]
+              - button "Use the collection of Archive Down" [ref=f53e607] [cursor=pointer]
+              - generic [ref=f53e610]: Archive Down SVG Icon
+          - generic [ref=f53e611]:
+            - link [ref=f53e613] [cursor=pointer]:
+              - /url: /svg/525225/archive-check
+              - img "Archive Check SVG File" [ref=f53e614]
+            - generic [ref=f53e615]:
+              - button "Save Archive Check" [ref=f53e616] [cursor=pointer]
+              - button "Download Archive Check SVG" [ref=f53e619] [cursor=pointer]
+              - button "Use the collection of Archive Check" [ref=f53e622] [cursor=pointer]
+              - generic [ref=f53e625]: Archive Check SVG Icon
+          - generic [ref=f53e626]:
+            - link [ref=f53e628] [cursor=pointer]:
+              - /url: /svg/523986/archive-up-minimlistic
+              - img "Archive Up Minimlistic SVG File" [ref=f53e629]
+            - generic [ref=f53e630]:
+              - button "Save Archive Up Minimlistic" [ref=f53e631] [cursor=pointer]
+              - button "Download Archive Up Minimlistic SVG" [ref=f53e634] [cursor=pointer]
+              - button "Use the collection of Archive Up Minimlistic" [ref=f53e637] [cursor=pointer]
+              - generic [ref=f53e640]: Archive Up Minimlistic SVG Icon
+          - generic [ref=f53e641]:
+            - link [ref=f53e643] [cursor=pointer]:
+              - /url: /svg/523985/archive-down
+              - img "Archive Down SVG File" [ref=f53e644]
+            - generic [ref=f53e645]:
+              - button "Save Archive Down" [ref=f53e646] [cursor=pointer]
+              - button "Download Archive Down SVG" [ref=f53e649] [cursor=pointer]
+              - button "Use the collection of Archive Down" [ref=f53e652] [cursor=pointer]
+              - generic [ref=f53e655]: Archive Down SVG Icon
+          - generic [ref=f53e656]:
+            - link [ref=f53e658] [cursor=pointer]:
+              - /url: /svg/523984/archive-minimalistic
+              - img "Archive Minimalistic SVG File" [ref=f53e659]
+            - generic [ref=f53e660]:
+              - button "Save Archive Minimalistic" [ref=f53e661] [cursor=pointer]
+              - button "Download Archive Minimalistic SVG" [ref=f53e664] [cursor=pointer]
+              - button "Use the collection of Archive Minimalistic" [ref=f53e667] [cursor=pointer]
+              - generic [ref=f53e670]: Archive Minimalistic SVG Icon
+          - generic [ref=f53e671]:
+            - link [ref=f53e673] [cursor=pointer]:
+              - /url: /svg/523983/archive-up
+              - img "Archive Up SVG File" [ref=f53e674]
+            - generic [ref=f53e675]:
+              - button "Save Archive Up" [ref=f53e676] [cursor=pointer]
+              - button "Download Archive Up SVG" [ref=f53e679] [cursor=pointer]
+              - button "Use the collection of Archive Up" [ref=f53e682] [cursor=pointer]
+              - generic [ref=f53e685]: Archive Up SVG Icon
+          - generic [ref=f53e686]:
+            - link [ref=f53e688] [cursor=pointer]:
+              - /url: /svg/523980/archive-check
+              - img "Archive Check SVG File" [ref=f53e689]
+            - generic [ref=f53e690]:
+              - button "Save Archive Check" [ref=f53e691] [cursor=pointer]
+              - button "Download Archive Check SVG" [ref=f53e694] [cursor=pointer]
+              - button "Use the collection of Archive Check" [ref=f53e697] [cursor=pointer]
+              - generic [ref=f53e700]: Archive Check SVG Icon
+          - generic [ref=f53e701]:
+            - link [ref=f53e703] [cursor=pointer]:
+              - /url: /svg/523979/archive-down-minimlistic
+              - img "Archive Down Minimlistic SVG File" [ref=f53e704]
+            - generic [ref=f53e705]:
+              - button "Save Archive Down Minimlistic" [ref=f53e706] [cursor=pointer]
+              - button "Download Archive Down Minimlistic SVG" [ref=f53e709] [cursor=pointer]
+              - button "Use the collection of Archive Down Minimlistic" [ref=f53e712] [cursor=pointer]
+              - generic [ref=f53e715]: Archive Down Minimlistic SVG Icon
+          - generic [ref=f53e716]:
+            - link [ref=f53e718] [cursor=pointer]:
+              - /url: /svg/522748/archive-minimalistic
+              - img "Archive Minimalistic SVG File" [ref=f53e719]
+            - generic [ref=f53e720]:
+              - button "Save Archive Minimalistic" [ref=f53e721] [cursor=pointer]
+              - button "Download Archive Minimalistic SVG" [ref=f53e724] [cursor=pointer]
+              - button "Use the collection of Archive Minimalistic" [ref=f53e727] [cursor=pointer]
+              - generic [ref=f53e730]: Archive Minimalistic SVG Icon
+          - generic [ref=f53e731]:
+            - link [ref=f53e733] [cursor=pointer]:
+              - /url: /svg/522745/archive-up-minimlistic
+              - img "Archive Up Minimlistic SVG File" [ref=f53e734]
+            - generic [ref=f53e735]:
+              - button "Save Archive Up Minimlistic" [ref=f53e736] [cursor=pointer]
+              - button "Download Archive Up Minimlistic SVG" [ref=f53e739] [cursor=pointer]
+              - button "Use the collection of Archive Up Minimlistic" [ref=f53e742] [cursor=pointer]
+              - generic [ref=f53e745]: Archive Up Minimlistic SVG Icon
+          - generic [ref=f53e746]:
+            - link [ref=f53e748] [cursor=pointer]:
+              - /url: /svg/522744/archive-down
+              - img "Archive Down SVG File" [ref=f53e749]
+            - generic [ref=f53e750]:
+              - button "Save Archive Down" [ref=f53e751] [cursor=pointer]
+              - button "Download Archive Down SVG" [ref=f53e754] [cursor=pointer]
+              - button "Use the collection of Archive Down" [ref=f53e757] [cursor=pointer]
+              - generic [ref=f53e760]: Archive Down SVG Icon
+          - generic [ref=f53e761]:
+            - link [ref=f53e763] [cursor=pointer]:
+              - /url: /svg/522743/archive-up
+              - img "Archive Up SVG File" [ref=f53e764]
+            - generic [ref=f53e765]:
+              - button "Save Archive Up" [ref=f53e766] [cursor=pointer]
+              - button "Download Archive Up SVG" [ref=f53e769] [cursor=pointer]
+              - button "Use the collection of Archive Up" [ref=f53e772] [cursor=pointer]
+              - generic [ref=f53e775]: Archive Up SVG Icon
+          - generic [ref=f53e776]:
+            - link [ref=f53e778] [cursor=pointer]:
+              - /url: /svg/522742/archive-down-minimlistic
+              - img "Archive Down Minimlistic SVG File" [ref=f53e779]
+            - generic [ref=f53e780]:
+              - button "Save Archive Down Minimlistic" [ref=f53e781] [cursor=pointer]
+              - button "Download Archive Down Minimlistic SVG" [ref=f53e784] [cursor=pointer]
+              - button "Use the collection of Archive Down Minimlistic" [ref=f53e787] [cursor=pointer]
+              - generic [ref=f53e790]: Archive Down Minimlistic SVG Icon
+          - generic [ref=f53e791]:
+            - link [ref=f53e793] [cursor=pointer]:
+              - /url: /svg/522737/archive-check
+              - img "Archive Check SVG File" [ref=f53e794]
+            - generic [ref=f53e795]:
+              - button "Save Archive Check" [ref=f53e796] [cursor=pointer]
+              - button "Download Archive Check SVG" [ref=f53e799] [cursor=pointer]
+              - button "Use the collection of Archive Check" [ref=f53e802] [cursor=pointer]
+              - generic [ref=f53e805]: Archive Check SVG Icon
+          - generic [ref=f53e806]:
+            - link [ref=f53e808] [cursor=pointer]:
+              - /url: /svg/521072/archive-1
+              - img "Archive (1) SVG File" [ref=f53e809]
+            - generic [ref=f53e810]:
+              - button "Save Archive (1)" [ref=f53e811] [cursor=pointer]
+              - button "Download Archive (1) SVG" [ref=f53e814] [cursor=pointer]
+              - button "Use the collection of Archive (1)" [ref=f53e817] [cursor=pointer]
+              - generic [ref=f53e820]: Archive (1) SVG Icon
+          - generic [ref=f53e821]:
+            - link [ref=f53e823] [cursor=pointer]:
+              - /url: /svg/514756/archive-reader-ao3
+              - img "Archive Reader Ao3 SVG File" [ref=f53e824]
+            - generic [ref=f53e825]:
+              - button "Save Archive Reader Ao3" [ref=f53e826] [cursor=pointer]
+              - button "Download Archive Reader Ao3 SVG" [ref=f53e829] [cursor=pointer]
+              - button "Use the collection of Archive Reader Ao3" [ref=f53e832] [cursor=pointer]
+              - generic [ref=f53e835]: Archive Reader Ao3 SVG Icon
+        - generic [ref=f53e837]:
+          - generic [ref=f53e841]: Page 1
+          - link "Next Page" [ref=f53e844] [cursor=pointer]:
+            - /url: /vectors/archive/2
+        - code [ref=f53e847]: "Search time: 0.0027 seconds"
+        - heading "Related Collections" [level=2]
+      - contentinfo [ref=f53e848]:
+        - heading "Website Content" [level=3]
+        - generic [ref=f53e849]:
+          - generic [ref=f53e850]:
+            - generic [ref=f53e851]:
+              - link [ref=f53e852] [cursor=pointer]:
+                - /url: /
+                - img "SVG Repo - Search, explore, edit and share open licensed SVG vectors" [ref=f53e854]
+              - paragraph [ref=f53e855]: Search, explore, edit and share open-licensed SVG vectors
+              - generic [ref=f53e856]:
+                - link [ref=f53e857] [cursor=pointer]:
+                  - /url: https://twitter.com/svgrepo
+                  - img "SVG Repo Twitter" [ref=f53e858]
+                - link [ref=f53e859] [cursor=pointer]:
+                  - /url: https://instagram.com/svgrepo
+                  - img "SVG Repo Instagram" [ref=f53e860]
+                - link [ref=f53e861] [cursor=pointer]:
+                  - /url: https://dribbble.com/svgrepo
+                  - img "SVG Repo Dribbble" [ref=f53e862]
+                - link [ref=f53e863] [cursor=pointer]:
+                  - /url: https://producthunt.com/products/svgrepo
+                  - img "SVG Repo ProductHunt" [ref=f53e864]
+            - generic [ref=f53e866]:
+              - heading "Free Vectors" [level=4] [ref=f53e867]
+              - list [ref=f53e868]:
+                - listitem [ref=f53e869]:
+                  - link "Monocolor Vectors" [ref=f53e870] [cursor=pointer]:
+                    - /url: /collections/monocolor/
+                - listitem [ref=f53e871]:
+                  - link "Multicolor Vectors" [ref=f53e872] [cursor=pointer]:
+                    - /url: /collections/multicolor/
+                - listitem [ref=f53e873]:
+                  - link "Filled Vectors" [ref=f53e874] [cursor=pointer]:
+                    - /url: /collections/filled/
+                - listitem [ref=f53e875]:
+                  - link "Outlined Vectors" [ref=f53e876] [cursor=pointer]:
+                    - /url: /collections/outlined/
+                - listitem [ref=f53e877]:
+                  - link "Icon Vectors" [ref=f53e878] [cursor=pointer]:
+                    - /url: /collections/icon/
+            - generic [ref=f53e879]:
+              - heading "Other Collections" [level=4] [ref=f53e880]
+              - list [ref=f53e881]:
+                - listitem [ref=f53e882]:
+                  - link "Glyphs Vectors" [ref=f53e883] [cursor=pointer]:
+                    - /url: /collections/icon/
+                - listitem [ref=f53e884]:
+                  - link "Circular Vectors" [ref=f53e885] [cursor=pointer]:
+                    - /url: /collections/circular/
+                - listitem [ref=f53e886]:
+                  - link "Duotone Vectors" [ref=f53e887] [cursor=pointer]:
+                    - /url: /collections/duotone/
+                - listitem [ref=f53e888]:
+                  - link "Flat Vectors" [ref=f53e889] [cursor=pointer]:
+                    - /url: /collections/flat/
+                - listitem [ref=f53e890]:
+                  - link "Submit Assets" [ref=f53e891] [cursor=pointer]:
+                    - /url: https://upload.svgrepo.com
+            - generic [ref=f53e892]:
+              - heading "Developers / Designers" [level=4] [ref=f53e893]
+              - list [ref=f53e894]:
+                - listitem [ref=f53e895]:
+                  - link "SVG Repo tools" [ref=f53e896] [cursor=pointer]:
+                    - /url: /addons/
+                - listitem [ref=f53e897]:
+                  - link "Free Tools" [ref=f53e898] [cursor=pointer]:
+                    - /url: /tools/
+                - listitem [ref=f53e899]:
+                  - link "MCP for AI agents" [ref=f53e900] [cursor=pointer]:
+                    - /url: /mcp/
+                - listitem [ref=f53e901]:
+                  - link "Icon API" [ref=f53e902] [cursor=pointer]:
+                    - /url: https://www.svgapi.com
+                - listitem [ref=f53e903]:
+                  - link "Font Repo" [ref=f53e904] [cursor=pointer]:
+                    - /url: https://www.fontrepo.com
+                - listitem [ref=f53e905]:
+                  - link "SVG Find" [ref=f53e906] [cursor=pointer]:
+                    - /url: https://svgfind.com
+          - generic [ref=f53e907]:
+            - generic [ref=f53e908]: © 2026 · SVG Repo LLC
+            - generic [ref=f53e909]:
+              - link "Terms of Use" [ref=f53e910] [cursor=pointer]:
+                - /url: /page/terms-of-use/
+              - link "Privacy Policy" [ref=f53e911] [cursor=pointer]:
+                - /url: /page/privacy-policy/
+              - link "Licensing" [ref=f53e912] [cursor=pointer]:
+                - /url: /page/licensing/
+              - link "AI agents" [ref=f53e913] [cursor=pointer]:
+                - /url: /page/ai-agents/
+              - link "Contact" [ref=f53e914] [cursor=pointer]:
+                - /url: /page/contact/
+    - generic [ref=f53e915]:
+      - generic "Hide for 10 minutes" [ref=f53e916] [cursor=pointer]
+      - insertion [ref=f53e922]
+  - alert [ref=f53e923]

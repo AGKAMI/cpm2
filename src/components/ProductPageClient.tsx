@@ -56,10 +56,8 @@ function promoAwarePrice(product: VantaProduct): number {
 
 export function ProductPageClient({
   productId,
-  storeStats,
 }: {
   productId: string;
-  storeStats?: { soldCount: number; activeListings: number; totalStock: number } | null;
 }) {
 
   const [product, setProduct] = useState<VantaProduct | null>(null);
@@ -241,25 +239,37 @@ export function ProductPageClient({
                           </span>
                         )}
                         {product.isNew && (
-                          <span className="rounded-full px-3 py-1.5 border border-blue-500 bg-background text-foreground text-[10px] font-bold uppercase tracking-[0.15em]">
+                          <span
+                            className="metallic-pill"
+                            style={{ ["--pill-hue" as string]: "#3b82f6" }}
+                          >
                             New
                           </span>
                         )}
                         {product.isSale && (
-                          <span className="rounded-full px-3 py-1.5 border border-red-500 bg-background text-foreground text-[10px] font-bold uppercase tracking-[0.15em]">
+                          <span
+                            className="metallic-pill"
+                            style={{ ["--pill-hue" as string]: "#ef4444" }}
+                          >
                             Sale
                           </span>
                         )}
                         {product.isFeatured && (
-                          <span className="rounded-full px-3 py-1.5 border border-abs-gold bg-background text-foreground text-[10px] font-bold uppercase tracking-[0.15em]">
+                          <span
+                            className="metallic-pill"
+                            style={{ ["--pill-hue" as string]: "#d4af4f" }}
+                          >
                             Featured
                           </span>
                         )}
                         {product.stockQuantity === 0 && (
-              <span className="rounded-full px-3 py-1.5 border border-destructive bg-background text-foreground text-[10px] font-bold uppercase tracking-[0.15em]">
-                Sold out
-              </span>
-            )}
+                          <span
+                            className="metallic-pill"
+                            style={{ ["--pill-hue" as string]: "#ef4444" }}
+                          >
+                            Sold out
+                          </span>
+                        )}
           </div>
         </div>
       </section>
@@ -420,27 +430,6 @@ export function ProductPageClient({
 
           {/* Account-management warning — only for credential-delivered stock */}
           {product?.kind === "account" ? <AccountNotice /> : null}
-
-          {/* Store statistics — real counts, computed server-side */}
-          {storeStats ? (
-            <section className="mt-6 grid grid-cols-3 gap-2">
-              {[
-                { label: "Sold", value: storeStats.soldCount },
-                { label: "Listings", value: storeStats.activeListings },
-                { label: "In stock", value: storeStats.totalStock },
-              ].map((stat) => (
-                <div
-                  key={stat.label}
-                  className="rounded-xl border border-border bg-background py-3 text-center"
-                >
-                  <p className="text-lg font-bold text-foreground">
-                    {stat.value.toLocaleString("en-ZA")}
-                  </p>
-                  <p className="text-[11px] text-ink-soft">{stat.label}</p>
-                </div>
-              ))}
-            </section>
-          ) : null}
 
           {/* Loyalty — derived from real Stars spend; the threshold unlocks lifetime free */}
           {loyaltyStars !== null ? (

@@ -1,0 +1,11 @@
+[    1051ms] [LOG] [Telegram.WebView] > postEvent web_app_set_header_color {color_key: bg_color} @ https://telegram.org/js/telegram-web-app.js:135
+[    1052ms] [LOG] [Telegram.WebView] > postEvent web_app_set_bottom_bar_color {color: #ffffff} @ https://telegram.org/js/telegram-web-app.js:135
+[    1052ms] [LOG] [Telegram.WebView] > postEvent web_app_request_theme  @ https://telegram.org/js/telegram-web-app.js:135
+[    1052ms] [LOG] [Telegram.WebView] > postEvent web_app_request_viewport  @ https://telegram.org/js/telegram-web-app.js:135
+[    1052ms] [LOG] [Telegram.WebView] > postEvent web_app_request_safe_area  @ https://telegram.org/js/telegram-web-app.js:135
+[    1053ms] [LOG] [Telegram.WebView] > postEvent web_app_request_content_safe_area  @ https://telegram.org/js/telegram-web-app.js:135
+[    1087ms] [LOG] [Telegram.WebView] > postEvent web_app_ready  @ https://telegram.org/js/telegram-web-app.js:135
+[    1087ms] [LOG] [Telegram.WebView] > postEvent web_app_expand  @ https://telegram.org/js/telegram-web-app.js:135
+[    1768ms] [ERROR] Failed to load resource: the server responded with a status of 404 () @ https://cpm2-bay.vercel.app/fleet-card-icon.png:1
+[    2545ms] [ERROR] Failed to load resource: the server responded with a status of 401 () @ https://cpm2-bay.vercel.app/api/auth/owner:1
+[    2867ms] [ERROR] Failed to load resource: the server responded with a status of 401 () @ https://cpm2-bay.vercel.app/api/auth/owner:1

@@ -381,7 +381,7 @@ export const CAR_CATALOG: CarEntry[] = [
   { code: 183, name: "FORD MUSTANG HOONICORN V2 (KEN BLOCK)", game: "cpm2" },
   { code: 184, name: "MITSUBISHI ECLIPSE GSX", game: "cpm2" },
   { code: 185, name: "CHEVROLET IMPALA (1967)", game: "cpm2" },
-  { code: 186, name: "FORD EXPLORER V SUV", game: "cpm2" },
+  { code: 186, name: "CHEVROLET ASTRO VAN", game: "cpm2" },
   { code: 188, name: "PORSCHE 911 GT3 RS (992)", game: "cpm2" },
   { code: 189, name: "FORD F-150 RAPTOR (2021)", game: "cpm2" },
   { code: 190, name: "PEUGEOT 406 (TAXI MOVIE EDITION)", game: "cpm2" },

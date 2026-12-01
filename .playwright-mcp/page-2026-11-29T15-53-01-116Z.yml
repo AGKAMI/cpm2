@@ -1,0 +1,31 @@
+- generic [active] [ref=f1e1]:
+  - generic [ref=f1e2]:
+    - link "Skip to content" [ref=f1e3] [cursor=pointer]:
+      - /url: "#main"
+    - main [ref=f1e4]:
+      - generic [ref=f1e5]:
+        - generic [ref=f1e6]:
+          - heading "CPM" [level=1] [ref=f1e7]
+          - generic [ref=f1e8]: choose your app
+        - generic [ref=f1e9]:
+          - link "Open Fleet Ledger" [ref=f1e10] [cursor=pointer]:
+            - /url: /fleet/cpm2
+            - generic [ref=f1e13]:
+              - generic [ref=f1e16]: Fleet Ledger
+              - generic [ref=f1e17]: CPM1 • CPM2 accounts • balances • garage
+              - paragraph [ref=f1e18]: Track every account, every balance, every car. Two games, two registers.
+              - generic [ref=f1e19]:
+                - text: Open register
+                - generic [aria-hidden] [ref=f1e20]: →
+          - link "Open VANTA Garage" [ref=f1e21] [cursor=pointer]:
+            - /url: /store
+            - generic [ref=f1e24]:
+              - generic [ref=f1e27]: VANTA Garage
+              - generic [ref=f1e28]: real cars • real ZAR • Telegram Mini App
+              - paragraph [ref=f1e29]: Premium vehicle storefront. Buy cars in-game, pay ZAR via EFT or PayFast.
+              - generic [ref=f1e30]:
+                - text: Open store
+                - generic [aria-hidden] [ref=f1e31]: →
+        - paragraph [ref=f1e33]: CPM2 · Fleet Ledger + VANTA Garage
+    - contentinfo [ref=f1e34]
+  - alert [ref=f1e36]

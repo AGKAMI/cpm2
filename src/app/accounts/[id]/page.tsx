@@ -449,7 +449,10 @@ export default function AccountPage() {
                   const ext = img.imageUrl.split(".").pop() ?? "jpg";
                   const name = `account-${id}-image-${index + 1}.${ext}`;
                   downloadImage(img.imageUrl, name)
-                    .then(() => toast.success("Downloaded", `Image ${index + 1} saved to your device.`))
+                    .then((result) => {
+                      if (result === "cancelled") return;
+                      toast.success("Saved", `Image ${index + 1} saved to your device.`);
+                    })
                     .catch(() => toast.error("Download failed", "Could not save that image."));
                 }}
                 className="absolute bottom-2 left-2 grid place-items-center p-1 hover:bg-ink hover:text-background transition-colors"

@@ -12,6 +12,7 @@ import { StoreShell } from "@/components/StoreShell";
 import { WishlistSkeleton } from "@/components/skeleton";
 import { PageHeading } from "@/components/PageHeading";
 import { Button } from "@/components/ui/Button";
+import { confirmAction } from "@/components/ui/ConfirmDialog";
 import { formatPrice } from "@/lib/store/client";
 
 type WishlistItem = {
@@ -64,7 +65,7 @@ export default function WishlistPage() {
   }, []);
 
   async function removeFromWishlist(productId: number) {
-    if (!window.confirm("Remove this vehicle from your wishlist?")) return;
+    if (!(await confirmAction("Remove this vehicle from your wishlist?", { confirmLabel: "Remove", danger: true }))) return;
     try {
       const res = await fetch(`/api/store/wishlist/${productId}`, {
         method: "DELETE",

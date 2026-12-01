@@ -13,6 +13,7 @@ import { Home, List, ShoppingCart } from "lucide-react";
 
 import { NotificationBell } from "@/components/NotificationBell";
 import { CartModal } from "@/components/CartModal";
+import { ConfirmHost } from "@/components/ui/ConfirmDialog";
 import { cartCountLocal, subscribeCart } from "@/lib/store/cart-client";
 import { FleetProvider } from "@/components/FleetProvider";
 import { vantaApi } from "@/lib/store/client";
@@ -403,6 +404,7 @@ export function StoreShell({ children, dock }: StoreShellProps) {
         }))}
       />
       <CartModal open={cartOpen} onClose={() => setCartOpen(false)} />
+      <ConfirmHost />
     </div>
   );
 }

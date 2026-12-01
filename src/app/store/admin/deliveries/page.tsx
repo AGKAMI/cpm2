@@ -12,6 +12,7 @@ import { StoreShell } from "@/components/StoreShell";
 import { AdminDeliveriesSkeleton } from "@/components/skeleton";
 import { PageHeading } from "@/components/PageHeading";
 import { Button } from "@/components/ui/Button";
+import { confirmAction } from "@/components/ui/ConfirmDialog";
 
 type AdminAppointment = {
   id: string;
@@ -53,7 +54,7 @@ export default function AdminDeliveriesPage() {
   }, []);
 
   async function verifyDelivery(appointmentId: string) {
-    if (!window.confirm("Mark this delivery as verified?")) return;
+    if (!(await confirmAction("Mark this delivery as verified?", { confirmLabel: "Verify" }))) return;
     try {
       const res = await fetch(`/api/store/admin/appointments/${appointmentId}/verify`, {
         method: "POST",

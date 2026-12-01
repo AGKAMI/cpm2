@@ -514,6 +514,29 @@ describe("mobile layout, eyebrow retirement and store gating", () => {
     }
   });
 
+  it("destructive actions confirm in-app, never via window.confirm", () => {
+    // window.confirm() is not implemented inside the Telegram WebView —
+    // it silently answers "no", so every confirm-gated admin action
+    // (product delete/hide, promotion delete, admin removal...) appeared
+    // to do nothing in the app. Confirmations must go through the
+    // in-app dialog, hosted once by the shell every store page renders.
+    const appPages = walk(appDir).filter((f) => f.endsWith(".tsx"));
+    for (const file of appPages) {
+      assert.ok(
+        !readFileSync(file, "utf8").includes("window.confirm"),
+        `${file} must use confirmAction, not window.confirm`,
+      );
+    }
+    const shell = read("components/StoreShell.tsx");
+    assert.ok(shell.includes("<ConfirmHost />"), "the shell must host the confirm dialog");
+    const dialog = read("components/ui/ConfirmDialog.tsx");
+    assert.ok(dialog.includes("export function confirmAction"), "a promise-based confirm must exist");
+    assert.ok(dialog.includes("export function ConfirmHost"), "the dialog host must exist");
+    const admin = read("app/store/admin/page.tsx");
+    assert.ok(admin.includes('confirmAction(`Permanently delete') || admin.includes('Permanently delete "${p.name}"?'), "permanent delete must confirm in-app");
+    assert.ok(admin.includes('confirmLabel: "Delete", danger: true'), "permanent delete must confirm as a destructive action");
+  });
+
   it("the dock remembers verified admin/owner status across page switches", () => {
     const shell = read("components/StoreShell.tsx");
     // Every page remounts StoreShell; without the session cache the dock

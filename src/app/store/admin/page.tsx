@@ -20,6 +20,7 @@ import { clientInitData } from "@/lib/client-initdata";
 import { StoreShell } from "@/components/StoreShell";
 import { PageHeading } from "@/components/PageHeading";
 import { Button } from "@/components/ui/Button";
+import { confirmAction } from "@/components/ui/ConfirmDialog";
 import { Field, TextInput } from "@/components/ui/Field";
 import { Toast } from "@/components/ui/Toast";
 import { useToast } from "@/components/ui/Toaster";
@@ -773,7 +774,7 @@ export default function AdminPage() {
     };
 
     const handlePromotionDelete = async (id: number) => {
-      if (!window.confirm(`Delete this promotion?`)) return;
+      if (!(await confirmAction("Delete this promotion?", { confirmLabel: "Delete", danger: true }))) return;
       setError(null);
       try {
         await vantaApi.deletePromotion(id);
@@ -789,9 +790,10 @@ export default function AdminPage() {
     // permanent delete lives next to it (handleProductPermanentDelete).
     const handleProductDelete = async (id: number) => {
       if (
-        !window.confirm(
+        !(await confirmAction(
           "Hide this product? It will be unpublished and marked out of stock. Order history is kept; re-publish it any time from this list.",
-        )
+          { confirmLabel: "Hide" },
+        ))
       )
         return;
       setError(null);
@@ -809,9 +811,10 @@ export default function AdminPage() {
     // product — those can only be hidden, and the error says so plainly.
     const handleProductPermanentDelete = async (p: VantaProduct) => {
       if (
-        !window.confirm(
+        !(await confirmAction(
           `Permanently delete "${p.name}"? This cannot be undone. If any order references it, the delete will be refused and you can hide it instead.`,
-        )
+          { confirmLabel: "Delete", danger: true },
+        ))
       )
         return;
       setError(null);

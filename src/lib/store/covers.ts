@@ -55,7 +55,9 @@
  *                  reflections, photorealistic in-game render"
  */
 
-/** One collage panel: an image path, or a nested 2×2 collage of images. */
+/** One collage panel: an image path, or the images of the options inside
+ *  it. CoverArt flattens panels to leaf images in one even grid, so every
+ *  cutout on the tile is the same size. */
 export type CoverPanel = string | string[];
 
 export type GameKey = "cpm1" | "cpm2";

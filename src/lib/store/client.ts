@@ -348,6 +348,9 @@ export type VantaProduct = {
   description: string;
   basePriceCents: number;
   discountPercent: number;             // 0-90; sale price = base * (100 - discount) / 100
+  /** ISO end of the discount window; expired discounts already read as
+   *  discountPercent 0 — this is the operator's chosen end time. */
+  discountExpiresAt?: string | null;
   currency: string;
   stockQuantity: number;
   availabilityState: string;

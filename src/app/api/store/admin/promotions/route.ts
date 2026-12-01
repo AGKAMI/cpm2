@@ -33,8 +33,10 @@ const promotionSchema = z.object({
   accentColor: z.string().default("#d4af4f"),
   imageUrl: z.string().url().optional(),
   isActive: z.boolean().default(true),
-  startDate: z.string().optional(),
-  endDate: z.string().optional(),
+  // Run window. Explicit null clears a date set earlier (the admin forms
+  // send null for an emptied field); omitting leaves it alone on PUT.
+  startDate: z.string().nullish(),
+  endDate: z.string().nullish(),
   sortOrder: z.coerce.number().int().default(0),
   // Which catalogue the promotion belongs to; null = both games.
   game: z.enum(["cpm1", "cpm2"]).nullable().optional().transform((v) => v ?? null),
@@ -50,6 +52,27 @@ const promotionSchema = z.object({
  * filters the picker, but API writes also come from bots/scripts — without
  * this check a CPM2 product could be promoted into the CPM1 catalogue.
  */
+/** A window that ends before it starts can never go live — reject it at
+ *  write time instead of letting the operator wonder why nothing shows. */
+function invalidSchedule(
+  startDate: string | null | undefined,
+  endDate: string | null | undefined,
+) {
+  if (!startDate || !endDate) return null;
+  const start = Date.parse(startDate);
+  const end = Date.parse(endDate);
+  if (Number.isNaN(start) || Number.isNaN(end) || end > start) return null;
+  return fail({
+    status: 400,
+    body: {
+      error: {
+        code: "bad_schedule",
+        message: "The promotion's end time must be after its start time.",
+      },
+    },
+  });
+}
+
 async function invalidAttachment(
   game: "cpm1" | "cpm2" | null | undefined,
   productId: number | null | undefined,
@@ -94,6 +117,8 @@ export async function POST(request: Request) {
   try {
     await requireStoreAdmin(request);
     const body = promotionSchema.parse(await readJson(request));
+    const badSchedule = invalidSchedule(body.startDate, body.endDate);
+    if (badSchedule) return badSchedule;
     const badAttachment = await invalidAttachment(body.game, body.productId);
     if (badAttachment) return badAttachment;
     const input: PromotionInput = {
@@ -131,6 +156,14 @@ export async function PUT(request: Request) {
       return fail({ status: 400, body: { error: { code: "missing_id", message: "Promotion id required." } } });
     }
     const body = parseProvidedFields(promotionSchema, await readJson(request));
+    if (body.startDate !== undefined || body.endDate !== undefined) {
+      const existing = await getPromotion(Number(id));
+      const badSchedule = invalidSchedule(
+        body.startDate !== undefined ? body.startDate : (existing?.startDate ?? undefined),
+        body.endDate !== undefined ? body.endDate : (existing?.endDate ?? undefined),
+      );
+      if (badSchedule) return badSchedule;
+    }
     if (body.game !== undefined || body.productId !== undefined) {
       const existing = await getPromotion(Number(id));
       const badAttachment = await invalidAttachment(

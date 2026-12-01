@@ -238,6 +238,56 @@ describe("vanta · effective price", () => {
   });
 });
 
+describe("vanta · time-boxed product discounts", () => {
+  const past = new Date(Date.now() - 60_000).toISOString();
+  const future = new Date(Date.now() + 60_000).toISOString();
+
+  it("an expired discount no longer discounts anything", async () => {
+    const { liveDiscountPercent, discountExpired, hasDiscount } = await import(
+      "../src/lib/store/pricing.ts"
+    );
+    const product = { basePriceCents: 100000, discountPercent: 20, discountExpiresAt: past };
+    assert.equal(discountExpired(product), true);
+    assert.equal(liveDiscountPercent(product), 0);
+    assert.equal(hasDiscount(product), false);
+    assert.equal(effectiveUnitPriceCents(product, null), 100000);
+    // A live promotion still applies on top of the restored full price.
+    assert.equal(effectiveUnitPriceCents(product, { discountPercent: 50 }), 50000);
+  });
+
+  it("a discount inside its window still applies", async () => {
+    const { liveDiscountPercent, hasDiscount } = await import("../src/lib/store/pricing.ts");
+    const product = { basePriceCents: 100000, discountPercent: 20, discountExpiresAt: future };
+    assert.equal(liveDiscountPercent(product), 20);
+    assert.equal(hasDiscount(product), true);
+    assert.equal(effectiveUnitPriceCents(product, null), 80000);
+    const open = { basePriceCents: 100000, discountPercent: 20, discountExpiresAt: null };
+    assert.equal(effectiveUnitPriceCents(open, null), 80000);
+  });
+});
+
+describe("vanta · admin schedule fields", () => {
+  it("datetime-local values round-trip through ISO", async () => {
+    const { toLocalInputValue, fromLocalInputValue } = await import(
+      "../src/lib/store/datetime.ts"
+    );
+    const iso = "2027-03-05T18:30:00.000Z";
+    assert.equal(fromLocalInputValue(toLocalInputValue(iso)), iso);
+    assert.equal(fromLocalInputValue(""), null);
+    assert.equal(fromLocalInputValue(null), null);
+    assert.equal(toLocalInputValue(null), "");
+  });
+
+  it("scheduleState mirrors the storefront window", async () => {
+    const { scheduleState } = await import("../src/lib/store/datetime.ts");
+    const now = new Date("2027-01-15T12:00:00.000Z");
+    assert.equal(scheduleState(null, null, now), "unscheduled");
+    assert.equal(scheduleState("2027-01-10T00:00:00.000Z", "2027-01-20T00:00:00.000Z", now), "live");
+    assert.equal(scheduleState("2027-02-01T00:00:00.000Z", null, now), "scheduled");
+    assert.equal(scheduleState(null, "2027-01-01T00:00:00.000Z", now), "expired");
+  });
+});
+
 describe("payfast · base URL normalization", () => {
   it("accepts either a bare origin or the checkout endpoint", async () => {
     const saved = process.env.PAYFAST_BASE_URL;

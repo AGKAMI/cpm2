@@ -31,6 +31,13 @@ const productSchema = z.object({
   // cents client-side (price * 100), so the cap has to be read in cents.
   basePriceCents: z.coerce.number().int().nonnegative().max(10_000_000),
   discountPercent: z.coerce.number().int().min(0).max(90).default(0),
+  // Optional end of the discount window (ISO). Explicit null clears an
+  // expiry set earlier; omitting the key leaves it untouched on PUT.
+  discountExpiresAt: z
+    .string()
+    .refine((v) => !Number.isNaN(Date.parse(v)), { message: "discountExpiresAt must be a date/time." })
+    .nullable()
+    .optional(),
   categoryId: z.coerce.number().int().positive().optional(),
   currency: z.string().default("ZAR"),
   stockQuantity: z.coerce.number().int().nonnegative().default(1),
@@ -155,6 +162,7 @@ export async function POST(request: Request) {
     const input: ProductInput = {
           cpm2CarCode: body.cpm2CarCode,
           discountPercent: body.discountPercent,
+          discountExpiresAt: body.discountExpiresAt ?? null,
           categoryId: body.categoryId,
           name: body.name,
           description: body.description,
@@ -225,6 +233,7 @@ export async function PUT(request: Request) {
     const updated = await updateProduct(Number(id), {
           cpm2CarCode: body.cpm2CarCode,
           discountPercent: body.discountPercent,
+          discountExpiresAt: body.discountExpiresAt,
           categoryId: body.categoryId,
           name: body.name,
           description: body.description,

@@ -7,7 +7,7 @@
 
 import { getStoreDb } from "../store-db.ts";
 import { getInventory, getProduct, listCoverImageMap, productPromotionMap } from "./products.ts";
-import { effectiveUnitPriceCents } from "./pricing.ts";
+import { effectiveUnitPriceCents, liveDiscountPercent } from "./pricing.ts";
 import { ApiError } from "../api.ts";
 
 export type CartItem = {
@@ -44,7 +44,7 @@ export async function getCart(customerId: number): Promise<CartSummary> {
     sql: `
       SELECT c.product_id, c.quantity, c.created_at, c.updated_at,
              p.name, p.base_price_cents, p.currency, p.stock_quantity,
-             p.is_published, p.exclusivity, p.discount_percent, p.game
+             p.is_published, p.exclusivity, p.discount_percent, p.discount_expires_at, p.game
       FROM vanta_cart_items c
       JOIN vanta_products p ON c.product_id = p.id
       WHERE c.customer_id = ?
@@ -61,12 +61,24 @@ export async function getCart(customerId: number): Promise<CartSummary> {
   const promoFor = (row: Record<string, unknown>) =>
     (String(row.game ?? "cpm2") === "cpm1" ? cpm1Promos : cpm2Promos).get(Number(row.product_id));
 
-  let items: CartItem[] = rows.map((row) => ({
+  let items: CartItem[] = rows.map((row) => {
+    // The cart reads the raw product row, bypassing rowToProduct's expiry
+    // normalisation — apply the same rule here so an expired time-boxed
+    // discount stops discounting the cart at the same moment it leaves the
+    // cards.
+    const discountPercent = liveDiscountPercent({
+      discountPercent: Number(row.discount_percent ?? 0),
+      discountExpiresAt:
+        row.discount_expires_at === null || row.discount_expires_at === undefined
+          ? null
+          : String(row.discount_expires_at),
+    });
+    return {
     productId: Number(row.product_id),
     name: String(row.name ?? ""),
     coverImage: null,
     basePriceCents: Number(row.base_price_cents ?? 0),
-    discountPercent: Number(row.discount_percent ?? 0),
+    discountPercent,
     currency: String(row.currency ?? "ZAR"),
     stockQuantity: Number(row.stock_quantity ?? 0),
     quantity: Math.max(1, Number(row.quantity ?? 1)),
@@ -81,12 +93,13 @@ export async function getCart(customerId: number): Promise<CartSummary> {
         ? effectiveUnitPriceCents(
             {
               basePriceCents: Number(row.base_price_cents ?? 0),
-              discountPercent: Number(row.discount_percent ?? 0),
+              discountPercent,
             },
             promoFor(row),
           )
         : null,
-  }));
+    };
+  });
 
   // One batched query for covers (same pattern as the store home page).
   if (items.length > 0) {

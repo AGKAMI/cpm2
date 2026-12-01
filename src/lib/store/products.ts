@@ -4,6 +4,7 @@
  */
 
 import { getStoreDb } from "../store-db.ts";
+import { discountExpired } from "./pricing.ts";
 import type { Product, Category, ProductMedia, Inventory, ProductInput, Exclusivity, AvailabilityState, Promotion, PromotionInput } from "../store-types.ts";
 
 export type ProductKind = "car" | "account" | "service";
@@ -24,6 +25,16 @@ function safeGame(v: unknown): ProductGame {
 }
 
 function rowToProduct(row: Record<string, unknown>): Product {
+  // A time-boxed discount whose end has passed is over: every read of the
+  // product (storefront cards, product page, both checkouts) must see the
+  // full price again. The stored percent is left untouched — extending the
+  // expiry in admin revives it — but while expired it reads as no discount
+  // and no Sale badge. discountExpiresAt itself stays visible for admin.
+  const discountExpiresAt =
+    row.discount_expires_at === null || row.discount_expires_at === undefined
+      ? null
+      : String(row.discount_expires_at);
+  const discountLive = !discountExpired({ discountExpiresAt });
   return {
     id: Number(row.id),
     categoryId: row.category_id === null ? null : Number(row.category_id),
@@ -36,7 +47,8 @@ function rowToProduct(row: Record<string, unknown>): Product {
     name: String(row.name ?? ""),
     description: String(row.description ?? ""),
     basePriceCents: Number(row.base_price_cents ?? 0),
-    discountPercent: Number(row.discount_percent ?? 0),
+    discountPercent: discountLive ? Number(row.discount_percent ?? 0) : 0,
+    discountExpiresAt,
     currency: String(row.currency ?? ""),
     stockQuantity: Number(row.stock_quantity ?? 0),
     stockInitial: Number(row.initial_stock ?? 0),
@@ -44,7 +56,7 @@ function rowToProduct(row: Record<string, unknown>): Product {
     exclusivity: (row.exclusivity ?? "standard") as Exclusivity,
     isFeatured: Number(row.is_featured ?? 0) === 1,
     isNew: Number(row.is_new ?? 0) === 1,
-    isSale: Number(row.is_sale ?? 0) === 1,
+    isSale: discountLive ? Number(row.is_sale ?? 0) === 1 : false,
     isPublished: Number(row.is_published ?? 0) === 1,
     version: Number(row.version ?? 1),
     airSuspension: Number(row.air_suspension ?? 0) === 1,
@@ -187,8 +199,8 @@ export async function createProduct(input: ProductInput): Promise<Product> {
   const db = await getStoreDb();
   const now = new Date().toISOString();
   const result = await db.execute({
-    sql: `INSERT INTO vanta_products (category_id, kind, game, cpm2_car_code, name, description, base_price_cents, discount_percent, currency, stock_quantity, initial_stock, availability_state, exclusivity, is_featured, is_new, is_sale, is_published, air_suspension, unlocked_bodykits, created_at, updated_at, spec_hp, spec_top_speed, spec_zero_hundred, spec_drive)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    sql: `INSERT INTO vanta_products (category_id, kind, game, cpm2_car_code, name, description, base_price_cents, discount_percent, discount_expires_at, currency, stock_quantity, initial_stock, availability_state, exclusivity, is_featured, is_new, is_sale, is_published, air_suspension, unlocked_bodykits, created_at, updated_at, spec_hp, spec_top_speed, spec_zero_hundred, spec_drive)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     args: [
       input.categoryId ?? null,
       input.kind ?? "car",
@@ -198,6 +210,7 @@ export async function createProduct(input: ProductInput): Promise<Product> {
       input.description ?? "",
       input.basePriceCents ?? 0,
       input.discountPercent ?? 0,
+      input.discountExpiresAt ?? null,
       input.currency ?? "ZAR",
       input.stockQuantity ?? 0,
       // Baseline = the stock first put on the card (ratio color tiers)
@@ -220,7 +233,7 @@ export async function createProduct(input: ProductInput): Promise<Product> {
   });
   const id = result.lastInsertRowid;
   if (id === null) throw new Error("Product insert returned no id");
-  return rowToProduct({ id, category_id: input.categoryId ?? null, cpm2_car_code: input.cpm2CarCode ?? null, kind: input.kind ?? "car", game: input.game ?? "cpm2", name: input.name.trim(), description: input.description ?? "", base_price_cents: input.basePriceCents ?? 0, image_url: null, discount_percent: input.discountPercent ?? 0, currency: input.currency ?? "ZAR", stock_quantity: input.stockQuantity ?? 0, initial_stock: input.stockInitial ?? input.stockQuantity ?? 0, availability_state: input.availabilityState ?? "available", exclusivity: input.exclusivity ?? "standard", is_featured: input.isFeatured ? 1 : 0, is_new: input.isNew ? 1 : 0, is_sale: input.isSale ? 1 : 0, is_published: input.isPublished ? 1 : 0, air_suspension: input.airSuspension ? 1 : 0, unlocked_bodykits: input.unlockedBodykits ? 1 : 0, version: 1, spec_hp: input.specHp ?? null, spec_top_speed: input.specTopSpeed ?? null, spec_zero_hundred: input.specZeroHundred ?? null, spec_drive: input.specDrive ?? null, created_at: now, updated_at: now });
+  return rowToProduct({ id, category_id: input.categoryId ?? null, cpm2_car_code: input.cpm2CarCode ?? null, kind: input.kind ?? "car", game: input.game ?? "cpm2", name: input.name.trim(), description: input.description ?? "", base_price_cents: input.basePriceCents ?? 0, image_url: null, discount_percent: input.discountPercent ?? 0, discount_expires_at: input.discountExpiresAt ?? null, currency: input.currency ?? "ZAR", stock_quantity: input.stockQuantity ?? 0, initial_stock: input.stockInitial ?? input.stockQuantity ?? 0, availability_state: input.availabilityState ?? "available", exclusivity: input.exclusivity ?? "standard", is_featured: input.isFeatured ? 1 : 0, is_new: input.isNew ? 1 : 0, is_sale: input.isSale ? 1 : 0, is_published: input.isPublished ? 1 : 0, air_suspension: input.airSuspension ? 1 : 0, unlocked_bodykits: input.unlockedBodykits ? 1 : 0, version: 1, spec_hp: input.specHp ?? null, spec_top_speed: input.specTopSpeed ?? null, spec_zero_hundred: input.specZeroHundred ?? null, spec_drive: input.specDrive ?? null, created_at: now, updated_at: now });
   // Seed the inventory ledger at creation so the card and the checkout read
   // the same stock from the product's first minute on the shelf.
   await db.execute({
@@ -229,7 +242,7 @@ export async function createProduct(input: ProductInput): Promise<Product> {
           ON CONFLICT(product_id) DO UPDATE SET stock_quantity = excluded.stock_quantity, updated_at = excluded.updated_at`,
     args: [id, input.stockQuantity ?? 0, now],
   });
-  return rowToProduct({ id, category_id: input.categoryId ?? null, cpm2_car_code: input.cpm2CarCode ?? null, kind: input.kind ?? "car", game: input.game ?? "cpm2", name: input.name.trim(), description: input.description ?? "", base_price_cents: input.basePriceCents ?? 0, image_url: null, discount_percent: input.discountPercent ?? 0, currency: input.currency ?? "ZAR", stock_quantity: input.stockQuantity ?? 0, initial_stock: input.stockInitial ?? input.stockQuantity ?? 0, availability_state: input.availabilityState ?? "available", exclusivity: input.exclusivity ?? "standard", is_featured: input.isFeatured ? 1 : 0, is_new: input.isNew ? 1 : 0, is_sale: input.isSale ? 1 : 0, is_published: input.isPublished ? 1 : 0, air_suspension: input.airSuspension ? 1 : 0, unlocked_bodykits: input.unlockedBodykits ? 1 : 0, version: 1, spec_hp: input.specHp ?? null, spec_top_speed: input.specTopSpeed ?? null, spec_zero_hundred: input.specZeroHundred ?? null, spec_drive: input.specDrive ?? null, created_at: now, updated_at: now });
+  return rowToProduct({ id, category_id: input.categoryId ?? null, cpm2_car_code: input.cpm2CarCode ?? null, kind: input.kind ?? "car", game: input.game ?? "cpm2", name: input.name.trim(), description: input.description ?? "", base_price_cents: input.basePriceCents ?? 0, image_url: null, discount_percent: input.discountPercent ?? 0, discount_expires_at: input.discountExpiresAt ?? null, currency: input.currency ?? "ZAR", stock_quantity: input.stockQuantity ?? 0, initial_stock: input.stockInitial ?? input.stockQuantity ?? 0, availability_state: input.availabilityState ?? "available", exclusivity: input.exclusivity ?? "standard", is_featured: input.isFeatured ? 1 : 0, is_new: input.isNew ? 1 : 0, is_sale: input.isSale ? 1 : 0, is_published: input.isPublished ? 1 : 0, air_suspension: input.airSuspension ? 1 : 0, unlocked_bodykits: input.unlockedBodykits ? 1 : 0, version: 1, spec_hp: input.specHp ?? null, spec_top_speed: input.specTopSpeed ?? null, spec_zero_hundred: input.specZeroHundred ?? null, spec_drive: input.specDrive ?? null, created_at: now, updated_at: now });
 }
 
 export async function getProduct(id: number): Promise<Product | null> {
@@ -511,6 +524,11 @@ export async function updateProduct(
   if (input.name !== undefined) set("name", input.name.trim());
   if (input.description !== undefined) set("description", input.description);
   if (input.basePriceCents !== undefined) set("base_price_cents", input.basePriceCents);
+  // Discount edits used to be silently dropped here: the admin form and the
+  // API both sent discountPercent, but no setter ever wrote the column, so
+  // "placing a discount" on an existing product never persisted.
+  if (input.discountPercent !== undefined) set("discount_percent", input.discountPercent);
+  if (input.discountExpiresAt !== undefined) set("discount_expires_at", input.discountExpiresAt);
   if (input.currency !== undefined) set("currency", input.currency);
   if (input.stockQuantity !== undefined) {
     set("stock_quantity", input.stockQuantity);

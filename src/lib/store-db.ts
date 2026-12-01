@@ -515,6 +515,17 @@ export async function runStoreMigrations(storeArg?: TursoHttpClient): Promise<vo
     // Column already exists — safe to ignore
   }
 
+  // Migration: time-boxed product discounts — the ISO moment a product's
+  // discount_percent stops applying (NULL = runs until removed).
+  try {
+    await store.execute({
+      sql: `ALTER TABLE vanta_products ADD COLUMN discount_expires_at TEXT`,
+      args: [],
+    });
+  } catch {
+    // Column already exists — safe to ignore
+  }
+
   // Seed the CPM2 car-name lookup from the canonical catalog. The old
   // hand-copied SQL batches had 124 bare-comma placeholder rows and silently
   // failed on a fresh database, leaving the lookup empty for most codes.

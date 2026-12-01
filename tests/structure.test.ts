@@ -638,6 +638,48 @@ describe("mobile layout, eyebrow retirement and store gating", () => {
     assert.ok(productPage.includes("<StarIcon"), "the product page keeps its star icon (the reference treatment)");
   });
 
+  it("promotion create/edit previews the posted card from the live form", () => {
+    // The form preview used to render only while a transient upload state
+    // survived; attaching an image cleared it and the preview vanished.
+    // The preview must come from the form itself, via the one component
+    // the posted promotion also renders with.
+    const preview = read("components/PromotionPreview.tsx");
+    assert.ok(preview.includes("promotion-card"), "the preview must be the real promotion card");
+    const admin = read("app/store/admin/page.tsx");
+    assert.ok(admin.includes("<PromotionPreview"), "the catalogue promotion form must preview live");
+    assert.ok(!admin.includes("{promotionConverterResult &&"), "the preview must not be gated on the transient upload result");
+    const promotionsPage = read("app/store/admin/promotions/page.tsx");
+    assert.ok(promotionsPage.includes("<PromotionPreview"), "the promotions page must preview live");
+  });
+
+  it("promotions carry a start/end window in both admin surfaces", () => {
+    const admin = read("app/store/admin/page.tsx");
+    assert.ok(admin.includes('label="Ends (optional)"'), "catalogue promotion form must collect an end time");
+    assert.ok(admin.includes("fromLocalInputValue(v.startDate)"), "catalogue promotion form must save the window as ISO");
+    const promotionsPage = read("app/store/admin/promotions/page.tsx");
+    assert.ok(promotionsPage.includes('type="datetime-local"'), "promotions page must collect start/end times");
+    assert.ok(promotionsPage.includes("fromLocalInputValue(values.startDate)"), "promotions page must save the window as ISO");
+    const route = read("app/api/store/admin/promotions/route.ts");
+    assert.ok(route.includes("bad_schedule"), "the API must reject a window that ends before it starts");
+  });
+
+  it("product discounts can be time-boxed and expire everywhere", () => {
+    const schema = read("lib/store-schema.ts");
+    assert.ok(schema.includes("discount_expires_at"), "products need a discount expiry column");
+    const db = read("lib/store-db.ts");
+    assert.ok(db.includes("ADD COLUMN discount_expires_at"), "existing databases need the migration");
+    const products = read("lib/store/products.ts");
+    assert.ok(products.includes('set("discount_percent", input.discountPercent)'), "discount edits must persist (they were silently dropped)");
+    assert.ok(products.includes('set("discount_expires_at", input.discountExpiresAt)'), "discount expiry edits must persist");
+    assert.ok(products.includes("discountLive"), "product reads must normalise an expired discount away");
+    const cart = read("lib/store/cart.ts");
+    assert.ok(cart.includes("discount_expires_at"), "the cart must honour the same expiry");
+    const pricing = read("lib/store/pricing.ts");
+    assert.ok(pricing.includes("liveDiscountPercent"), "price math must read the live (unexpired) percent");
+    const admin = read("app/store/admin/page.tsx");
+    assert.ok(admin.includes('label="Discount ends (optional)"'), "the product form must collect the discount end time");
+  });
+
   it("game and section covers are collages of their options' own images", () => {
     const covers = read("lib/store/covers.ts");
     // CPM1 has 3 options inside it, CPM2 has 2 — the home tiles carry

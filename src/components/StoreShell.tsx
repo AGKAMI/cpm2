@@ -270,12 +270,12 @@ export function StoreShell({ children, dock, headerStrip }: StoreShellProps) {
       <FleetProvider>
         <>
           <header
-            className="sticky top-0 z-30 border-b border-border shadow-sm px-4 pt-3 pb-3 sm:px-6"
+            className="sticky top-0 z-30 border-b border-border shadow-sm"
             style={{ backgroundColor: "var(--background)" }}
           >
             {/* The one global header, owned HERE so a header change applies
                 to every page. Pages never render their own. */}
-            <div className="relative flex items-center justify-between gap-2">
+            <div className="relative flex items-center justify-between gap-2 px-4 pb-3 pt-3 sm:px-6">
               {/* LEFT — leave the store, then the brand */}
               <div className="flex items-center gap-2 shrink-0">
                 <button

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { formatPrice } from "@/lib/store/client";
 import {
   ActivityModal,
@@ -8,22 +8,24 @@ import {
   type ActivityItem,
 } from "@/components/ActivityModal";
 
-/** Home-page live activity strip: today's verified purchases as a
- *  horizontally scrolling carousel under the wallet header. Tapping a
- *  purchase (or View all) opens the activity modal — never a page.
- *  Renders nothing until there is something to show.
+/** Live activity ticker: today's verified purchases as a thin (36px),
+ *  single-line marquee strip attached directly beneath the top header
+ *  (the home page hands it to StoreShell as `headerStrip`). Entries read
+ *  "● buyer bought PRODUCT for PRICE • 2h ago", separated by "|", and the
+ *  track scrolls right-to-left in a seamless loop (the list is repeated
+ *  to fill the width, then duplicated — see .activity-ticker-track in
+ *  globals.css). Hover, touch and keyboard focus pause the scroll;
+ *  tapping an entry opens the activity modal. Renders nothing until
+ *  there is something to show.
  *
- *  Placement: this strip is ATTACHED to the shell's sticky header (the home
- *  page hands it to StoreShell as `headerStrip`), directly under the brand
- *  row — not a mid-page section. It therefore renders as one compact row:
- *  the Live label, the scrolling purchase cards, then View all. */
+ *  The strip's dark surface (#14171a / #262a30 borders) is a deliberate
+ *  fixed treatment, like a news ticker band under the header, in both
+ *  colour modes. */
 export function ActivityCarousel() {
   const [activities, setActivities] = useState<ActivityItem[]>([]);
   const [selected, setSelected] = useState<ActivityItem | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
-  const [paused, setPaused] = useState(false);
-  const [reducedMotion, setReducedMotion] = useState(false);
-  const scrollRef = useRef<HTMLDivElement>(null);
+  const [touchPaused, setTouchPaused] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -43,113 +45,89 @@ export function ActivityCarousel() {
     return () => clearInterval(t);
   }, [load]);
 
-  useEffect(() => {
-    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    setReducedMotion(mq.matches);
-    const handler = () => setReducedMotion(mq.matches);
-    mq.addEventListener("change", handler);
-    return () => mq.removeEventListener("change", handler);
-  }, []);
-
-  // Gentle auto-advance; pauses on touch/hover, when the modal is open,
-  // and for reduced-motion users.
-  useEffect(() => {
-    if (reducedMotion || paused || modalOpen || activities.length < 2) return;
-    const t = setInterval(() => {
-      const el = scrollRef.current;
-      if (!el) return;
-      if (el.scrollLeft + el.clientWidth >= el.scrollWidth - 12) {
-        el.scrollTo({ left: 0, behavior: "smooth" });
-      } else {
-        el.scrollBy({ left: 220, behavior: "smooth" });
-      }
-    }, 4000);
-    return () => clearInterval(t);
-  }, [reducedMotion, paused, modalOpen, activities.length]);
+  // One loop unit: the day's purchases, repeated until the track is wide
+  // enough to scroll without ever showing a gap. The unit is rendered
+  // twice and the track animates -50%, so the loop point is invisible.
+  const sequence = useMemo(() => {
+    if (activities.length === 0) return [];
+    const seq = [...activities];
+    while (seq.length < 8) seq.push(...activities);
+    return seq.slice(0, Math.max(8, activities.length));
+  }, [activities]);
 
   if (activities.length === 0) return null;
 
-  const scrollBy = (dir: 1 | -1) =>
-    scrollRef.current?.scrollBy({ left: dir * 220, behavior: "smooth" });
-
-  const openModal = (item: ActivityItem | null) => {
-    setSelected(item);
-    setModalOpen(true);
-  };
+  const paused = touchPaused || modalOpen;
 
   return (
-    <section aria-label="Live activity" className="mt-3 border-t border-border pt-2.5">
-      <div className="flex items-center gap-2 sm:gap-3">
-        <h2 className="flex shrink-0 items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-foreground">
-          <span className="relative flex h-2.5 w-2.5" aria-hidden="true">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-ok opacity-60" />
-            <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-ok" />
-          </span>
-          Live activity
-        </h2>
-
+    <>
+      <div className="border-t border-[#262a30] bg-[#14171a]">
         <div
-          ref={scrollRef}
-          onPointerDown={() => setPaused(true)}
-          onPointerUp={() => setPaused(false)}
-          onPointerLeave={() => setPaused(false)}
-          onMouseEnter={() => setPaused(true)}
-          onMouseLeave={() => setPaused(false)}
-          className="flex min-w-0 flex-1 snap-x snap-mandatory gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          aria-label="Live activity"
+          data-paused={paused ? "true" : undefined}
+          onPointerDown={() => setTouchPaused(true)}
+          onPointerUp={() => setTouchPaused(false)}
+          onPointerLeave={() => setTouchPaused(false)}
+          className="activity-ticker flex h-9 items-center overflow-hidden"
         >
-          {activities.map((item) => (
-            <button
-              key={`${item.createdAt}-${item.productName}-${item.customerName}`}
-              type="button"
-              onClick={() => openModal(item)}
-              aria-haspopup="dialog"
-              aria-label={`${item.customerName} bought ${item.productName}`}
-              className="w-[212px] shrink-0 snap-start rounded-xl border border-border bg-secondary px-3 py-2 text-left transition-colors hover:border-primary"
-            >
-              <span className="flex items-baseline justify-between gap-2">
-                <span className="truncate text-[13px] font-semibold text-foreground">
-                  {item.productName}
-                </span>
-                <span className="num shrink-0 text-xs font-bold text-primary">
-                  {formatPrice(item.amountCents, item.currency)}
-                </span>
-              </span>
-              <span className="mt-0.5 block truncate text-[11px] text-ink-soft">
-                {item.customerName} bought · {relativeActivityTime(item.createdAt)}
-              </span>
-            </button>
-          ))}
-        </div>
-
-        <div className="flex shrink-0 items-center gap-2">
-          <button
-            type="button"
-            onClick={() => scrollBy(-1)}
-            aria-label="Scroll activity back"
-            className="hidden h-8 w-8 place-items-center rounded-full border border-border bg-background text-ink-soft transition-colors hover:text-foreground sm:grid"
+          <div
+            className="activity-ticker-track flex w-max items-center whitespace-nowrap"
+            style={{
+              animationDuration: `${Math.max(16, sequence.length * 4)}s`,
+              animationPlayState: paused ? "paused" : undefined,
+            }}
           >
-            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="m15 19-7-7 7-7" />
-            </svg>
-          </button>
-          <button
-            type="button"
-            onClick={() => scrollBy(1)}
-            aria-label="Scroll activity forward"
-            className="hidden h-8 w-8 place-items-center rounded-full border border-border bg-background text-ink-soft transition-colors hover:text-foreground sm:grid"
-          >
-            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="m9 5 7 7-7 7" />
-            </svg>
-          </button>
-          <button
-            type="button"
-            onClick={() => openModal(null)}
-            aria-haspopup="dialog"
-            className="rounded-full border border-border bg-secondary px-3 py-1.5 text-xs font-semibold text-foreground transition-colors hover:border-primary"
-          >
-            View all
-          </button>
+            {[0, 1].map((copy) => (
+              <div
+                key={copy}
+                aria-hidden={copy === 1 ? true : undefined}
+                className="flex items-center"
+              >
+                {sequence.map((item, i) => (
+                  <span
+                    key={`${copy}-${i}-${item.createdAt}-${item.productName}`}
+                    className="flex items-center"
+                  >
+                    <button
+                      type="button"
+                      tabIndex={copy === 1 ? -1 : undefined}
+                      onClick={() => {
+                        setSelected(item);
+                        setModalOpen(true);
+                      }}
+                      aria-haspopup="dialog"
+                      aria-label={`${item.customerName} bought ${item.productName}`}
+                      className="flex items-center gap-1.5 whitespace-nowrap text-xs leading-none"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="relative flex h-1.5 w-1.5 shrink-0"
+                      >
+                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#22c55e] opacity-60" />
+                        <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[#22c55e]" />
+                      </span>
+                      <span className="text-[#9ca3af]">
+                        {item.customerName} bought
+                      </span>
+                      <span className="font-semibold text-[#f3f4f6]">
+                        {item.productName}
+                      </span>
+                      <span className="text-[#9ca3af]">for</span>
+                      <span className="num font-semibold text-[#f3f4f6]">
+                        {formatPrice(item.amountCents, item.currency)}
+                      </span>
+                      <span className="text-[#6b7280]">
+                        • {relativeActivityTime(item.createdAt)}
+                      </span>
+                    </button>
+                    <span aria-hidden="true" className="mx-3 text-[#6b7280]">
+                      |
+                    </span>
+                  </span>
+                ))}
+              </div>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -159,6 +137,6 @@ export function ActivityCarousel() {
         item={selected}
         activities={activities}
       />
-    </section>
+    </>
   );
 }

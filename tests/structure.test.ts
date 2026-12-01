@@ -571,6 +571,20 @@ describe("mobile layout, eyebrow retirement and store gating", () => {
     assert.ok(carousel.includes("/api/store/activity"), "the strip must read the live activity feed");
     assert.ok(carousel.includes("<ActivityModal"), "tapping activity must open the modal viewer");
     assert.ok(carousel.includes("Live activity"), "the strip must be labelled as live activity");
+    // The strip is a thin marquee ticker, not a card carousel: one
+    // nowrap line sliding seamlessly under the header, pausing on
+    // hover/touch, on the fixed dark ticker surface.
+    assert.ok(carousel.includes("activity-ticker-track"), "the strip must scroll as a marquee track");
+    assert.ok(carousel.includes("whitespace-nowrap"), "ticker entries must never wrap or stack");
+    assert.ok(carousel.includes("w-max"), "the track must size to its content for the -50% loop");
+    assert.ok(carousel.includes("aria-hidden={copy === 1"), "the duplicated loop copy must be hidden from AT");
+    assert.ok(carousel.includes("#14171a") && carousel.includes("#22c55e"), "the strip must use the dark ticker surface and live dot");
+    assert.ok(carousel.includes("bought") && carousel.includes("for"), "entries read buyer bought PRODUCT for PRICE");
+    assert.ok(!carousel.includes("snap-x") && !carousel.includes("View all"), "the card carousel chrome must be gone");
+    const globals = read("app/globals.css");
+    assert.ok(globals.includes("@keyframes activity-ticker-scroll"), "the marquee keyframes must exist");
+    assert.ok(globals.includes("translateX(-50%)"), "the loop must slide exactly one list copy");
+    assert.ok(shellForStrip.includes("px-4 pb-3 pt-3 sm:px-6"), "header padding must live on the brand row so the strip bleeds full-width");
     const activityModal = read("components/ActivityModal.tsx");
     assert.ok(activityModal.includes("<Modal"), "activity viewing must be a modal");
     assert.ok(activityModal.includes("Today's activity"), "the activity modal must be titled");

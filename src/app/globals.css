@@ -1486,6 +1486,28 @@ html {
   -webkit-overflow-scrolling: touch;
 }
 .carousel::-webkit-scrollbar { display: none; }
+/* Live activity ticker — thin marquee strip under the store header.
+   The track holds the entry list twice and slides -50%, so the loop
+   restarts seamlessly; hover, keyboard focus and touch (data-paused)
+   hold it still. */
+@keyframes activity-ticker-scroll {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.activity-ticker-track {
+  animation-name: activity-ticker-scroll;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+.activity-ticker:hover .activity-ticker-track,
+.activity-ticker:focus-within .activity-ticker-track,
+.activity-ticker[data-paused="true"] .activity-ticker-track {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .activity-ticker-track { animation: none; }
+}
 .featured-dot.active {
   background: var(--brand-gold);
   transform: scale(1.5);

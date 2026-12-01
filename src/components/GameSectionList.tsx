@@ -14,6 +14,7 @@ import { formatPrice } from "@/lib/store/client";
 import { approxStarsForCents } from "@/lib/store/pricing";
 import { productsForCategory, sectionForCategory, productImageFrameClass } from "@/lib/store/catalogue.ts";
 import { NewTag } from "@/components/NewTag";
+import { StarIcon } from "@/components/StarIcon";
 import { ACCOUNT_OPTIONS_BY_GAME, type AccountTypeOption } from "@/lib/store/covers";
 
 export type SectionKey = "accounts" | "cars" | "services";
@@ -199,6 +200,11 @@ export function GameSectionList({
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
           {items.map((p) => {
             const soldOut = p.stockQuantity <= 0;
+            const priceCents = p.promoPriceCents ?? p.basePriceCents;
+            const stars =
+              p.promoPriceCents != null
+                ? (p.promoStarsPrice ?? approxStarsForCents(p.promoPriceCents))
+                : (p.starsPrice ?? approxStarsForCents(p.basePriceCents));
             return (
               <li key={p.id}>
                 <Link
@@ -266,19 +272,22 @@ export function GameSectionList({
                       }`}
                       style={soldOut ? { color: "var(--destructive)" } : undefined}
                     >
-                      {soldOut
-                        ? "SOLD OUT"
-                        : p.promoPriceCents != null
-                          ? `${formatPrice(p.promoPriceCents, p.currency)}${
-                              (p.promoStarsPrice ?? approxStarsForCents(p.promoPriceCents))
-                                ? ` (${p.promoStarsPrice ?? approxStarsForCents(p.promoPriceCents)} stars)`
-                                : ""
-                            }`
-                          : `${formatPrice(p.basePriceCents, p.currency)}${
-                              (p.starsPrice ?? approxStarsForCents(p.basePriceCents))
-                                ? ` (${p.starsPrice ?? approxStarsForCents(p.basePriceCents)} stars)`
-                                : ""
-                            }`}
+                      {soldOut ? (
+                        "SOLD OUT"
+                      ) : (
+                        <>
+                          {formatPrice(priceCents, p.currency)}
+                          {stars ? (
+                            <span
+                              className="ml-1 inline-flex items-center gap-0.5"
+                              title="Telegram Stars"
+                            >
+                              <StarIcon className="h-3 w-3" />
+                              {stars}
+                            </span>
+                          ) : null}
+                        </>
+                      )}
                     </span>
                   </div>
                 </Link>

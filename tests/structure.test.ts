@@ -561,7 +561,12 @@ describe("mobile layout, eyebrow retirement and store gating", () => {
 
   it("activity, cart and notifications open as modals, not pages", () => {
     const hub = read("components/StoreHub.tsx");
-    assert.ok(hub.includes("<ActivityCarousel />"), "home must carry the restored live activity strip");
+    assert.ok(!hub.includes("<ActivityCarousel"), "the activity strip must not sit mid-page in the hub");
+    const homePage = read("app/store/page.tsx");
+    assert.ok(homePage.includes("headerStrip={<ActivityCarousel />}"), "home must attach the live activity strip to the header");
+    const shellForStrip = read("components/StoreShell.tsx");
+    assert.ok(shellForStrip.includes("headerStrip?: ReactNode"), "the shell must accept a header strip");
+    assert.ok(shellForStrip.includes("{headerStrip}"), "the shell must render the strip inside the header");
     const carousel = read("components/ActivityCarousel.tsx");
     assert.ok(carousel.includes("/api/store/activity"), "the strip must read the live activity feed");
     assert.ok(carousel.includes("<ActivityModal"), "tapping activity must open the modal viewer");

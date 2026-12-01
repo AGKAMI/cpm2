@@ -820,16 +820,13 @@ export function ProfileClient({
         )}
       </section>
 
-      {/* Quick login for owner/admin — skip email/password. Signed-in
-          customers never see it: Quick Login exists to get a signed-out
-          owner/admin in, and once you are in, the ADMIN/OWNER dock
-          buttons already carry the access. Shows wherever the server
-          verified an admin/owner identity while signed out: Telegram
-          initData in the app, or the console owner session — never from
-          the old unsigned cookie, which let anyone forge owner. The
-          detection above is advisory only; the click re-verifies
-          server-side before enabling anything. */}
-      {!customer && (adminRole || adminSessionFlag) && (
+      {/* Quick login for signed-out owner/admins — Telegram WebApp only.
+          Signed-in customers never see it. To read: it shows only when a
+          Telegram identity is present (initData in the Mini App) AND the
+          server re-verified an admin/owner; the click re-verifies again.
+          Hard no on the plain web / console-owner-session path — once an
+          admin is signed in, the ADMIN/OWNER dock buttons carry access. */}
+      {!customer && (initialTelegramUser || telegramUser) && adminRole && (
         <div className="mb-5">
           <Button
             variant="outline"

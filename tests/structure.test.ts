@@ -465,15 +465,15 @@ describe("mobile layout, eyebrow retirement and store gating", () => {
     assert.ok(!profile.includes("href={`/store/profile/legal/${p.slug}`}"), "security-tab policies must not navigate away");
   });
 
-  it("quick login shows wherever admin/owner is verified, not only in Telegram", () => {
+  it("quick login shows only inside the Telegram WebApp (hard no on the web)", () => {
     const profile = read("components/ProfileClient.tsx");
-    // The button used to be Telegram-only: outside the app there was no
-    // initData, so web admins never saw it. Detection now also resolves
-    // through the signed web session, so the gate is the verified role
-    // (or the previously-verified session flag) on any platform.
-    assert.ok(profile.includes("!customer && (adminRole || adminSessionFlag)"), "the button must render signed-out on a verified role or session flag, any platform");
-    assert.ok(!profile.includes("{(adminRole || adminSessionFlag) &&"), "a signed-in owner/admin must not be offered Quick Login — the dock already carries the access");
-    assert.ok(!profile.includes("Telegram-only: outside the app"), "the Telegram-only gate must be gone");
+    // Hard no outside Telegram: the gate requires a resolved Telegram
+    // identity (server initData) PLUS a verified admin/owner role. The old
+    // any-platform gate (role or console session flag) leaked the button to
+    // signed-out web visitors, so that form must be gone.
+    assert.ok(profile.includes("!customer && (initialTelegramUser || telegramUser) && adminRole"), "quick login must be Telegram-identity gated");
+    assert.ok(!profile.includes("(adminRole || adminSessionFlag)"), "the any-platform role/session gate must be gone");
+    assert.ok(!profile.includes("Telegram-only: outside the app"), "no stale Telegram-only marker string");
     // Detection must not wait out the Telegram initData poll on the web:
     // it checks the signed session immediately and re-runs on login/logout.
     assert.ok(profile.includes("const first = await check(firstData)"), "detection must check the existing identity immediately");
@@ -554,15 +554,19 @@ describe("mobile layout, eyebrow retirement and store gating", () => {
     assert.ok(admin.includes('confirmLabel: "Delete", danger: true'), "permanent delete must confirm as a destructive action");
   });
 
-  it("the dock remembers verified admin/owner status across page switches", () => {
+  it("the dock hides ADMIN/OWNER until a fresh server-verified check", () => {
     const shell = read("components/StoreShell.tsx");
-    // Every page remounts StoreShell; without the session cache the dock
-    // reset to null on each navigation and ADMIN/OWNER popped in only after
-    // the is-admin fetch — looking like the app forgot the login.
-    assert.ok(shell.includes("let lastDockStatus"), "the shell must cache the last verified dock status");
-    assert.ok(shell.includes("cachedDockStatus()?.isAdmin ?? null"), "admin state must seed from the cache on remount");
-    assert.ok(shell.includes("cachedDockStatus()?.isOwner ?? null"), "owner state must seed from the cache on remount");
-    assert.ok(shell.includes("lastDockStatus = {"), "every verified check must refresh the cache");
+    // Seeding isAdmin/isOwner from a client cache leaked ADMIN/OWNER to
+    // signed-out visitors on a shared / prior-used browser, so the dock now
+    // starts hidden (null) and reveals them only after a server is-admin
+    // check confirms the role. The lastDockStatus cache + shellHasMounted
+    // gate stay (hydration-safe) but are no longer read as the initial value.
+    assert.ok(shell.includes("let lastDockStatus"), "the shell keeps the verified-status cache (hydration-safe)");
+    assert.ok(!shell.includes("cachedDockStatus()?.isAdmin"), "admin must NOT seed from the client cache, hidden until server-verified");
+    assert.ok(!shell.includes("cachedDockStatus()?.isOwner"), "owner must NOT seed from the client cache");
+    assert.ok(shell.includes("lastDockStatus = {"), "a verified check still refreshes the cache");
+    assert.ok(shell.includes('t.key !== "admin" || isAdmin === true'), "ADMIN shows only on a server-verified admin");
+    assert.ok(!shell.includes("isAdmin === true || adminSessionFlag"), "a session flag must not reveal ADMIN");
     // …but never during the hydration render or on the server: reading
     // browser state there caused the React #418 black page before.
     assert.ok(shell.includes("shellHasMounted"), "cache reads must be gated on a completed first mount");
@@ -594,7 +598,7 @@ describe("mobile layout, eyebrow retirement and store gating", () => {
     assert.ok(carousel.includes("whitespace-nowrap"), "ticker entries must never wrap or stack");
     assert.ok(carousel.includes("w-max"), "the track must size to its content for the -50% loop");
     assert.ok(carousel.includes("aria-hidden={copy === 1"), "the duplicated loop copy must be hidden from AT");
-    assert.ok(carousel.includes("#14171a") && carousel.includes("#22c55e"), "the strip must use the dark ticker surface and live dot");
+    assert.ok(carousel.includes("bg-secondary") && carousel.includes("bg-ok"), "the strip must theme via tokens (secondary surface + ok live dot), not a fixed dark band");
     assert.ok(carousel.includes("bought") && carousel.includes("for"), "entries read buyer bought PRODUCT for PRICE");
     assert.ok(!carousel.includes("snap-x") && !carousel.includes("View all"), "the card carousel chrome must be gone");
     const globals = read("app/globals.css");

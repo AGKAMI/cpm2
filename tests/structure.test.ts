@@ -455,7 +455,8 @@ describe("mobile layout, eyebrow retirement and store gating", () => {
     // initData, so web admins never saw it. Detection now also resolves
     // through the signed web session, so the gate is the verified role
     // (or the previously-verified session flag) on any platform.
-    assert.ok(profile.includes("(adminRole || adminSessionFlag)"), "the button must render on a verified role or session flag, any platform");
+    assert.ok(profile.includes("!customer && (adminRole || adminSessionFlag)"), "the button must render signed-out on a verified role or session flag, any platform");
+    assert.ok(!profile.includes("{(adminRole || adminSessionFlag) &&"), "a signed-in owner/admin must not be offered Quick Login — the dock already carries the access");
     assert.ok(!profile.includes("Telegram-only: outside the app"), "the Telegram-only gate must be gone");
     // Detection must not wait out the Telegram initData poll on the web:
     // it checks the signed session immediately and re-runs on login/logout.

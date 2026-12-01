@@ -820,15 +820,16 @@ export function ProfileClient({
         )}
       </section>
 
-      {/* Quick login for owner/admin — skip email/password.
-          Shows wherever the server verified an admin/owner identity:
-          Telegram initData in the app, the signed web session (an
-          email/password login whose linked Telegram ID is owner/admin),
-          or the console owner session — never from the old unsigned
-          cookie, which let anyone forge owner. The detection above is
-          advisory only; the click re-verifies server-side before
-          enabling anything. */}
-      {(adminRole || adminSessionFlag) && (
+      {/* Quick login for owner/admin — skip email/password. Signed-in
+          customers never see it: Quick Login exists to get a signed-out
+          owner/admin in, and once you are in, the ADMIN/OWNER dock
+          buttons already carry the access. Shows wherever the server
+          verified an admin/owner identity while signed out: Telegram
+          initData in the app, or the console owner session — never from
+          the old unsigned cookie, which let anyone forge owner. The
+          detection above is advisory only; the click re-verifies
+          server-side before enabling anything. */}
+      {!customer && (adminRole || adminSessionFlag) && (
         <div className="mb-5">
           <Button
             variant="outline"

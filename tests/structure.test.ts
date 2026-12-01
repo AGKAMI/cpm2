@@ -653,6 +653,16 @@ describe("mobile layout, eyebrow retirement and store gating", () => {
     assert.ok(sectionList.includes("ACCOUNT_OPTIONS_BY_GAME[game]"), "accounts sections must offer their game's account-type tiles");
     assert.ok(sectionList.includes("productMatchesAccountType"), "account-type tiles must filter the listing");
     assert.ok(sectionList.includes("?type="), "account-type tiles must link through the type filter");
+
+    // Every cutout on a tile is the same size: collages flatten to their
+    // leaf images in one uniform grid. The old composition nested a 2x2
+    // mini-grid inside one flex panel — quarter-size cutouts beside
+    // full-size ones, and a one-image panel rendered mostly blank.
+    const coverArt = read("components/CoverArt.tsx");
+    assert.ok(coverArt.includes("panels.flatMap"), "collages must flatten panels to leaf images");
+    assert.ok(coverArt.includes("gridTemplateColumns"), "cutouts must lay out in one even grid");
+    assert.ok(coverArt.includes("gridTemplateRows"), "cutout rows must be even too");
+    assert.ok(!coverArt.includes("grid-cols-2 grid-rows-2"), "no nested mini-grid inside a panel");
   });
 
   it("orders page adopts the grouped purchase-history shape in our style", () => {

@@ -1,7 +1,15 @@
 /**
- * A tile cover composed from its options' images: one image for a leaf
- * option, side-by-side panels for a collage, and a 2×2 grid when a panel
- * is itself a collage (e.g. Accounts inside the CPM1 home tile).
+ * A tile cover composed from its options' images. Every collage is
+ * flattened to its leaf images and laid out in ONE uniform grid, so
+ * every cutout is exactly the same size: a section that has options of
+ * its own (Accounts) contributes its images as equal cells alongside
+ * the leaf sections' images, instead of a nested mini-grid whose
+ * cutouts came out a quarter of the size of its neighbours (and, for a
+ * one-image nested panel, left three blank cells).
+ *
+ *   CPM1 home (6 leaves)  -> 3×2 grid    CPM2 home (2) -> 2×1
+ *   CPM1 Accounts (4)     -> 2×2 grid    any single image -> full bleed
+ *
  * Panels are plain <img> — public cover assets, object-cover cropped.
  */
 
@@ -19,37 +27,42 @@ function PanelImage({ src }: { src: string }) {
   );
 }
 
-function Panel({ panel }: { panel: CoverPanel }) {
-  if (typeof panel === "string") {
-    return (
-      <span className="relative block h-full min-w-0 flex-1 overflow-hidden">
-        <PanelImage src={panel} />
-      </span>
-    );
-  }
-  return (
-    <span className="relative grid h-full min-w-0 flex-1 grid-cols-2 grid-rows-2 gap-[2px] overflow-hidden bg-background">
-      {panel.map((src) => (
-        <span key={src} className="relative block overflow-hidden">
-          <PanelImage src={src} />
-        </span>
-      ))}
-    </span>
-  );
+/** Every leaf image in the collage, in panel order. */
+function leavesOf(panels: CoverPanel[]): string[] {
+  return panels.flatMap((panel) => (typeof panel === "string" ? [panel] : panel));
+}
+
+/** Column count for an even grid of n cells (rows follow from n). */
+function columnsFor(n: number): number {
+  if (n <= 3) return n;
+  if (n === 4) return 2;
+  return 3;
 }
 
 export function CoverArt({ panels }: { panels: CoverPanel[] }) {
-  if (panels.length === 1) {
+  const leaves = leavesOf(panels);
+  if (leaves.length === 0) return null;
+  if (leaves.length === 1) {
     return (
       <span className="relative block h-full w-full overflow-hidden">
-        <Panel panel={panels[0]} />
+        <PanelImage src={leaves[0]} />
       </span>
     );
   }
+  const cols = columnsFor(leaves.length);
+  const rows = Math.ceil(leaves.length / cols);
   return (
-    <span className="flex h-full w-full gap-[2px] overflow-hidden bg-background">
-      {panels.map((panel, i) => (
-        <Panel key={i} panel={panel} />
+    <span
+      className="grid h-full w-full gap-[2px] overflow-hidden bg-background"
+      style={{
+        gridTemplateColumns: `repeat(${cols}, 1fr)`,
+        gridTemplateRows: `repeat(${rows}, 1fr)`,
+      }}
+    >
+      {leaves.map((src) => (
+        <span key={src} className="relative block overflow-hidden">
+          <PanelImage src={src} />
+        </span>
       ))}
     </span>
   );

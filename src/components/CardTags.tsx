@@ -8,10 +8,10 @@ import { orderedCardTags } from "@/lib/store/catalogue";
  * the card, and the promotion/new/sale tags disappear.
  *
  * The parent positions the row (absolute over the card image, or
- * in-flow where there is no image to overlay). Each tag keeps the
- * metallic identity it already had: NEW is the brushed-gold tag,
- * PROMOTED the promotion's own pill colour, SALE/FEATURED/SOLD OUT the
- * hue-driven metallic pills.
+ * in-flow where there is no image to overlay). Every tag wears the
+ * SAME pill shape and the same brushed-band metal recipe; only the
+ * hue differs: NEW is brushed gold, PROMOTED the promotion's own pill
+ * colour, SALE/FEATURED/SOLD OUT the hue-driven metallic pills.
  */
 export function CardTags({
   soldOut = false,
@@ -54,7 +54,7 @@ export function CardTags({
             return (
               <span
                 key={kind}
-                className="card-tag-new rounded-md px-2 py-0.5 text-[10px] font-extrabold tracking-[0.08em] text-[#14100a] shadow-md"
+                className="card-tag-new"
               >
                 NEW
               </span>

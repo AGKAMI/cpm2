@@ -12,7 +12,7 @@ import { fail, ok, readJson } from "@/lib/route";
 import { requireStoreAdmin } from "@/lib/store/auth";
 import { getOrder } from "@/lib/store/checkout";
 import { getStoreDb } from "@/lib/store-db";
-import { notifyCustomer } from "@/lib/store/notifications";
+import { notifyCustomer, type OrderEvent } from "@/lib/store/notifications";
 import { z } from "zod";
 
 /** Same linear order as the frontend ORDER_LIFECYCLE, minus transient payment_verification. */
@@ -102,7 +102,7 @@ export async function PATCH(
       });
     }
 
-    const current = String(order.order_state);
+    const current = String(order.orderState);
     const target = body.orderState;
 
     // Terminal states cannot be advanced.
@@ -152,7 +152,7 @@ export async function PATCH(
     if (
       target !== "payment_confirmed" &&
       target !== "processing" &&
-      String(order.payment_state) !== "verified"
+      String(order.paymentState) !== "verified"
     ) {
       return fail({
         status: 409,
@@ -174,24 +174,29 @@ export async function PATCH(
 
     const updated = await getOrder(id);
 
-    // Notify customer of the state change.
-    notifyCustomer(
-      order.customer_id,
-      "order_state_changed",
-      {
+    // Notify the customer at the milestones that have a message template
+    // (the typed Order is camelCase — the snake_case fields this was
+    // written against are the raw row's, and never existed here).
+    // Intermediate steps stay visible on the customer's tracking page.
+    const milestoneEvent: Partial<Record<OrderState, OrderEvent>> = {
+      delivery_scheduled: "delivery_scheduled",
+      delivery_verified: "delivery_verified",
+    };
+    const event = milestoneEvent[target];
+    if (event) {
+      notifyCustomer(order.customerId, event, {
         id: order.id,
-        productId: order.product_id,
-        amountCents: order.amount_cents,
+        productId: order.productId,
+        amountCents: order.amountCents,
         currency: order.currency,
-        inGameName: order.in_game_name,
-        playerId: order.player_id,
-        orderState: updated?.order_state ?? target,
-      },
-    ).catch((err) => console.error("Notification failed:", err));
+        inGameName: order.inGameName,
+        playerId: order.playerId,
+      }).catch((err) => console.error("Notification failed:", err));
+    }
 
     return ok({
       orderId: id,
-      orderState: updated?.order_state ?? target,
+      orderState: updated?.orderState ?? target,
       previousState: current,
     });
   } catch (err) {

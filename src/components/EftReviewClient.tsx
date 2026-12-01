@@ -259,6 +259,9 @@ export function EftReviewClient() {
               onReject={() => openReject(order.id)}
               onEvidence={() => openEvidence(order.id)}
               onViewProof={() => order.eftProofUrl && setProofSrc(order.eftProofUrl)}
+              advance={NEXT_STATE[order.orderState] ?? null}
+              advanceBusy={advanceBusyIds.has(order.id)}
+              onAdvance={() => handleAdvance(order)}
             />
           ))}
         </div>
@@ -343,6 +346,9 @@ function EftOrderCard({
   onReject,
   onEvidence,
   onViewProof,
+  advance,
+  advanceBusy,
+  onAdvance,
 }: {
   order: OrderWithProduct;
   isBusy: boolean;
@@ -350,6 +356,10 @@ function EftOrderCard({
   onReject: () => void;
   onEvidence: () => void;
   onViewProof: () => void;
+  /** Next lifecycle step for this order, when one exists. */
+  advance: { label: string } | null;
+  advanceBusy: boolean;
+  onAdvance: () => void;
 }) {
   const [proofImgFailed, setProofImgFailed] = useState(false);
   const isEft = order.paymentMethod === "eft";
@@ -465,17 +475,15 @@ function EftOrderCard({
           </span>
         )}
         {/* State advancement — one step forward through the order lifecycle */}
-        {NEXT_STATE[order.orderState] && (
+        {advance && (
           <Button
             variant="outline"
             size="sm"
-            onClick={() => handleAdvance(order)}
-            disabled={isBusy(order.id) || advanceBusyIds.has(order.id)}
+            onClick={onAdvance}
+            disabled={isBusy || advanceBusy}
             className="w-full col-span-2"
           >
-            {advanceBusyIds.has(order.id)
-              ? "Advancing…"
-              : NEXT_STATE[order.order_state]!.label}
+            {advanceBusy ? "Advancing…" : advance.label}
           </Button>
         )}
       </div>

@@ -54,7 +54,7 @@ export function CardTags({
             return (
               <span
                 key={kind}
-                className="metallic-gold rounded-md px-2 py-0.5 text-[10px] font-extrabold tracking-[0.08em] text-[#14100a] shadow-md"
+                className="card-tag-new rounded-md px-2 py-0.5 text-[10px] font-extrabold tracking-[0.08em] text-[#14100a] shadow-md"
               >
                 NEW
               </span>

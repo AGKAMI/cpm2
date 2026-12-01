@@ -584,6 +584,14 @@ describe("mobile layout, eyebrow retirement and store gating", () => {
     const globals = read("app/globals.css");
     assert.ok(globals.includes("@keyframes activity-ticker-scroll"), "the marquee keyframes must exist");
     assert.ok(globals.includes("translateX(-50%)"), "the loop must slide exactly one list copy");
+    // The scroll must never wedge: touch pause releases on
+    // pointercancel (a scroll starting on the strip cancels the
+    // pointer), and no focus-within / reduced-motion rule may freeze
+    // the loop permanently.
+    assert.ok(carousel.includes("onPointerCancel"), "touch pause must release on pointercancel");
+    assert.ok(globals.includes(".activity-ticker:hover"), "mouse hover must pause the ticker");
+    assert.ok(!globals.includes(".activity-ticker:focus-within"), "focus must not wedge the ticker paused");
+    assert.ok(!globals.includes(".activity-ticker-track { animation: none; }"), "nothing may freeze the ticker outright");
     assert.ok(shellForStrip.includes("px-4 pb-3 pt-3 sm:px-6"), "header padding must live on the brand row so the strip bleeds full-width");
     const activityModal = read("components/ActivityModal.tsx");
     assert.ok(activityModal.includes("<Modal"), "activity viewing must be a modal");

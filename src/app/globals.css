@@ -1488,8 +1488,11 @@ html {
 .carousel::-webkit-scrollbar { display: none; }
 /* Live activity ticker — thin marquee strip under the store header.
    The track holds the entry list twice and slides -50%, so the loop
-   restarts seamlessly; hover, keyboard focus and touch (data-paused)
-   hold it still. */
+   restarts seamlessly. Only two things hold it still: mouse hover and
+   an active touch (data-paused, released on pointerup/pointercancel).
+   No focus-within or reduced-motion freeze — both wedged the scroll
+   permanently (focus returning from the modal; a cancelled scroll
+   gesture), and the strip is specified to loop continuously. */
 @keyframes activity-ticker-scroll {
   from { transform: translateX(0); }
   to { transform: translateX(-50%); }
@@ -1501,12 +1504,8 @@ html {
   will-change: transform;
 }
 .activity-ticker:hover .activity-ticker-track,
-.activity-ticker:focus-within .activity-ticker-track,
 .activity-ticker[data-paused="true"] .activity-ticker-track {
   animation-play-state: paused;
-}
-@media (prefers-reduced-motion: reduce) {
-  .activity-ticker-track { animation: none; }
 }
 .featured-dot.active {
   background: var(--brand-gold);

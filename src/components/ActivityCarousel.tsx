@@ -20,7 +20,15 @@ import {
  *
  *  The strip's dark surface (#14171a / #262a30 borders) is a deliberate
  *  fixed treatment, like a news ticker band under the header, in both
- *  colour modes. */
+ *  colour modes.
+ *
+ *  Pause wiring, learned the hard way: touch pause listens for
+ *  pointerup AND pointercancel — a scroll gesture that starts on the
+ *  strip makes the browser cancel the pointer, and without the cancel
+ *  handler the strip stayed paused forever. There is deliberately no
+ *  :focus-within or prefers-reduced-motion freeze: focus returning
+ *  from the modal wedged the scroll the same way, and the strip is
+ *  specified to loop continuously. */
 export function ActivityCarousel() {
   const [activities, setActivities] = useState<ActivityItem[]>([]);
   const [selected, setSelected] = useState<ActivityItem | null>(null);
@@ -67,6 +75,7 @@ export function ActivityCarousel() {
           data-paused={paused ? "true" : undefined}
           onPointerDown={() => setTouchPaused(true)}
           onPointerUp={() => setTouchPaused(false)}
+          onPointerCancel={() => setTouchPaused(false)}
           onPointerLeave={() => setTouchPaused(false)}
           className="activity-ticker flex h-9 items-center overflow-hidden"
         >

@@ -25,6 +25,7 @@ import { WalletHeader } from "@/components/WalletHeader";
 import { ActivityCarousel } from "@/components/ActivityCarousel";
 import { NewTag } from "@/components/NewTag";
 import { CoverArt } from "@/components/CoverArt";
+import { StarIcon } from "@/components/StarIcon";
 import { GAME_COVER_PANELS, SUPPORT_COVER_PANELS, type CoverPanel } from "@/lib/store/covers";
 
 /** The hub is NOT a shop window, so it does not take StoreHomeData -- it needs
@@ -465,11 +466,16 @@ export function StoreHub({ products, categories }: StoreHubData) {
                         {p.name}
                       </span>
                       <span className="mt-auto text-[11px] font-bold tabular-nums text-foreground">
-                        {`${formatPrice(priceCents, p.currency)}${
-                          approxStarsForCents(priceCents)
-                            ? ` (${approxStarsForCents(priceCents)} stars)`
-                            : ""
-                        }`}
+                        {formatPrice(priceCents, p.currency)}
+                        {approxStarsForCents(priceCents) ? (
+                          <span
+                            className="ml-1 inline-flex items-center gap-0.5"
+                            title="Telegram Stars"
+                          >
+                            <StarIcon className="h-3 w-3" />
+                            {approxStarsForCents(priceCents)}
+                          </span>
+                        ) : null}
                       </span>
                     </div>
                   </Link>

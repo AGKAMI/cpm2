@@ -15,6 +15,7 @@ import { approxStarsForCents } from "@/lib/store/pricing";
 import { productImageFrameClass } from "@/lib/store/catalogue";
 import { AccountNotice } from "@/components/AccountNotice";
 import { NewTag } from "@/components/NewTag";
+import { StarIcon } from "@/components/StarIcon";
 import { useStoreAuth } from "@/components/StoreAuthGate";
 
 export function CategoryProductsClient({
@@ -116,8 +117,12 @@ export function CategoryProductsClient({
                       <span className="text-sm font-bold text-foreground">
                         {formatPrice(displayPriceCents, p.currency)}
                         {stars ? (
-                          <span className="ml-1 text-[11px] font-normal text-ink-soft">
-                            ({stars} stars)
+                          <span
+                            className="ml-1 inline-flex items-center gap-0.5 text-[11px] font-normal text-ink-soft"
+                            title="Telegram Stars"
+                          >
+                            <StarIcon className="h-3 w-3" />
+                            {stars}
                           </span>
                         ) : null}
                       </span>

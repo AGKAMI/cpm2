@@ -625,6 +625,19 @@ describe("mobile layout, eyebrow retirement and store gating", () => {
     assert.ok(!profile.includes("Delete account"), "no delete-account action without a backend");
   });
 
+  it("product cards price stars with the Telegram star icon, never bracketed text", () => {
+    // The product page and checkout render StarIcon + number; the card
+    // surfaces drifted to a plain "(N stars)" text suffix with no icon.
+    // All card price lines must use the icon like the rest of the app.
+    for (const rel of ["components/GameSectionList.tsx", "components/CategoryProductsClient.tsx", "components/StoreHub.tsx"]) {
+      const src = read(rel);
+      assert.ok(src.includes("<StarIcon"), `${rel} must render the Telegram star icon next to star prices`);
+      assert.ok(!src.includes("stars)`") && !src.includes("stars)"), `${rel} must not render bracketed star text`);
+    }
+    const productPage = read("components/ProductPageClient.tsx");
+    assert.ok(productPage.includes("<StarIcon"), "the product page keeps its star icon (the reference treatment)");
+  });
+
   it("game and section covers are collages of their options' own images", () => {
     const covers = read("lib/store/covers.ts");
     // CPM1 has 3 options inside it, CPM2 has 2 — the home tiles carry

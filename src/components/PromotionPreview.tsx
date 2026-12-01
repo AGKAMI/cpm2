@@ -21,12 +21,16 @@ export type PromotionPreviewData = {
 };
 
 export function PromotionPreview({ promo }: { promo: PromotionPreviewData }) {
-  const background = promo.backgroundColor || "var(--color-paper-raised)";
   const accent = promo.accentColor || "#d4af4f";
   return (
     <div
       className="promotion-card relative flex-1 overflow-hidden p-5 min-h-[160px]"
-      style={{ backgroundColor: background, color: accent ? "var(--color-paper-sunken)" : undefined }}
+      style={{
+        // The card is brushed metal in the promotion's Primary colour —
+        // the same metal the promoted product cards wear on the store.
+        ["--promo-metal" as string]: promo.backgroundColor || "#a8a292",
+        color: accent ? "var(--color-paper-sunken)" : undefined,
+      }}
     >
       {promo.imageUrl && (
         <>

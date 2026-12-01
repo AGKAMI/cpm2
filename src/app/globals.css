@@ -1998,16 +1998,19 @@ html {
   color: #fff;
 }
 
-/* Promotion card - always metallic background */
+/* Promotion card — brushed metal in the promotion's OWN chosen colour
+   (--promo-metal, fed from its Primary colour). It used to be a fixed
+   bronze no one could change; now the light/mid/deep metal tones are
+   derived from the one chosen colour, like the metallic badges. */
 .promotion-card {
   position: relative;
   overflow: hidden;
-  background: linear-gradient(105deg, #a8a292 0%, #7a7466 20%, #4a4436 38%, #a8a292 50%, #7a7466 66%, #4a4436 84%, #a8a292 100%);
+  background: linear-gradient(105deg, color-mix(in srgb, var(--promo-metal, #a8a292) 45%, white) 0%, color-mix(in srgb, var(--promo-metal, #a8a292) 78%, white) 20%, color-mix(in srgb, var(--promo-metal, #a8a292) 70%, black) 38%, color-mix(in srgb, var(--promo-metal, #a8a292) 45%, white) 50%, color-mix(in srgb, var(--promo-metal, #a8a292) 78%, white) 66%, color-mix(in srgb, var(--promo-metal, #a8a292) 70%, black) 84%, color-mix(in srgb, var(--promo-metal, #a8a292) 45%, white) 100%);
 }
 /* Metallic layer that fades INTO the promo image: opaque metal on the
    content side, dissolving to transparent over the photo (no hard edge). */
 .promo-metal-fade {
-  background: linear-gradient(105deg, #a8a292 0%, #7a7466 20%, #4a4436 38%, #a8a292 50%, #7a7466 66%, #4a4436 84%, #a8a292 100%);
+  background: linear-gradient(105deg, color-mix(in srgb, var(--promo-metal, #a8a292) 45%, white) 0%, color-mix(in srgb, var(--promo-metal, #a8a292) 78%, white) 20%, color-mix(in srgb, var(--promo-metal, #a8a292) 70%, black) 38%, color-mix(in srgb, var(--promo-metal, #a8a292) 45%, white) 50%, color-mix(in srgb, var(--promo-metal, #a8a292) 78%, white) 66%, color-mix(in srgb, var(--promo-metal, #a8a292) 70%, black) 84%, color-mix(in srgb, var(--promo-metal, #a8a292) 45%, white) 100%);
   -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 42%, transparent 80%);
   mask-image: linear-gradient(90deg, #000 0%, #000 42%, transparent 80%);
 }
@@ -2029,6 +2032,52 @@ html {
 @keyframes promotionShine {
   0% { left: -100%; }
   100% { left: 200%; }
+}
+/* Promoted product card — the card itself turns brushed metal in the
+   promotion's chosen colour (--promo-metal = its Primary colour), with
+   the shine sweep running across it, so a promoted product stands
+   apart from plain cards instead of wearing a flat colour wash.
+   Copy on metal is dark ink, like the metallic badges; the Telegram
+   star switches to its black variant to stay readable on the metal. */
+.promo-metal-card {
+  position: relative;
+  overflow: hidden;
+  color: #171208;
+  border: 1px solid color-mix(in srgb, var(--promo-metal, #d4af4f) 55%, black);
+  background: linear-gradient(105deg, color-mix(in srgb, var(--promo-metal, #d4af4f) 45%, white) 0%, color-mix(in srgb, var(--promo-metal, #d4af4f) 78%, white) 20%, color-mix(in srgb, var(--promo-metal, #d4af4f) 70%, black) 38%, color-mix(in srgb, var(--promo-metal, #d4af4f) 45%, white) 50%, color-mix(in srgb, var(--promo-metal, #d4af4f) 78%, white) 66%, color-mix(in srgb, var(--promo-metal, #d4af4f) 70%, black) 84%, color-mix(in srgb, var(--promo-metal, #d4af4f) 45%, white) 100%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 35%), 0 8px 24px -12px rgb(0 0 0 / 55%);
+}
+.promo-metal-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent 0%, rgb(255 255 255 / 45%) 50%, transparent 100%);
+  animation: promotionShine 3s infinite linear;
+  pointer-events: none;
+  z-index: 1;
+}
+/* !important because the house text utilities are hand-rolled with it
+   (see .text-foreground & co. above) — specificity alone loses. */
+.promo-metal-card .text-foreground,
+.promo-metal-card .text-primary { color: #171208 !important; }
+.promo-metal-card .text-ink-soft,
+.promo-metal-card .text-muted-foreground { color: rgb(23 18 8 / 66%) !important; }
+.promo-metal-card .border-border { border-color: rgb(23 18 8 / 18%); }
+.promo-metal-card .star-icon-light { display: inline-block; }
+.promo-metal-card .star-icon-dark { display: none; }
+/* Photo well on a metal card: deep tinted metal behind the car. */
+.promo-metal-media {
+  background: color-mix(in srgb, var(--promo-metal, #d4af4f) 30%, #0b0b0d);
+  border-color: color-mix(in srgb, var(--promo-metal, #d4af4f) 45%, black);
+}
+/* SOLD OUT wears the metallic pill bigger — it dominates the card. */
+.metallic-pill.soldout {
+  padding: 4px 12px;
+  font-size: 10px;
+  letter-spacing: 0.1em;
 }
 /* Custom checkbox styling */
 .custom-checkbox {

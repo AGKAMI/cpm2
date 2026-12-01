@@ -14,7 +14,7 @@ import { formatPrice, type VantaProduct } from "@/lib/store/client";
 import { approxStarsForCents } from "@/lib/store/pricing";
 import { productImageFrameClass } from "@/lib/store/catalogue";
 import { AccountNotice } from "@/components/AccountNotice";
-import { NewTag } from "@/components/NewTag";
+import { CardTags } from "@/components/CardTags";
 import { StarIcon } from "@/components/StarIcon";
 import { useStoreAuth } from "@/components/StoreAuthGate";
 
@@ -61,33 +61,34 @@ export function CategoryProductsClient({
               return (
                 <article
                   key={p.id}
-                  className={`flex flex-col overflow-hidden rounded-xl border bg-background ${
-                    p.promo ? "promo-card" : "border-border"
+                  className={`flex flex-col overflow-hidden rounded-xl border ${
+                    p.promo && !soldOut
+                      ? "promo-metal-card"
+                      : "border-border bg-background"
                   }`}
                   style={
-                    p.promo
+                    p.promo && !soldOut
                       ? {
-                          background: `linear-gradient(160deg, ${p.promo.backgroundColor}, ${p.promo.accentColor}22)`,
-                          borderColor: p.promo.accentColor,
+                          // Brushed metal in the promotion's Primary
+                          // colour — never a flat background wash.
+                          ["--promo-metal" as string]: p.promo.backgroundColor,
                         }
                       : undefined
                   }
                 >
-                  {p.promo ? (
-                    <div className="flex justify-center pt-1.5">
-                      <span
-                        className="promo-pill"
-                        style={{ ["--pill-hue" as string]: p.promo.pillColor }}
-                      >
-                        Promoted
-                      </span>
-                    </div>
-                  ) : null}
                   <Link
                     href={`/store/products/${p.id}`}
-                    className={`relative block ${productImageFrameClass(p.game ?? game)} overflow-hidden border-b border-border bg-secondary`}
+                    className={`relative block ${productImageFrameClass(p.game ?? game)} overflow-hidden border-b ${p.promo && !soldOut ? "promo-metal-media" : "border-border bg-secondary"}`}
                   >
-                    {p.isNew && <NewTag />}
+                    <CardTags
+                      className="absolute left-2 top-2 z-20"
+                      soldOut={soldOut}
+                      isNew={p.isNew}
+                      promoted={Boolean(p.promo)}
+                      pillColor={p.promo?.pillColor}
+                      onSale={p.isSale}
+                      featured={p.isFeatured}
+                    />
                     {p.coverUrl ? (
                       <img
                         src={p.coverUrl}

@@ -22,7 +22,7 @@ import { approxStarsForCents } from "@/lib/store/pricing";
 import { sectionForCategory, productImageFrameClass } from "@/lib/store/catalogue";
 import { Modal } from "@/components/ui/Modal";
 import { WalletHeader } from "@/components/WalletHeader";
-import { NewTag } from "@/components/NewTag";
+import { CardTags } from "@/components/CardTags";
 import { CoverArt } from "@/components/CoverArt";
 import { StarIcon } from "@/components/StarIcon";
 import { GAME_COVER_PANELS, SUPPORT_COVER_PANELS, type CoverPanel } from "@/lib/store/covers";
@@ -429,41 +429,53 @@ export function StoreHub({ products, categories }: StoreHubData) {
             {promoted.map((p) => {
               const promo = p.promo!;
               const priceCents = p.promoPriceCents ?? p.basePriceCents;
+              const soldOut = p.stockQuantity <= 0;
               return (
                 <li key={p.id}>
                   <Link
                     href={`/store/products/${p.id}`}
-                    className="promo-card flex h-full flex-col overflow-hidden rounded-xl border transition-colors hover:brightness-110"
-                    style={{
-                      background: `linear-gradient(160deg, ${promo.backgroundColor}, ${promo.accentColor}22)`,
-                      borderColor: promo.accentColor,
-                    }}
+                    className={`flex h-full flex-col overflow-hidden rounded-xl border transition-colors hover:brightness-110 ${
+                      soldOut ? "border-border bg-background" : "promo-metal-card"
+                    }`}
+                    style={
+                      soldOut
+                        ? undefined
+                        : {
+                            // Brushed metal in the promotion's Primary
+                            // colour — never a flat background wash.
+                            ["--promo-metal" as string]: promo.backgroundColor,
+                          }
+                    }
                   >
-                    <div className="flex justify-center pt-1.5">
-                      <span
-                        className="promo-pill"
-                        style={{ ["--pill-hue" as string]: promo.pillColor }}
-                      >
-                        Promoted
-                      </span>
-                    </div>
-                    <div className={`relative ${productImageFrameClass(p.game)} w-full overflow-hidden border-b border-border bg-secondary`}>
+                    <div className={`relative ${productImageFrameClass(p.game)} w-full overflow-hidden border-b ${soldOut ? "border-border bg-secondary" : "promo-metal-media"}`}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={p.coverUrl ?? ""}
                         alt={p.name}
-                        className="h-full w-full object-contain"
+                        className={`h-full w-full object-contain ${soldOut ? "out-of-stock-media" : ""}`}
                         loading="lazy"
                       />
-                      {p.isNew && <NewTag />}
+                      <CardTags
+                        className="absolute left-2 top-2 z-20"
+                        soldOut={soldOut}
+                        isNew={p.isNew}
+                        promoted
+                        pillColor={promo.pillColor}
+                        onSale={p.isSale}
+                        featured={p.isFeatured}
+                      />
                     </div>
                     <div className="flex flex-1 flex-col gap-1 p-2.5">
                       <span className="line-clamp-2 text-[11px] font-bold leading-tight text-foreground">
                         {p.name}
                       </span>
                       <span className="mt-auto text-[11px] font-bold tabular-nums text-foreground">
-                        {formatPrice(priceCents, p.currency)}
-                        {approxStarsForCents(priceCents) ? (
+                        {soldOut ? (
+                          <span style={{ color: "var(--destructive)" }}>SOLD OUT</span>
+                        ) : (
+                          formatPrice(priceCents, p.currency)
+                        )}
+                        {!soldOut && approxStarsForCents(priceCents) ? (
                           <span
                             className="ml-1 inline-flex items-center gap-0.5"
                             title="Telegram Stars"
@@ -549,7 +561,15 @@ export function StoreHub({ products, categories }: StoreHubData) {
                         alt={p.name}
                         className="h-full w-full object-contain"
                       />
-                      {p.isNew && <NewTag />}
+                      <CardTags
+                        className="absolute left-2 top-2 z-20"
+                        soldOut={p.stockQuantity <= 0}
+                        isNew={p.isNew}
+                        promoted={Boolean(p.promo)}
+                        pillColor={p.promo?.pillColor}
+                        onSale={p.isSale}
+                        featured={p.isFeatured}
+                      />
                     </div>
                     <div className="flex items-center justify-between">
                       <span className="truncate font-bold text-sm">

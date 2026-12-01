@@ -355,6 +355,33 @@ describe("payfast · shared signature", () => {
   });
 });
 
+describe("catalogue · card tag hierarchy", () => {
+  it("orders tags NEW, PROMOTED, SALE, FEATURED on one line", async () => {
+    const { orderedCardTags } = await import("../src/lib/store/catalogue.ts");
+    assert.deepEqual(orderedCardTags({}), []);
+    assert.deepEqual(orderedCardTags({ isNew: true }), ["new"]);
+    assert.deepEqual(orderedCardTags({ isNew: true, promoted: true }), ["new", "promoted"]);
+    assert.deepEqual(
+      orderedCardTags({ isNew: true, promoted: true, onSale: true }),
+      ["new", "promoted", "sale"],
+    );
+    assert.deepEqual(
+      orderedCardTags({ isNew: true, promoted: true, onSale: true, featured: true }),
+      ["new", "promoted", "sale", "featured"],
+    );
+    assert.deepEqual(orderedCardTags({ onSale: true }), ["sale"]);
+  });
+
+  it("sold out suppresses every other tag, promotion included", async () => {
+    const { orderedCardTags } = await import("../src/lib/store/catalogue.ts");
+    assert.deepEqual(
+      orderedCardTags({ soldOut: true, isNew: true, promoted: true, onSale: true, featured: true }),
+      ["soldout"],
+    );
+    assert.deepEqual(orderedCardTags({ soldOut: true }), ["soldout"]);
+  });
+});
+
 describe("catalogue · category section routing", () => {
   it("routes a category to the section its visible products live in", async () => {
     const { sectionForCategory } = await import("../src/lib/store/catalogue.ts");

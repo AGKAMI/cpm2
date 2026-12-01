@@ -13,6 +13,7 @@ import { PageHeading } from "@/components/PageHeading";
 import { Button } from "@/components/ui/Button";
 import { addToCartLocal } from "@/lib/store/cart-client";
 import { productImageFrameClass, productImageSize } from "@/lib/store/catalogue";
+import { CardTags } from "@/components/CardTags";
 import { ProductSkeleton } from "@/components/skeleton";
 import { CartPlusIcon } from "@/components/ui/icons";
 import { StarIcon } from "@/components/StarIcon";
@@ -238,38 +239,14 @@ export function ProductPageClient({
                             {exclusivityLabel}
                           </span>
                         )}
-                        {product.isNew && (
-                          <span
-                            className="metallic-pill"
-                            style={{ ["--pill-hue" as string]: "#3b82f6" }}
-                          >
-                            New
-                          </span>
-                        )}
-                        {product.isSale && (
-                          <span
-                            className="metallic-pill"
-                            style={{ ["--pill-hue" as string]: "#ef4444" }}
-                          >
-                            Sale
-                          </span>
-                        )}
-                        {product.isFeatured && (
-                          <span
-                            className="metallic-pill"
-                            style={{ ["--pill-hue" as string]: "#d4af4f" }}
-                          >
-                            Featured
-                          </span>
-                        )}
-                        {product.stockQuantity === 0 && (
-                          <span
-                            className="metallic-pill"
-                            style={{ ["--pill-hue" as string]: "#ef4444" }}
-                          >
-                            Sold out
-                          </span>
-                        )}
+                        <CardTags
+                          soldOut={product.stockQuantity === 0}
+                          isNew={product.isNew}
+                          promoted={Boolean(product.promo)}
+                          pillColor={product.promo?.pillColor}
+                          onSale={product.isSale}
+                          featured={product.isFeatured}
+                        />
           </div>
         </div>
       </section>
@@ -278,12 +255,13 @@ export function ProductPageClient({
         {/* Left column: details */}
         <div className="flex flex-col gap-6">
           <section
-            className={`panel rounded-xl border border-border p-6 ${product.promo ? "promo-card" : ""}`}
+            className={`panel rounded-xl border border-border p-6 ${product.promo ? "promo-metal-card" : ""}`}
             style={
               product.promo
                 ? {
-                    background: `linear-gradient(160deg, ${product.promo.backgroundColor}, ${product.promo.accentColor}22)`,
-                    borderColor: product.promo.accentColor,
+                    // Brushed metal in the promotion's Primary colour,
+                    // matching the promoted product cards.
+                    ["--promo-metal" as string]: product.promo.backgroundColor,
                   }
                 : undefined
             }

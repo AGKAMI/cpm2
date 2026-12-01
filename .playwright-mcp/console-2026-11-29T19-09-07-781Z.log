@@ -1,0 +1,12 @@
+[     268ms] [LOG] [Telegram.WebView] > postEvent web_app_set_header_color {color_key: bg_color} @ https://telegram.org/js/telegram-web-app.js:135
+[     268ms] [LOG] [Telegram.WebView] > postEvent web_app_set_bottom_bar_color {color: #ffffff} @ https://telegram.org/js/telegram-web-app.js:135
+[     268ms] [LOG] [Telegram.WebView] > postEvent web_app_request_theme  @ https://telegram.org/js/telegram-web-app.js:135
+[     268ms] [LOG] [Telegram.WebView] > postEvent web_app_request_viewport  @ https://telegram.org/js/telegram-web-app.js:135
+[     268ms] [LOG] [Telegram.WebView] > postEvent web_app_request_safe_area  @ https://telegram.org/js/telegram-web-app.js:135
+[     268ms] [LOG] [Telegram.WebView] > postEvent web_app_request_content_safe_area  @ https://telegram.org/js/telegram-web-app.js:135
+[     285ms] [LOG] [Telegram.WebView] > postEvent web_app_ready  @ https://telegram.org/js/telegram-web-app.js:135
+[     285ms] [LOG] [Telegram.WebView] > postEvent web_app_expand  @ https://telegram.org/js/telegram-web-app.js:135
+[     520ms] [WARNING] Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently @ :1
+[     634ms] [ERROR] Failed to load resource: the server responded with a status of 401 () @ https://cpm2-bay.vercel.app/api/auth/owner:1
+[     950ms] [ERROR] Failed to load resource: the server responded with a status of 401 () @ https://cpm2-bay.vercel.app/api/auth/owner:1
+[    1272ms] [ERROR] Failed to load resource: the server responded with a status of 401 () @ https://cpm2-bay.vercel.app/api/auth/owner:1

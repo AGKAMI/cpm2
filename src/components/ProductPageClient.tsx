@@ -56,10 +56,8 @@ function promoAwarePrice(product: VantaProduct): number {
 
 export function ProductPageClient({
   productId,
-  storeStats,
 }: {
   productId: string;
-  storeStats?: { soldCount: number; activeListings: number; totalStock: number } | null;
 }) {
 
   const [product, setProduct] = useState<VantaProduct | null>(null);
@@ -420,27 +418,6 @@ export function ProductPageClient({
 
           {/* Account-management warning — only for credential-delivered stock */}
           {product?.kind === "account" ? <AccountNotice /> : null}
-
-          {/* Store statistics — real counts, computed server-side */}
-          {storeStats ? (
-            <section className="mt-6 grid grid-cols-3 gap-2">
-              {[
-                { label: "Sold", value: storeStats.soldCount },
-                { label: "Listings", value: storeStats.activeListings },
-                { label: "In stock", value: storeStats.totalStock },
-              ].map((stat) => (
-                <div
-                  key={stat.label}
-                  className="rounded-xl border border-border bg-background py-3 text-center"
-                >
-                  <p className="text-lg font-bold text-foreground">
-                    {stat.value.toLocaleString("en-ZA")}
-                  </p>
-                  <p className="text-[11px] text-ink-soft">{stat.label}</p>
-                </div>
-              ))}
-            </section>
-          ) : null}
 
           {/* Loyalty — derived from real Stars spend; the threshold unlocks lifetime free */}
           {loyaltyStars !== null ? (

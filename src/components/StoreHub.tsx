@@ -529,19 +529,38 @@ export function StoreHub({ products, categories }: StoreHubData) {
       {arrivals.length > 0 && (
         <Shelf title="New additions" actionHref="/store/cpm2/cars" actionLabel="Browse">
           <ul className="grid gap-3 sm:grid-cols-2">
-            {arrivals.map((p) => (
-              <li key={p.id}>
-                <Link
-                  href={`/store/products/${p.id}`}
-                  className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-secondary px-4 py-3 text-xs text-foreground hover:border-primary/60"
-                >
-                  <span className="truncate font-bold">{p.name}</span>
-                  <span className="shrink-0 tabular-nums text-ink-soft">
-                    R {(p.basePriceCents / 100).toFixed(2)}
-                  </span>
-                </Link>
-              </li>
-            ))}
+            {arrivals.map((p) => {
+              if (!p.coverUrl) return null;
+              return (
+                <li key={p.id}>
+                  <Link
+                    href={`/store/products/${p.id}`}
+                    className="flex flex-col gap-2 rounded-2xl border border-border bg-secondary p-3 hover:border-primary/60 transition-colors"
+                  >
+                    <div
+                      className={`relative ${productImageFrameClass(
+                        p.game ?? "cpm2"
+                      )} overflow-hidden rounded-xl border border-border bg-secondary`}
+                    >
+                      <img
+                        src={p.coverUrl}
+                        alt={p.name}
+                        className="h-full w-full object-contain"
+                      />
+                      {p.isNew && <NewTag />}
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="truncate font-bold text-sm">
+                        {p.name}
+                      </span>
+                      <span className="tabular-nums text-ink-soft text-xs">
+                        R {(p.basePriceCents / 100).toFixed(2)}
+                      </span>
+                    </div>
+                  </Link>
+                </li>
+              );
+            })}
           </ul>
         </Shelf>
       )}

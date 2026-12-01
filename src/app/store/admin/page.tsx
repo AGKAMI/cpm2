@@ -799,10 +799,10 @@ export default function AdminPage() {
       setError(null);
       try {
         await vantaApi.deleteProduct(id);
-        setMsg("Product hidden from the store.");
+        toast.success("Product hidden from the store.");
         await load();
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to delete product.");
+        toast.error(err instanceof Error ? err.message : "Failed to delete product.");
       }
     };
 
@@ -820,10 +820,10 @@ export default function AdminPage() {
       setError(null);
       try {
         await vantaApi.deleteProductPermanently(p.id);
-        setMsg("Product permanently deleted.");
+        toast.success("Product permanently deleted.");
         await load();
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to delete product.");
+        toast.error(err instanceof Error ? err.message : "Failed to delete product.");
       }
     };
 

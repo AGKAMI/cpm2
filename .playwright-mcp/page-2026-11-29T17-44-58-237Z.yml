@@ -1,0 +1,628 @@
+- generic [ref=f2e3]:
+  - generic [ref=f2e5]:
+    - link [ref=f2e6] [cursor=pointer]:
+      - /url: /
+      - img "SVG Repo - Search, explore, edit and share open licensed SVG vectors" [ref=f2e8]
+    - generic [ref=f2e10]:
+      - generic [ref=f2e11]: CTRL + K
+      - img "Searching" [ref=f2e15]
+      - textbox "Search vectors and icons" [ref=f2e17]:
+        - /placeholder: Search for vectors and icons...
+    - list [ref=f2e18]:
+      - listitem [ref=f2e19] [cursor=pointer]:
+        - link "Vector Collections" [ref=f2e20]:
+          - /url: /collections/
+      - listitem [ref=f2e21] [cursor=pointer]:
+        - link "Saved Vectors" [ref=f2e22]:
+          - /url: /saved/
+  - generic [ref=f2e25]:
+    - generic [ref=f2e27]:
+      - link "Home" [ref=f2e28] [cursor=pointer]:
+        - /url: /
+      - link "Vectors" [ref=f2e33] [cursor=pointer]:
+        - /url: /collections/
+      - link "Trash" [ref=f2e38] [cursor=pointer]:
+        - /url: /vectors/trash/
+    - heading "Trash Vectors" [level=1] [ref=f2e39]
+    - paragraph [ref=f2e40]: Free Trash SVG Vectors and Icons. Trash icons and vector packs for Sketch, Figma, websites or apps. Browse 50 vector icons about Trash term.
+    - list [ref=f2e42]:
+      - listitem [ref=f2e43]:
+        - link "All Styles" [ref=f2e44] [cursor=pointer]:
+          - /url: /vectors/trash/
+          - text: All
+          - generic [ref=f2e45]: Styles
+      - listitem [ref=f2e46]:
+        - link "Monocolor Vectors Monocolor" [ref=f2e47] [cursor=pointer]:
+          - /url: /vectors/trash/monocolor/
+          - img "Monocolor Vectors" [ref=f2e48]
+          - generic [ref=f2e49]: Monocolor
+      - listitem [ref=f2e50]:
+        - link "Multicolor Vectors Multicolor" [ref=f2e51] [cursor=pointer]:
+          - /url: /vectors/trash/multicolor/
+          - img "Multicolor Vectors" [ref=f2e52]
+          - generic [ref=f2e53]: Multicolor
+      - listitem [ref=f2e54]:
+        - link "Duotone Vectors Duotone" [ref=f2e55] [cursor=pointer]:
+          - /url: /vectors/trash/duotone/
+          - img "Duotone Vectors" [ref=f2e56]
+          - generic [ref=f2e57]: Duotone
+      - listitem [ref=f2e58]:
+        - link "Outlined Vectors Outlined" [ref=f2e59] [cursor=pointer]:
+          - /url: /vectors/trash/outlined/
+          - img "Outlined Vectors" [ref=f2e60]
+          - generic [ref=f2e61]: Outlined
+      - listitem [ref=f2e62]:
+        - link "Filled Vectors Filled" [ref=f2e63] [cursor=pointer]:
+          - /url: /vectors/trash/filled/
+          - img "Filled Vectors" [ref=f2e64]
+          - generic [ref=f2e65]: Filled
+      - listitem [ref=f2e66]:
+        - link "Icon Vectors Icon" [ref=f2e67] [cursor=pointer]:
+          - /url: /vectors/trash/icon/
+          - img "Icon Vectors" [ref=f2e68]
+          - generic [ref=f2e69]: Icon
+      - listitem [ref=f2e70]:
+        - link "Glyph Vectors Glyph" [ref=f2e71] [cursor=pointer]:
+          - /url: /vectors/trash/glyph/
+          - img "Glyph Vectors" [ref=f2e72]
+          - generic [ref=f2e73]: Glyph
+      - listitem [ref=f2e74]:
+        - link "Rounded Vectors Rounded" [ref=f2e75] [cursor=pointer]:
+          - /url: /vectors/trash/rounded/
+          - img "Rounded Vectors" [ref=f2e76]
+          - generic [ref=f2e77]: Rounded
+      - listitem [ref=f2e78]:
+        - link "Sharp Vectors Sharp" [ref=f2e79] [cursor=pointer]:
+          - /url: /vectors/trash/sharp/
+          - img "Sharp Vectors" [ref=f2e80]
+          - generic [ref=f2e81]: Sharp
+    - button "Select icons" [ref=f2e84] [cursor=pointer]
+    - generic [ref=f2e85]:
+      - generic [ref=f2e86]:
+        - link [ref=f2e88] [cursor=pointer]:
+          - /url: /svg/535698/trash
+          - img "Trash SVG File" [ref=f2e89]
+        - generic [ref=f2e90]:
+          - button "Save Trash" [ref=f2e91] [cursor=pointer]
+          - button "Download Trash SVG" [ref=f2e94] [cursor=pointer]
+          - button "Use the collection of Trash" [ref=f2e97] [cursor=pointer]
+          - generic [ref=f2e100]: Trash SVG Icon
+      - generic [ref=f2e101]:
+        - link [ref=f2e103] [cursor=pointer]:
+          - /url: /svg/533007/trash
+          - img "Trash SVG File" [ref=f2e104]
+        - generic [ref=f2e105]:
+          - button "Save Trash" [ref=f2e106] [cursor=pointer]
+          - button "Download Trash SVG" [ref=f2e109] [cursor=pointer]
+          - button "Use the collection of Trash" [ref=f2e112] [cursor=pointer]
+          - generic [ref=f2e115]: Trash SVG Icon
+      - generic [ref=f2e116]:
+        - link [ref=f2e118] [cursor=pointer]:
+          - /url: /svg/522459/trash
+          - img "Trash SVG File" [ref=f2e119]
+        - generic [ref=f2e120]:
+          - button "Save Trash" [ref=f2e121] [cursor=pointer]
+          - button "Download Trash SVG" [ref=f2e124] [cursor=pointer]
+          - button "Use the collection of Trash" [ref=f2e127] [cursor=pointer]
+          - generic [ref=f2e130]: Trash SVG Icon
+      - generic [ref=f2e131]:
+        - link [ref=f2e133] [cursor=pointer]:
+          - /url: /svg/522319/trash
+          - img "Trash SVG File" [ref=f2e134]
+        - generic [ref=f2e135]:
+          - button "Save Trash" [ref=f2e136] [cursor=pointer]
+          - button "Download Trash SVG" [ref=f2e139] [cursor=pointer]
+          - button "Use the collection of Trash" [ref=f2e142] [cursor=pointer]
+          - generic [ref=f2e145]: Trash SVG Icon
+      - generic [ref=f2e146]:
+        - link [ref=f2e148] [cursor=pointer]:
+          - /url: /svg/522316/trash
+          - img "Trash SVG File" [ref=f2e149]
+        - generic [ref=f2e150]:
+          - button "Save Trash" [ref=f2e151] [cursor=pointer]
+          - button "Download Trash SVG" [ref=f2e154] [cursor=pointer]
+          - button "Use the collection of Trash" [ref=f2e157] [cursor=pointer]
+          - generic [ref=f2e160]: Trash SVG Icon
+      - generic [ref=f2e161]:
+        - link [ref=f2e163] [cursor=pointer]:
+          - /url: /svg/521893/trash
+          - img "Trash SVG File" [ref=f2e164]
+        - generic [ref=f2e165]:
+          - button "Save Trash" [ref=f2e166] [cursor=pointer]
+          - button "Download Trash SVG" [ref=f2e169] [cursor=pointer]
+          - button "Use the collection of Trash" [ref=f2e172] [cursor=pointer]
+          - generic [ref=f2e175]: Trash SVG Icon
+      - generic [ref=f2e176]:
+        - link [ref=f2e178] [cursor=pointer]:
+          - /url: /svg/521005/trash
+          - img "Trash SVG File" [ref=f2e179]
+        - generic [ref=f2e180]:
+          - button "Save Trash" [ref=f2e181] [cursor=pointer]
+          - button "Download Trash SVG" [ref=f2e184] [cursor=pointer]
+          - button "Use the collection of Trash" [ref=f2e187] [cursor=pointer]
+          - generic [ref=f2e190]: Trash SVG Icon
+      - generic [ref=f2e191]:
+        - link [ref=f2e193] [cursor=pointer]:
+          - /url: /svg/533031/trash-undo-alt
+          - img "Trash Undo Alt SVG File" [ref=f2e194]
+        - generic [ref=f2e195]:
+          - button "Save Trash Undo Alt" [ref=f2e196] [cursor=pointer]
+          - button "Download Trash Undo Alt SVG" [ref=f2e199] [cursor=pointer]
+          - button "Use the collection of Trash Undo Alt" [ref=f2e202] [cursor=pointer]
+          - generic [ref=f2e205]: Trash Undo Alt SVG Icon
+      - generic [ref=f2e206]:
+        - link [ref=f2e208] [cursor=pointer]:
+          - /url: /svg/533027/trash-slash-alt
+          - img "Trash Slash Alt SVG File" [ref=f2e209]
+        - generic [ref=f2e210]:
+          - button "Save Trash Slash Alt" [ref=f2e211] [cursor=pointer]
+          - button "Download Trash Slash Alt SVG" [ref=f2e214] [cursor=pointer]
+          - button "Use the collection of Trash Slash Alt" [ref=f2e217] [cursor=pointer]
+          - generic [ref=f2e220]: Trash Slash Alt SVG Icon
+      - generic [ref=f2e221]:
+        - link [ref=f2e223] [cursor=pointer]:
+          - /url: /svg/533025/trash-undo
+          - img "Trash Undo SVG File" [ref=f2e224]
+        - generic [ref=f2e225]:
+          - button "Save Trash Undo" [ref=f2e226] [cursor=pointer]
+          - button "Download Trash Undo SVG" [ref=f2e229] [cursor=pointer]
+          - button "Use the collection of Trash Undo" [ref=f2e232] [cursor=pointer]
+          - generic [ref=f2e235]: Trash Undo SVG Icon
+      - generic [ref=f2e236]:
+        - link [ref=f2e238] [cursor=pointer]:
+          - /url: /svg/533024/trash-xmark
+          - img "Trash Xmark SVG File" [ref=f2e239]
+        - generic [ref=f2e240]:
+          - button "Save Trash Xmark" [ref=f2e241] [cursor=pointer]
+          - button "Download Trash Xmark SVG" [ref=f2e244] [cursor=pointer]
+          - button "Use the collection of Trash Xmark" [ref=f2e247] [cursor=pointer]
+          - generic [ref=f2e250]: Trash Xmark SVG Icon
+      - generic [ref=f2e251]:
+        - link [ref=f2e253] [cursor=pointer]:
+          - /url: /svg/533023/trash-xmark-alt
+          - img "Trash Xmark Alt SVG File" [ref=f2e254]
+        - generic [ref=f2e255]:
+          - button "Save Trash Xmark Alt" [ref=f2e256] [cursor=pointer]
+          - button "Download Trash Xmark Alt SVG" [ref=f2e259] [cursor=pointer]
+          - button "Use the collection of Trash Xmark Alt" [ref=f2e262] [cursor=pointer]
+          - generic [ref=f2e265]: Trash Xmark Alt SVG Icon
+      - generic [ref=f2e266]:
+        - link [ref=f2e268] [cursor=pointer]:
+          - /url: /svg/533022/trash-plus-alt
+          - img "Trash Plus Alt SVG File" [ref=f2e269]
+        - generic [ref=f2e270]:
+          - button "Save Trash Plus Alt" [ref=f2e271] [cursor=pointer]
+          - button "Download Trash Plus Alt SVG" [ref=f2e274] [cursor=pointer]
+          - button "Use the collection of Trash Plus Alt" [ref=f2e277] [cursor=pointer]
+          - generic [ref=f2e280]: Trash Plus Alt SVG Icon
+      - generic [ref=f2e281]:
+        - link [ref=f2e283] [cursor=pointer]:
+          - /url: /svg/533021/trash-slash
+          - img "Trash Slash SVG File" [ref=f2e284]
+        - generic [ref=f2e285]:
+          - button "Save Trash Slash" [ref=f2e286] [cursor=pointer]
+          - button "Download Trash Slash SVG" [ref=f2e289] [cursor=pointer]
+          - button "Use the collection of Trash Slash" [ref=f2e292] [cursor=pointer]
+          - generic [ref=f2e295]: Trash Slash SVG Icon
+      - generic [ref=f2e296]:
+        - link [ref=f2e298] [cursor=pointer]:
+          - /url: /svg/533020/trash-list-alt
+          - img "Trash List Alt SVG File" [ref=f2e299]
+        - generic [ref=f2e300]:
+          - button "Save Trash List Alt" [ref=f2e301] [cursor=pointer]
+          - button "Download Trash List Alt SVG" [ref=f2e304] [cursor=pointer]
+          - button "Use the collection of Trash List Alt" [ref=f2e307] [cursor=pointer]
+          - generic [ref=f2e310]: Trash List Alt SVG Icon
+      - generic [ref=f2e311]:
+        - link [ref=f2e313] [cursor=pointer]:
+          - /url: /svg/533019/trash-list
+          - img "Trash List SVG File" [ref=f2e314]
+        - generic [ref=f2e315]:
+          - button "Save Trash List" [ref=f2e316] [cursor=pointer]
+          - button "Download Trash List SVG" [ref=f2e319] [cursor=pointer]
+          - button "Use the collection of Trash List" [ref=f2e322] [cursor=pointer]
+          - generic [ref=f2e325]: Trash List SVG Icon
+      - generic [ref=f2e326]:
+        - link [ref=f2e328] [cursor=pointer]:
+          - /url: /svg/533018/trash-plus
+          - img "Trash Plus SVG File" [ref=f2e329]
+        - generic [ref=f2e330]:
+          - button "Save Trash Plus" [ref=f2e331] [cursor=pointer]
+          - button "Download Trash Plus SVG" [ref=f2e334] [cursor=pointer]
+          - button "Use the collection of Trash Plus" [ref=f2e337] [cursor=pointer]
+          - generic [ref=f2e340]: Trash Plus SVG Icon
+      - generic [ref=f2e341]:
+        - link [ref=f2e343] [cursor=pointer]:
+          - /url: /svg/533017/trash-blank-alt
+          - img "Trash Blank Alt SVG File" [ref=f2e344]
+        - generic [ref=f2e345]:
+          - button "Save Trash Blank Alt" [ref=f2e346] [cursor=pointer]
+          - button "Download Trash Blank Alt SVG" [ref=f2e349] [cursor=pointer]
+          - button "Use the collection of Trash Blank Alt" [ref=f2e352] [cursor=pointer]
+          - generic [ref=f2e355]: Trash Blank Alt SVG Icon
+      - generic [ref=f2e356]:
+        - link [ref=f2e358] [cursor=pointer]:
+          - /url: /svg/533016/trash-clock-alt
+          - img "Trash Clock Alt SVG File" [ref=f2e359]
+        - generic [ref=f2e360]:
+          - button "Save Trash Clock Alt" [ref=f2e361] [cursor=pointer]
+          - button "Download Trash Clock Alt SVG" [ref=f2e364] [cursor=pointer]
+          - button "Use the collection of Trash Clock Alt" [ref=f2e367] [cursor=pointer]
+          - generic [ref=f2e370]: Trash Clock Alt SVG Icon
+      - generic [ref=f2e371]:
+        - link [ref=f2e373] [cursor=pointer]:
+          - /url: /svg/533015/trash-check
+          - img "Trash Check SVG File" [ref=f2e374]
+        - generic [ref=f2e375]:
+          - button "Save Trash Check" [ref=f2e376] [cursor=pointer]
+          - button "Download Trash Check SVG" [ref=f2e379] [cursor=pointer]
+          - button "Use the collection of Trash Check" [ref=f2e382] [cursor=pointer]
+          - generic [ref=f2e385]: Trash Check SVG Icon
+      - generic [ref=f2e386]:
+        - link [ref=f2e388] [cursor=pointer]:
+          - /url: /svg/533014/trash-blank
+          - img "Trash Blank SVG File" [ref=f2e389]
+        - generic [ref=f2e390]:
+          - button "Save Trash Blank" [ref=f2e391] [cursor=pointer]
+          - button "Download Trash Blank SVG" [ref=f2e394] [cursor=pointer]
+          - button "Use the collection of Trash Blank" [ref=f2e397] [cursor=pointer]
+          - generic [ref=f2e400]: Trash Blank SVG Icon
+      - generic [ref=f2e401]:
+        - link [ref=f2e403] [cursor=pointer]:
+          - /url: /svg/533013/trash-check-alt
+          - img "Trash Check Alt SVG File" [ref=f2e404]
+        - generic [ref=f2e405]:
+          - button "Save Trash Check Alt" [ref=f2e406] [cursor=pointer]
+          - button "Download Trash Check Alt SVG" [ref=f2e409] [cursor=pointer]
+          - button "Use the collection of Trash Check Alt" [ref=f2e412] [cursor=pointer]
+          - generic [ref=f2e415]: Trash Check Alt SVG Icon
+      - generic [ref=f2e416]:
+        - link [ref=f2e418] [cursor=pointer]:
+          - /url: /svg/533012/trash-clock
+          - img "Trash Clock SVG File" [ref=f2e419]
+        - generic [ref=f2e420]:
+          - button "Save Trash Clock" [ref=f2e421] [cursor=pointer]
+          - button "Download Trash Clock SVG" [ref=f2e424] [cursor=pointer]
+          - button "Use the collection of Trash Clock" [ref=f2e427] [cursor=pointer]
+          - generic [ref=f2e430]: Trash Clock SVG Icon
+      - generic [ref=f2e431]:
+        - link [ref=f2e433] [cursor=pointer]:
+          - /url: /svg/533010/trash-alt
+          - img "Trash Alt SVG File" [ref=f2e434]
+        - generic [ref=f2e435]:
+          - button "Save Trash Alt" [ref=f2e436] [cursor=pointer]
+          - button "Download Trash Alt SVG" [ref=f2e439] [cursor=pointer]
+          - button "Use the collection of Trash Alt" [ref=f2e442] [cursor=pointer]
+          - generic [ref=f2e445]: Trash Alt SVG Icon
+      - generic [ref=f2e446]:
+        - link [ref=f2e448] [cursor=pointer]:
+          - /url: /svg/533009/trash-arrow-up-alt
+          - img "Trash Arrow Up Alt SVG File" [ref=f2e449]
+        - generic [ref=f2e450]:
+          - button "Save Trash Arrow Up Alt" [ref=f2e451] [cursor=pointer]
+          - button "Download Trash Arrow Up Alt SVG" [ref=f2e454] [cursor=pointer]
+          - button "Use the collection of Trash Arrow Up Alt" [ref=f2e457] [cursor=pointer]
+          - generic [ref=f2e460]: Trash Arrow Up Alt SVG Icon
+      - generic [ref=f2e461]:
+        - link [ref=f2e463] [cursor=pointer]:
+          - /url: /svg/533008/trash-arrow-up
+          - img "Trash Arrow Up SVG File" [ref=f2e464]
+        - generic [ref=f2e465]:
+          - button "Save Trash Arrow Up" [ref=f2e466] [cursor=pointer]
+          - button "Download Trash Arrow Up SVG" [ref=f2e469] [cursor=pointer]
+          - button "Use the collection of Trash Arrow Up" [ref=f2e472] [cursor=pointer]
+          - generic [ref=f2e475]: Trash Arrow Up SVG Icon
+      - generic [ref=f2e476]:
+        - link [ref=f2e478] [cursor=pointer]:
+          - /url: /svg/529257/trash-bin-trash
+          - img "Trash Bin Trash SVG File" [ref=f2e479]
+        - generic [ref=f2e480]:
+          - button "Save Trash Bin Trash" [ref=f2e481] [cursor=pointer]
+          - button "Download Trash Bin Trash SVG" [ref=f2e484] [cursor=pointer]
+          - button "Use the collection of Trash Bin Trash" [ref=f2e487] [cursor=pointer]
+          - generic [ref=f2e490]: Trash Bin Trash SVG Icon
+      - generic [ref=f2e491]:
+        - link [ref=f2e493] [cursor=pointer]:
+          - /url: /svg/529256/trash-bin-minimalistic
+          - img "Trash Bin Minimalistic SVG File" [ref=f2e494]
+        - generic [ref=f2e495]:
+          - button "Save Trash Bin Minimalistic" [ref=f2e496] [cursor=pointer]
+          - button "Download Trash Bin Minimalistic SVG" [ref=f2e499] [cursor=pointer]
+          - button "Use the collection of Trash Bin Minimalistic" [ref=f2e502] [cursor=pointer]
+          - generic [ref=f2e505]: Trash Bin Minimalistic SVG Icon
+      - generic [ref=f2e506]:
+        - link [ref=f2e508] [cursor=pointer]:
+          - /url: /svg/529255/trash-bin-minimalistic-2
+          - img "Trash Bin Minimalistic 2 SVG File" [ref=f2e509]
+        - generic [ref=f2e510]:
+          - button "Save Trash Bin Minimalistic 2" [ref=f2e511] [cursor=pointer]
+          - button "Download Trash Bin Minimalistic 2 SVG" [ref=f2e514] [cursor=pointer]
+          - button "Use the collection of Trash Bin Minimalistic 2" [ref=f2e517] [cursor=pointer]
+          - generic [ref=f2e520]: Trash Bin Minimalistic 2 SVG Icon
+      - generic [ref=f2e521]:
+        - link [ref=f2e523] [cursor=pointer]:
+          - /url: /svg/529254/trash-bin-2
+          - img "Trash Bin 2 SVG File" [ref=f2e524]
+        - generic [ref=f2e525]:
+          - button "Save Trash Bin 2" [ref=f2e526] [cursor=pointer]
+          - button "Download Trash Bin 2 SVG" [ref=f2e529] [cursor=pointer]
+          - button "Use the collection of Trash Bin 2" [ref=f2e532] [cursor=pointer]
+          - generic [ref=f2e535]: Trash Bin 2 SVG Icon
+      - generic [ref=f2e536]:
+        - link [ref=f2e538] [cursor=pointer]:
+          - /url: /svg/527928/trash-bin-trash
+          - img "Trash Bin Trash SVG File" [ref=f2e539]
+        - generic [ref=f2e540]:
+          - button "Save Trash Bin Trash" [ref=f2e541] [cursor=pointer]
+          - button "Download Trash Bin Trash SVG" [ref=f2e544] [cursor=pointer]
+          - button "Use the collection of Trash Bin Trash" [ref=f2e547] [cursor=pointer]
+          - generic [ref=f2e550]: Trash Bin Trash SVG Icon
+      - generic [ref=f2e551]:
+        - link [ref=f2e553] [cursor=pointer]:
+          - /url: /svg/527927/trash-bin-minimalistic
+          - img "Trash Bin Minimalistic SVG File" [ref=f2e554]
+        - generic [ref=f2e555]:
+          - button "Save Trash Bin Minimalistic" [ref=f2e556] [cursor=pointer]
+          - button "Download Trash Bin Minimalistic SVG" [ref=f2e559] [cursor=pointer]
+          - button "Use the collection of Trash Bin Minimalistic" [ref=f2e562] [cursor=pointer]
+          - generic [ref=f2e565]: Trash Bin Minimalistic SVG Icon
+      - generic [ref=f2e566]:
+        - link [ref=f2e568] [cursor=pointer]:
+          - /url: /svg/527926/trash-bin-2
+          - img "Trash Bin 2 SVG File" [ref=f2e569]
+        - generic [ref=f2e570]:
+          - button "Save Trash Bin 2" [ref=f2e571] [cursor=pointer]
+          - button "Download Trash Bin 2 SVG" [ref=f2e574] [cursor=pointer]
+          - button "Use the collection of Trash Bin 2" [ref=f2e577] [cursor=pointer]
+          - generic [ref=f2e580]: Trash Bin 2 SVG Icon
+      - generic [ref=f2e581]:
+        - link [ref=f2e583] [cursor=pointer]:
+          - /url: /svg/527925/trash-bin-minimalistic-2
+          - img "Trash Bin Minimalistic 2 SVG File" [ref=f2e584]
+        - generic [ref=f2e585]:
+          - button "Save Trash Bin Minimalistic 2" [ref=f2e586] [cursor=pointer]
+          - button "Download Trash Bin Minimalistic 2 SVG" [ref=f2e589] [cursor=pointer]
+          - button "Use the collection of Trash Bin Minimalistic 2" [ref=f2e592] [cursor=pointer]
+          - generic [ref=f2e595]: Trash Bin Minimalistic 2 SVG Icon
+      - generic [ref=f2e596]:
+        - link [ref=f2e598] [cursor=pointer]:
+          - /url: /svg/525558/trash-bin-trash
+          - img "Trash Bin Trash SVG File" [ref=f2e599]
+        - generic [ref=f2e600]:
+          - button "Save Trash Bin Trash" [ref=f2e601] [cursor=pointer]
+          - button "Download Trash Bin Trash SVG" [ref=f2e604] [cursor=pointer]
+          - button "Use the collection of Trash Bin Trash" [ref=f2e607] [cursor=pointer]
+          - generic [ref=f2e610]: Trash Bin Trash SVG Icon
+      - generic [ref=f2e611]:
+        - link [ref=f2e613] [cursor=pointer]:
+          - /url: /svg/525557/trash-bin-minimalistic
+          - img "Trash Bin Minimalistic SVG File" [ref=f2e614]
+        - generic [ref=f2e615]:
+          - button "Save Trash Bin Minimalistic" [ref=f2e616] [cursor=pointer]
+          - button "Download Trash Bin Minimalistic SVG" [ref=f2e619] [cursor=pointer]
+          - button "Use the collection of Trash Bin Minimalistic" [ref=f2e622] [cursor=pointer]
+          - generic [ref=f2e625]: Trash Bin Minimalistic SVG Icon
+      - generic [ref=f2e626]:
+        - link [ref=f2e628] [cursor=pointer]:
+          - /url: /svg/525556/trash-bin-minimalistic-2
+          - img "Trash Bin Minimalistic 2 SVG File" [ref=f2e629]
+        - generic [ref=f2e630]:
+          - button "Save Trash Bin Minimalistic 2" [ref=f2e631] [cursor=pointer]
+          - button "Download Trash Bin Minimalistic 2 SVG" [ref=f2e634] [cursor=pointer]
+          - button "Use the collection of Trash Bin Minimalistic 2" [ref=f2e637] [cursor=pointer]
+          - generic [ref=f2e640]: Trash Bin Minimalistic 2 SVG Icon
+      - generic [ref=f2e641]:
+        - link [ref=f2e643] [cursor=pointer]:
+          - /url: /svg/525555/trash-bin-2
+          - img "Trash Bin 2 SVG File" [ref=f2e644]
+        - generic [ref=f2e645]:
+          - button "Save Trash Bin 2" [ref=f2e646] [cursor=pointer]
+          - button "Download Trash Bin 2 SVG" [ref=f2e649] [cursor=pointer]
+          - button "Use the collection of Trash Bin 2" [ref=f2e652] [cursor=pointer]
+          - generic [ref=f2e655]: Trash Bin 2 SVG Icon
+      - generic [ref=f2e656]:
+        - link [ref=f2e658] [cursor=pointer]:
+          - /url: /svg/525134/trash-bin-trash
+          - img "Trash Bin Trash SVG File" [ref=f2e659]
+        - generic [ref=f2e660]:
+          - button "Save Trash Bin Trash" [ref=f2e661] [cursor=pointer]
+          - button "Download Trash Bin Trash SVG" [ref=f2e664] [cursor=pointer]
+          - button "Use the collection of Trash Bin Trash" [ref=f2e667] [cursor=pointer]
+          - generic [ref=f2e670]: Trash Bin Trash SVG Icon
+      - generic [ref=f2e671]:
+        - link [ref=f2e673] [cursor=pointer]:
+          - /url: /svg/525133/trash-bin-minimalistic
+          - img "Trash Bin Minimalistic SVG File" [ref=f2e674]
+        - generic [ref=f2e675]:
+          - button "Save Trash Bin Minimalistic" [ref=f2e676] [cursor=pointer]
+          - button "Download Trash Bin Minimalistic SVG" [ref=f2e679] [cursor=pointer]
+          - button "Use the collection of Trash Bin Minimalistic" [ref=f2e682] [cursor=pointer]
+          - generic [ref=f2e685]: Trash Bin Minimalistic SVG Icon
+      - generic [ref=f2e686]:
+        - link [ref=f2e688] [cursor=pointer]:
+          - /url: /svg/525132/trash-bin-2
+          - img "Trash Bin 2 SVG File" [ref=f2e689]
+        - generic [ref=f2e690]:
+          - button "Save Trash Bin 2" [ref=f2e691] [cursor=pointer]
+          - button "Download Trash Bin 2 SVG" [ref=f2e694] [cursor=pointer]
+          - button "Use the collection of Trash Bin 2" [ref=f2e697] [cursor=pointer]
+          - generic [ref=f2e700]: Trash Bin 2 SVG Icon
+      - generic [ref=f2e701]:
+        - link [ref=f2e703] [cursor=pointer]:
+          - /url: /svg/525131/trash-bin-minimalistic-2
+          - img "Trash Bin Minimalistic 2 SVG File" [ref=f2e704]
+        - generic [ref=f2e705]:
+          - button "Save Trash Bin Minimalistic 2" [ref=f2e706] [cursor=pointer]
+          - button "Download Trash Bin Minimalistic 2 SVG" [ref=f2e709] [cursor=pointer]
+          - button "Use the collection of Trash Bin Minimalistic 2" [ref=f2e712] [cursor=pointer]
+          - generic [ref=f2e715]: Trash Bin Minimalistic 2 SVG Icon
+      - generic [ref=f2e716]:
+        - link [ref=f2e718] [cursor=pointer]:
+          - /url: /svg/523073/trash-bin-minimalistic
+          - img "Trash Bin Minimalistic SVG File" [ref=f2e719]
+        - generic [ref=f2e720]:
+          - button "Save Trash Bin Minimalistic" [ref=f2e721] [cursor=pointer]
+          - button "Download Trash Bin Minimalistic SVG" [ref=f2e724] [cursor=pointer]
+          - button "Use the collection of Trash Bin Minimalistic" [ref=f2e727] [cursor=pointer]
+          - generic [ref=f2e730]: Trash Bin Minimalistic SVG Icon
+      - generic [ref=f2e731]:
+        - link [ref=f2e733] [cursor=pointer]:
+          - /url: /svg/523072/trash-bin-2
+          - img "Trash Bin 2 SVG File" [ref=f2e734]
+        - generic [ref=f2e735]:
+          - button "Save Trash Bin 2" [ref=f2e736] [cursor=pointer]
+          - button "Download Trash Bin 2 SVG" [ref=f2e739] [cursor=pointer]
+          - button "Use the collection of Trash Bin 2" [ref=f2e742] [cursor=pointer]
+          - generic [ref=f2e745]: Trash Bin 2 SVG Icon
+      - generic [ref=f2e746]:
+        - link [ref=f2e748] [cursor=pointer]:
+          - /url: /svg/523071/trash-bin-minimalistic-2
+          - img "Trash Bin Minimalistic 2 SVG File" [ref=f2e749]
+        - generic [ref=f2e750]:
+          - button "Save Trash Bin Minimalistic 2" [ref=f2e751] [cursor=pointer]
+          - button "Download Trash Bin Minimalistic 2 SVG" [ref=f2e754] [cursor=pointer]
+          - button "Use the collection of Trash Bin Minimalistic 2" [ref=f2e757] [cursor=pointer]
+          - generic [ref=f2e760]: Trash Bin Minimalistic 2 SVG Icon
+      - generic [ref=f2e761]:
+        - link [ref=f2e763] [cursor=pointer]:
+          - /url: /svg/523070/trash-bin-trash
+          - img "Trash Bin Trash SVG File" [ref=f2e764]
+        - generic [ref=f2e765]:
+          - button "Save Trash Bin Trash" [ref=f2e766] [cursor=pointer]
+          - button "Download Trash Bin Trash SVG" [ref=f2e769] [cursor=pointer]
+          - button "Use the collection of Trash Bin Trash" [ref=f2e772] [cursor=pointer]
+          - generic [ref=f2e775]: Trash Bin Trash SVG Icon
+      - generic [ref=f2e776]:
+        - link [ref=f2e778] [cursor=pointer]:
+          - /url: /svg/521251/trash-1
+          - img "Trash 1 SVG File" [ref=f2e779]
+        - generic [ref=f2e780]:
+          - button "Save Trash 1" [ref=f2e781] [cursor=pointer]
+          - button "Download Trash 1 SVG" [ref=f2e784] [cursor=pointer]
+          - button "Use the collection of Trash 1" [ref=f2e787] [cursor=pointer]
+          - generic [ref=f2e790]: Trash 1 SVG Icon
+      - generic [ref=f2e791]:
+        - link [ref=f2e793] [cursor=pointer]:
+          - /url: /svg/521003/trash-4
+          - img "Trash 4 SVG File" [ref=f2e794]
+        - generic [ref=f2e795]:
+          - button "Save Trash 4" [ref=f2e796] [cursor=pointer]
+          - button "Download Trash 4 SVG" [ref=f2e799] [cursor=pointer]
+          - button "Use the collection of Trash 4" [ref=f2e802] [cursor=pointer]
+          - generic [ref=f2e805]: Trash 4 SVG Icon
+      - generic [ref=f2e806]:
+        - link [ref=f2e808] [cursor=pointer]:
+          - /url: /svg/521002/trash-5
+          - img "Trash 5 SVG File" [ref=f2e809]
+        - generic [ref=f2e810]:
+          - button "Save Trash 5" [ref=f2e811] [cursor=pointer]
+          - button "Download Trash 5 SVG" [ref=f2e814] [cursor=pointer]
+          - button "Use the collection of Trash 5" [ref=f2e817] [cursor=pointer]
+          - generic [ref=f2e820]: Trash 5 SVG Icon
+      - generic [ref=f2e821]:
+        - link [ref=f2e823] [cursor=pointer]:
+          - /url: /svg/521001/trash-3
+          - img "Trash 3 SVG File" [ref=f2e824]
+        - generic [ref=f2e825]:
+          - button "Save Trash 3" [ref=f2e826] [cursor=pointer]
+          - button "Download Trash 3 SVG" [ref=f2e829] [cursor=pointer]
+          - button "Use the collection of Trash 3" [ref=f2e832] [cursor=pointer]
+          - generic [ref=f2e835]: Trash 3 SVG Icon
+    - generic [ref=f2e837]:
+      - generic [ref=f2e841]: Page 1
+      - link "Next Page" [ref=f2e844] [cursor=pointer]:
+        - /url: /vectors/trash/2
+    - code [ref=f2e847]: "Search time: 0.0094 seconds"
+    - heading "Related Collections" [level=2]
+  - contentinfo [ref=f2e848]:
+    - heading "Website Content" [level=3]
+    - generic [ref=f2e849]:
+      - generic [ref=f2e850]:
+        - generic [ref=f2e851]:
+          - link [ref=f2e852] [cursor=pointer]:
+            - /url: /
+            - img "SVG Repo - Search, explore, edit and share open licensed SVG vectors" [ref=f2e854]
+          - paragraph [ref=f2e855]: Search, explore, edit and share open-licensed SVG vectors
+          - generic [ref=f2e856]:
+            - link [ref=f2e857] [cursor=pointer]:
+              - /url: https://twitter.com/svgrepo
+              - img "SVG Repo Twitter" [ref=f2e858]
+            - link [ref=f2e859] [cursor=pointer]:
+              - /url: https://instagram.com/svgrepo
+              - img "SVG Repo Instagram" [ref=f2e860]
+            - link [ref=f2e861] [cursor=pointer]:
+              - /url: https://dribbble.com/svgrepo
+              - img "SVG Repo Dribbble" [ref=f2e862]
+            - link [ref=f2e863] [cursor=pointer]:
+              - /url: https://producthunt.com/products/svgrepo
+              - img "SVG Repo ProductHunt" [ref=f2e864]
+        - generic [ref=f2e866]:
+          - heading "Free Vectors" [level=4] [ref=f2e867]
+          - list [ref=f2e868]:
+            - listitem [ref=f2e869]:
+              - link "Monocolor Vectors" [ref=f2e870] [cursor=pointer]:
+                - /url: /collections/monocolor/
+            - listitem [ref=f2e871]:
+              - link "Multicolor Vectors" [ref=f2e872] [cursor=pointer]:
+                - /url: /collections/multicolor/
+            - listitem [ref=f2e873]:
+              - link "Filled Vectors" [ref=f2e874] [cursor=pointer]:
+                - /url: /collections/filled/
+            - listitem [ref=f2e875]:
+              - link "Outlined Vectors" [ref=f2e876] [cursor=pointer]:
+                - /url: /collections/outlined/
+            - listitem [ref=f2e877]:
+              - link "Icon Vectors" [ref=f2e878] [cursor=pointer]:
+                - /url: /collections/icon/
+        - generic [ref=f2e879]:
+          - heading "Other Collections" [level=4] [ref=f2e880]
+          - list [ref=f2e881]:
+            - listitem [ref=f2e882]:
+              - link "Glyphs Vectors" [ref=f2e883] [cursor=pointer]:
+                - /url: /collections/icon/
+            - listitem [ref=f2e884]:
+              - link "Circular Vectors" [ref=f2e885] [cursor=pointer]:
+                - /url: /collections/circular/
+            - listitem [ref=f2e886]:
+              - link "Duotone Vectors" [ref=f2e887] [cursor=pointer]:
+                - /url: /collections/duotone/
+            - listitem [ref=f2e888]:
+              - link "Flat Vectors" [ref=f2e889] [cursor=pointer]:
+                - /url: /collections/flat/
+            - listitem [ref=f2e890]:
+              - link "Submit Assets" [ref=f2e891] [cursor=pointer]:
+                - /url: https://upload.svgrepo.com
+        - generic [ref=f2e892]:
+          - heading "Developers / Designers" [level=4] [ref=f2e893]
+          - list [ref=f2e894]:
+            - listitem [ref=f2e895]:
+              - link "SVG Repo tools" [ref=f2e896] [cursor=pointer]:
+                - /url: /addons/
+            - listitem [ref=f2e897]:
+              - link "Free Tools" [ref=f2e898] [cursor=pointer]:
+                - /url: /tools/
+            - listitem [ref=f2e899]:
+              - link "MCP for AI agents" [ref=f2e900] [cursor=pointer]:
+                - /url: /mcp/
+            - listitem [ref=f2e901]:
+              - link "Icon API" [ref=f2e902] [cursor=pointer]:
+                - /url: https://www.svgapi.com
+            - listitem [ref=f2e903]:
+              - link "Font Repo" [ref=f2e904] [cursor=pointer]:
+                - /url: https://www.fontrepo.com
+            - listitem [ref=f2e905]:
+              - link "SVG Find" [ref=f2e906] [cursor=pointer]:
+                - /url: https://svgfind.com
+      - generic [ref=f2e907]:
+        - generic [ref=f2e908]: © 2026 · SVG Repo LLC
+        - generic [ref=f2e909]:
+          - link "Terms of Use" [ref=f2e910] [cursor=pointer]:
+            - /url: /page/terms-of-use/
+          - link "Privacy Policy" [ref=f2e911] [cursor=pointer]:
+            - /url: /page/privacy-policy/
+          - link "Licensing" [ref=f2e912] [cursor=pointer]:
+            - /url: /page/licensing/
+          - link "AI agents" [ref=f2e913] [cursor=pointer]:
+            - /url: /page/ai-agents/
+          - link "Contact" [ref=f2e914] [cursor=pointer]:
+            - /url: /page/contact/

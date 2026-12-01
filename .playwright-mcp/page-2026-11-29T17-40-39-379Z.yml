@@ -1,0 +1,28 @@
+- generic [active] [ref=f1e1]:
+  - generic [ref=f1e2]:
+    - link "Skip to content" [ref=f1e3] [cursor=pointer]:
+      - /url: "#main"
+    - banner [ref=f1e4]:
+      - generic [ref=f1e5]:
+        - generic [ref=f1e6]:
+          - button "Back to app selection" [ref=f1e7]
+          - link "Fleet Ledger - fleet home" [ref=f1e11] [cursor=pointer]:
+            - /url: /fleet
+            - generic [ref=f1e13]: Fleet Ledger
+        - generic [ref=f1e14]:
+          - generic [ref=f1e15]: syncing
+          - button "Change appearance" [ref=f1e18]
+          - button "+ Add account" [ref=f1e23] [cursor=pointer]
+    - main [ref=f1e24]
+    - contentinfo [ref=f1e25]
+    - navigation "Primary" [ref=f1e27]:
+      - generic [ref=f1e28]:
+        - link "CPM1" [ref=f1e29] [cursor=pointer]:
+          - /url: /fleet/cpm1
+        - link "CPM2" [ref=f1e36] [cursor=pointer]:
+          - /url: /fleet/cpm2
+        - link "Trade" [ref=f1e43] [cursor=pointer]:
+          - /url: /trade
+        - link "Settings" [ref=f1e48] [cursor=pointer]:
+          - /url: /settings
+  - alert [ref=f1e54]

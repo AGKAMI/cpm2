@@ -426,7 +426,7 @@ describe("mobile layout, eyebrow retirement and store gating", () => {
 
   it("card tags form one ordered row and sold out dominates", () => {
     const tags = read("components/CardTags.tsx");
-    assert.ok(tags.includes("card-tag-new"), "the NEW tag must be brushed gold metal");
+    assert.ok(tags.includes("card-tag-new"), "the NEW tag must be brushed blue metal");
     assert.ok(tags.includes("NEW"), "the tag must say NEW");
     assert.ok(tags.includes("orderedCardTags"), "the row must follow the shared hierarchy");
     assert.ok(tags.includes("flex-nowrap"), "tags must sit on ONE line, never stack or overlap");
@@ -447,7 +447,7 @@ describe("mobile layout, eyebrow retirement and store gating", () => {
     assert.ok(globals.includes("--promo-metal"), "the metal must come from the promotion's chosen colour");
     assert.ok(globals.includes("animation: promotionShine 3s infinite linear;"), "the metal must run the shine sweep");
     // Every tag is real metal: brushed gradient + the locked shine sweep.
-    assert.ok(globals.includes(".card-tag-new"), "the NEW tag needs its brushed-gold class");
+    assert.ok(globals.includes(".card-tag-new"), "the NEW tag needs its brushed-blue class");
     assert.ok(globals.includes(".metallic-pill::after"), "sale/featured/sold-out pills must run the shine sweep");
     assert.ok(globals.includes(".promo-pill::after"), "the promoted pill must run the shine sweep");
     for (const kind of ["sale", "featured", "soldout"]) {
@@ -463,6 +463,10 @@ describe("mobile layout, eyebrow retirement and store gating", () => {
     assert.ok(globals.includes("linear-gradient(105deg, color-mix(in srgb, var(--pill-hue) 45%, white) 0%"), "the pills must brush in bands like the NEW tag");
     assert.ok(!globals.includes("var(--pill-hue) 88%, white"), "the pills' smooth vertical fade must be gone");
     const newTagBlock = globals.slice(globals.indexOf(".card-tag-new {"), globals.indexOf(".promo-pill {"));
+    const newTagHue = newTagBlock.match(/--pill-hue:\s*(#[0-9a-f]{6})/i)?.[1]?.toLowerCase() ?? "";
+    assert.equal(newTagHue, "#2563eb", "NEW must use the chosen blue hue");
+    assert.ok(!fixedTagHues.includes(newTagHue), "NEW blue must differ from sale, featured, and sold-out hues");
+    assert.ok(newTagBlock.includes("background: linear-gradient(105deg, color-mix(in srgb, var(--pill-hue) 45%, white) 0%"), "NEW must use the same brushed-band recipe as the other tags");
     assert.ok(newTagBlock.includes("border-radius: 999px"), "the NEW tag must have the promoted pill's rounded shape");
     assert.ok(newTagBlock.includes("padding: 2px 8px"), "the NEW tag must have the promoted pill's padding");
     assert.ok(newTagBlock.includes("font-size: 8px"), "the NEW tag must have the promoted pill's type size");

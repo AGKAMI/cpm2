@@ -10,7 +10,7 @@ import { orderedCardTags } from "@/lib/store/catalogue";
  * The parent positions the row (absolute over the card image, or
  * in-flow where there is no image to overlay). Every tag wears the
  * SAME pill shape and brushed-band metal recipe, but has its own hue:
- * NEW is gold, PROMOTED uses the chosen promotion colour, SALE is red,
+ * NEW is blue, PROMOTED uses the chosen promotion colour, SALE is red,
  * FEATURED is violet, and SOLD OUT is slate.
  */
 export function CardTags({

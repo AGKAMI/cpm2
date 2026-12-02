@@ -539,23 +539,26 @@ describe("mobile layout, eyebrow retirement and store gating", () => {
     assert.ok(!profile.includes("href={`/store/profile/legal/${p.slug}`}"), "security-tab policies must not navigate away");
   });
 
-  it("quick login shows only inside the Telegram WebApp (hard no on the web)", () => {
+  it("quick login is gated on a server-verified role, not Telegram presence", () => {
     const profile = read("components/ProfileClient.tsx");
-    // Hard no outside Telegram: the gate requires a resolved Telegram
-    // identity (server initData) PLUS a verified admin/owner role. The old
-    // any-platform gate (role or console session flag) leaked the button to
-    // signed-out web visitors, so that form must be gone.
-    assert.ok(profile.includes("!customer && (initialTelegramUser || telegramUser) && adminRole"), "quick login must be Telegram-identity gated");
-    assert.ok(!profile.includes("(adminRole || adminSessionFlag)"), "the any-platform role/session gate must be gone");
+    // Quick Login appears for a signed-out visitor only when the server
+    // verified an admin/owner role. Telegram presence is no longer required,
+    // and the click re-verifies server-side.
+    assert.ok(profile.includes("!customer && adminRole && ("), "quick login must be gated on the verified role");
+    assert.ok(!profile.includes("(initialTelegramUser || telegramUser) && adminRole"), "quick login must not require Telegram presence");
+    assert.ok(!profile.includes("(adminRole || adminSessionFlag)"), "the role/session gate must stay gone");
     assert.ok(!profile.includes("Telegram-only: outside the app"), "no stale Telegram-only marker string");
     // Detection must not wait out the Telegram initData poll on the web:
     // it checks the signed session immediately and re-runs on login/logout.
     assert.ok(profile.includes("const first = await check(firstData)"), "detection must check the existing identity immediately");
     assert.ok(profile.includes("}, [customerId]);"), "detection must re-run when the customer logs in or out");
-    // The session flag is mirrored into state, never read during render —
-    // reading localStorage in render is what broke hydration before.
-    assert.ok(profile.includes("setAdminSessionFlag"), "the session flag must be mirrored into state");
-    assert.ok(!profile.includes('localStorage.getItem("vanta_admin_session") === "true")) && ('), "the button must not read localStorage during render");
+    // Role detection alone must never mark an admin session active; only the
+    // explicit Quick Login click does.
+    const detectStart = profile.indexOf("const detectAdmin = async");
+    const detectBlock = profile.slice(detectStart, profile.indexOf("detectAdmin();", detectStart));
+    assert.ok(!detectBlock.includes("setAdminSessionActive"), "role detection must not set the sign-in marker");
+    assert.ok(profile.includes("setAdminSessionActive(true);"), "quick login must set the sign-in marker on click");
+    assert.ok(!profile.includes('localStorage.setItem("vanta_admin_session"'), "the legacy localStorage marker must not be written");
     // The click still re-verifies server-side; display is never authority.
     const service = read("lib/store/admin-service.ts");
     assert.ok(service.includes("assertTelegramAuth"), "admin status must come from signed Telegram initData");
@@ -628,7 +631,7 @@ describe("mobile layout, eyebrow retirement and store gating", () => {
     assert.ok(admin.includes('confirmLabel: "Delete", danger: true'), "permanent delete must confirm as a destructive action");
   });
 
-  it("the dock hides ADMIN/OWNER until a fresh server-verified check", () => {
+  it("the dock shows ADMIN only with a verified role and a real sign-in; no OWNER entry", () => {
     const shell = read("components/StoreShell.tsx");
     // Seeding isAdmin/isOwner from a client cache leaked ADMIN/OWNER to
     // signed-out visitors on a shared / prior-used browser, so the dock now
@@ -639,8 +642,11 @@ describe("mobile layout, eyebrow retirement and store gating", () => {
     assert.ok(!shell.includes("cachedDockStatus()?.isAdmin"), "admin must NOT seed from the client cache, hidden until server-verified");
     assert.ok(!shell.includes("cachedDockStatus()?.isOwner"), "owner must NOT seed from the client cache");
     assert.ok(shell.includes("lastDockStatus = {"), "a verified check still refreshes the cache");
-    assert.ok(shell.includes('t.key !== "admin" || isAdmin === true'), "ADMIN shows only on a server-verified admin");
-    assert.ok(!shell.includes("isAdmin === true || adminSessionFlag"), "a session flag must not reveal ADMIN");
+    assert.ok(shell.includes('t.key !== "admin" || (isAdmin === true && hasSignIn)'), "ADMIN needs a server-verified admin AND a sign-in");
+    assert.ok(shell.includes("const hasSignIn = customerLoggedIn || adminSessionFlag;"), "sign-in means a customer session or an explicit admin session");
+    assert.ok(!shell.includes("isAdmin === true || adminSessionFlag"), "a session flag alone must not reveal ADMIN");
+    assert.ok(!shell.includes('key: "owner"'), "OWNER must not be a dock item");
+    assert.ok(!shell.includes('localStorage.setItem("vanta_admin_session"'), "role detection must not write the admin marker");
     // …but never during the hydration render or on the server: reading
     // browser state there caused the React #418 black page before.
     assert.ok(shell.includes("shellHasMounted"), "cache reads must be gated on a completed first mount");

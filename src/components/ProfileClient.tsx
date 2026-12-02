@@ -18,6 +18,10 @@ import { useToast } from "@/components/ui/Toaster";
 import { ProfileSkeleton } from "@/components/skeleton";
 import { Wallet, Box, Heart, LifeBuoy, ChevronRight, LogOut, UserRound } from "lucide-react";
 import { vantaApi, formatPrice, type VantaCustomer, type TelegramUser } from "@/lib/store/client";
+import {
+  notifyCustomerSessionChanged,
+  setAdminSessionActive,
+} from "@/lib/store/admin-session";
 
 type Order = {
   id: string;
@@ -114,10 +118,6 @@ export function ProfileClient({
   const toast = useToast();
   const [quickLoginBusy, setQuickLoginBusy] = useState(false);
   const [adminRole, setAdminRole] = useState<"owner" | "admin" | null>(null);
-  // Mirror of the previously-verified admin session flag. localStorage must
-  // never be read during render (SSR can't see it, and a mismatched first
-  // render breaks hydration), so it is synced into state after mount.
-  const [adminSessionFlag, setAdminSessionFlag] = useState(false);
   const [notificationsSaving, setNotificationsSaving] = useState(false);
   const [profileTab, setProfileTab] = useState<"account" | "appearance" | "security">("account");
   // Security-tab policies open in a modal over the profile — no navigation
@@ -216,28 +216,10 @@ export function ProfileClient({
     };
   }, []);
 
-  // Mirror the admin session flag (see the state note above).
-  useEffect(() => {
-    const sync = () =>
-      setAdminSessionFlag(
-        typeof window !== "undefined" &&
-          localStorage.getItem("vanta_admin_session") === "true",
-      );
-    sync();
-    window.addEventListener("storage", sync);
-    window.addEventListener("vanta-admin-session", sync);
-    return () => {
-      window.removeEventListener("storage", sync);
-      window.removeEventListener("vanta-admin-session", sync);
-    };
-  }, []);
-
-  // Detect admin/owner — no separate login required, on any platform.
-  // Inside Telegram the identity is the signed initData; on the web it is
-  // the signed session (an email/password login whose linked Telegram ID
-  // is the owner/an admin, or the console owner session). Either way the
-  // server verifies it — nothing client-side is trusted. If your identity
-  // matches, the Quick Login button shows.
+  // Detect admin/owner from the server only. Inside Telegram the identity is
+  // the signed initData; on the web it is the signed session. Detection only
+  // sets the role used to offer Quick Login — it never marks an admin session
+  // active, so a recognised but signed-out owner still sees no ADMIN entry.
   // Re-runs when the customer changes so a web login/logout re-detects
   // without a reload.
   const customerId = customer?.id ?? null;
@@ -410,6 +392,11 @@ export function ProfileClient({
     setSaving(true);
     try {
       await fetch("/api/store/auth/logout", { method: "POST", credentials: "include" });
+      // Signing out ends the local sign-in markers too, so the ADMIN entry
+      // cannot outlive the session it was granted by.
+      window.localStorage.removeItem("vanta_customer_id");
+      setAdminSessionActive(false);
+      notifyCustomerSessionChanged();
       setCustomer(null);
       setTelegramUser(null);
       setNotificationsEnabled(null);
@@ -471,12 +458,11 @@ export function ProfileClient({
         throw new Error("You're not set as owner or admin.");
       }
 
-      // Mark admin session active so the dock buttons appear
-      localStorage.setItem("vanta_admin_session", "true");
-      setAdminSessionFlag(true);
-      // Tell the shell to re-check admin status (same-tab + other tabs)
+      // Quick Login is the explicit sign-in: mark the admin session active
+      // (this dispatches ADMIN_SESSION_EVENT, which the shell listens for).
+      setAdminSessionActive(true);
+      // Re-check the shell's role status in this tab.
       window.dispatchEvent(new Event("focus"));
-      window.dispatchEvent(new Event("vanta-admin-session"));
 
       // Refresh profile so the customer state reflects the Telegram login
       await checkSession();
@@ -710,6 +696,7 @@ export function ProfileClient({
     if (typeof window === "undefined") return;
     window.localStorage.setItem("vanta_owner_email", emailVal);
     window.localStorage.setItem("vanta_customer_id", String(customer?.id ?? ""));
+    notifyCustomerSessionChanged();
   };
 
   const submitAuth = async (mode: "login" | "create") => {
@@ -860,13 +847,10 @@ export function ProfileClient({
         )}
       </section>
 
-      {/* Quick login for signed-out owner/admins — Telegram WebApp only.
-          Signed-in customers never see it. To read: it shows only when a
-          Telegram identity is present (initData in the Mini App) AND the
-          server re-verified an admin/owner; the click re-verifies again.
-          Hard no on the plain web / console-owner-session path — once an
-          admin is signed in, the ADMIN/OWNER dock buttons carry access. */}
-      {!customer && (initialTelegramUser || telegramUser) && adminRole && (
+      {/* Quick login for signed-out owner/admins. It shows only when the
+          server verified an admin/owner role for the current identity; the
+          click re-verifies again. Signed-in customers never see it. */}
+      {!customer && adminRole && (
         <div className="mb-5">
           <Button
             variant="outline"

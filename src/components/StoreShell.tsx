@@ -19,15 +19,14 @@ import { FleetProvider } from "@/components/FleetProvider";
 import { vantaApi } from "@/lib/store/client";
 import { useTheme } from "@/hooks/useTheme";
 import { AdminIcon } from "@/components/ui/admin-icon";
-import { OwnerIcon } from "@/components/ui/owner-icon";
 import { ProfileIcon } from "@/components/ui/profile-icon";
+import {
+  ADMIN_SESSION_EVENT,
+  CUSTOMER_SESSION_EVENT,
+  isAdminSessionActive,
+} from "@/lib/store/admin-session";
 
-type StoreTab =
-  | "home"
-  | "orders"
-  | "profile"
-  | "admin"
-  | "owner";
+type StoreTab = "home" | "orders" | "profile" | "admin";
 
 type StoreIcon = React.ComponentType<{ className?: string }>;
 
@@ -36,7 +35,6 @@ const STORE_NAV: { key: StoreTab; href: string; label: string; icon: StoreIcon }
   { key: "orders", href: "/store/orders", label: "ORDERS", icon: List },
   { key: "profile", href: "/store/profile", label: "PROFILE", icon: ProfileIcon },
   { key: "admin", href: "/store/admin", label: "ADMIN", icon: AdminIcon },
-  { key: "owner", href: "/store/owner", label: "OWNER", icon: OwnerIcon },
 ];
 
 const ICON_MAP: Record<StoreTab, StoreIcon> = {
@@ -44,7 +42,6 @@ const ICON_MAP: Record<StoreTab, StoreIcon> = {
   orders: List,
   profile: ProfileIcon,
   admin: AdminIcon,
-  owner: OwnerIcon,
 };
 
 interface StoreShellProps {
@@ -56,20 +53,15 @@ interface StoreShellProps {
   headerStrip?: ReactNode;
 }
 
-// Last server-verified dock status for THIS tab session. Every store page
-// renders its own StoreShell, so a page switch remounts the shell and used
-// to reset isAdmin/isOwner to null — the ADMIN/OWNER dock buttons vanished
-// and popped back in once /api/store/admin/is-admin returned, which read as
-// "the app forgot my login". Seeding remounts from this cache paints the
-// dock correctly on the first render of every navigation, while the mount
-// effect still re-verifies against the server and refreshes the cache.
+// Last server-verified role for THIS tab session. Each store page renders
+// its own StoreShell, so this avoids a role flicker across in-app navigation;
+// the mount/focus checks still refresh it from the server. The cache never
+// grants dock access by itself: ADMIN also requires a signed-in customer or
+// an explicit Quick Login/Admin Login session, and OWNER is never a dock item.
 //
 // Hydration safety: the cache is only read once a shell has mounted in this
-// tab (shellHasMounted), never during the initial hydration render and
-// never on the server (effects don't run there, so the flag stays false) —
-// SSR HTML and the first client render still agree, and no status can leak
-// into another user's server render: the cache lives only in this tab's
-// memory and is never persisted.
+// tab (shellHasMounted), never during the initial hydration render and never
+// on the server — SSR HTML and the first client render still agree.
 let lastDockStatus: { isAdmin: boolean; isOwner: boolean } | null = null;
 let shellHasMounted = false;
 
@@ -90,15 +82,12 @@ export function StoreShell({ children, dock, headerStrip }: StoreShellProps) {
   const [loaded, setLoaded] = useState<boolean>(true);
   const { mode: themeMode, setMode: setThemeMode } = useTheme();
 
-  // localStorage must NEVER be read during render: the server can't see it,
-  // so an admin's first client render computed a different dock than the SSR
-  // HTML (React #418 → hydration recovery wipes <main> → black page). Mirror
-  // the flag into state after mount instead — same eventual UI, safe hydration.
+  // The admin-session marker lives in sessionStorage and is read into state
+  // only after a shell has mounted, preserving the SSR/hydration match. The
+  // legacy localStorage marker was auto-written by role detection and is not
+  // trusted as proof that the user chose to sign in.
   const [adminSessionFlag, setAdminSessionFlag] = useState<boolean>(
-    () =>
-      typeof window !== "undefined" &&
-      shellHasMounted &&
-      localStorage.getItem("vanta_admin_session") === "true",
+    () => typeof window !== "undefined" && shellHasMounted && isAdminSessionActive(),
   );
   // Cart opens as a modal over the current page (no navigation); the badge
   // mirrors the local cart so it stays live as items are added/removed.
@@ -111,21 +100,17 @@ export function StoreShell({ children, dock, headerStrip }: StoreShellProps) {
     );
   }, []);
   useEffect(() => {
-    const sync = () =>
-      setAdminSessionFlag(
-        typeof window !== "undefined" &&
-          localStorage.getItem("vanta_admin_session") === "true",
-      );
+    const sync = () => setAdminSessionFlag(isAdminSessionActive());
     sync();
     window.addEventListener("storage", sync);
-    return () => window.removeEventListener("storage", sync);
+    window.addEventListener(ADMIN_SESSION_EVENT, sync);
+    return () => {
+      window.removeEventListener("storage", sync);
+      window.removeEventListener(ADMIN_SESSION_EVENT, sync);
+    };
   }, []);
 
   const mode = "night" as const;
-
-  const adminSessionActive = () =>
-    typeof window !== "undefined" &&
-    localStorage.getItem("vanta_admin_session") === "true";
 
   // Single non-blocking check for Telegram initData — replaces the old
   // 4-second polling loop (150ms interval × up to 26 iterations).
@@ -158,9 +143,6 @@ export function StoreShell({ children, dock, headerStrip }: StoreShellProps) {
           };
           setIsAdmin(lastDockStatus.isAdmin);
           setIsOwner(lastDockStatus.isOwner);
-          if (data?.isAdmin || data?.isOwner) {
-            localStorage.setItem("vanta_admin_session", "true");
-          }
         }
       } catch {
         // Keep last-known state.
@@ -220,36 +202,34 @@ export function StoreShell({ children, dock, headerStrip }: StoreShellProps) {
     };
     checkLogin();
     window.addEventListener("storage", checkLogin);
-    return () => window.removeEventListener("storage", checkLogin);
+    window.addEventListener(CUSTOMER_SESSION_EVENT, checkLogin);
+    return () => {
+      window.removeEventListener("storage", checkLogin);
+      window.removeEventListener(CUSTOMER_SESSION_EVENT, checkLogin);
+    };
   }, []);
 
-  // Re-check admin when session flag appears (other tab via storage event,
-  // same tab via the explicit vanta-admin-session event from admin login).
+  // Re-check the server role when a sign-in happens in this tab (admin login
+  // dispatches ADMIN_SESSION_EVENT) or in another tab (storage event).
   useEffect(() => {
-    const onAdminSession = () => {
-      if (typeof window !== "undefined") {
-        const nowActive = adminSessionActive();
-        if (nowActive && isAdmin !== true && isOwner !== true) {
-          void refreshStatus();
-        }
-      }
+    const onSessionChange = () => {
+      if (isAdmin !== true) void refreshStatus();
     };
-    window.addEventListener("storage", onAdminSession);
-    window.addEventListener("vanta-admin-session", onAdminSession);
+    window.addEventListener("storage", onSessionChange);
+    window.addEventListener(ADMIN_SESSION_EVENT, onSessionChange);
     return () => {
-      window.removeEventListener("storage", onAdminSession);
-      window.removeEventListener("vanta-admin-session", onAdminSession);
+      window.removeEventListener("storage", onSessionChange);
+      window.removeEventListener(ADMIN_SESSION_EVENT, onSessionChange);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isAdmin, isOwner]);
+  }, [isAdmin]);
 
+  // ADMIN needs BOTH a server-verified admin role AND an actual sign-in: a
+  // customer session, or an admin session started through the admin login.
+  // Role detection alone never reveals the entry. OWNER is not a dock item.
+  const hasSignIn = customerLoggedIn || adminSessionFlag;
   const visibleNav = STORE_NAV.filter(
-    (t) =>
-      // ADMIN: only the server-verified admin result (nothing client-side reveals it).
-      (t.key !== "admin" || isAdmin === true) &&
-      // OWNER: only the server-verified owner result — a plain admin must
-      // never see the owner dock entry just because vanta_admin_session is set.
-      (t.key !== "owner" || isOwner === true),
+    (t) => t.key !== "admin" || (isAdmin === true && hasSignIn),
   );
 
   const activeTab: StoreTab | undefined =

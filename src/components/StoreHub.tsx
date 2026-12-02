@@ -377,15 +377,12 @@ export function StoreHub({ products, categories }: StoreHubData) {
       {/* ---------- game picker ---------- */}
       <div className="mb-3 mt-8 flex items-center justify-between gap-3">
         <h2 className="text-lg font-bold text-foreground">Your games</h2>
-        <span className="rounded-full border border-border bg-secondary px-3 py-1 text-xs font-semibold text-ink-soft">
-          2 games
-        </span>
       </div>
       <nav aria-label="Browse" className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <GameTile
           href="/store/cpm2"
           label="CPM 2"
-          subtitle={`${gameCount("cpm2")} item${gameCount("cpm2") === 1 ? "" : "s"} in the shop`}
+          subtitle={`${gameCount("cpm2")} item${gameCount("cpm2") === 1 ? "" : "s"}`}
           coverPanels={GAME_COVER_PANELS.cpm2}
         >
           <IconGamepad />
@@ -393,7 +390,7 @@ export function StoreHub({ products, categories }: StoreHubData) {
         <GameTile
           href="/store/cpm1"
           label="CPM 1"
-          subtitle={`${gameCount("cpm1")} item${gameCount("cpm1") === 1 ? "" : "s"} in the shop`}
+          subtitle={`${gameCount("cpm1")} item${gameCount("cpm1") === 1 ? "" : "s"}`}
           coverPanels={GAME_COVER_PANELS.cpm1}
         >
           <IconGamepad />

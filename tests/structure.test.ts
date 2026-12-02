@@ -488,6 +488,17 @@ describe("mobile layout, eyebrow retirement and store gating", () => {
     assert.ok(header.includes("Available balance"), "the signed-in balance label must stay");
   });
 
+  it("home header: no redundant game count, full-width identity, avatar fallback", () => {
+    const hub = read("components/StoreHub.tsx");
+    assert.ok(!hub.includes("2 games"), "the game-count badge repeats the two game tiles; it must go");
+    assert.ok(!hub.includes("in the shop"), "game subtitles must stay short so they never truncate");
+    const header = read("components/WalletHeader.tsx");
+    assert.ok(header.includes("whitespace-nowrap"), "the Add funds action must not wrap or push past the card");
+    assert.ok(header.includes("function Avatar"), "the avatar needs a letter fallback when the photo fails");
+    assert.ok(header.includes("onError={() => setFailed(true)}"), "a broken photo must fall back to the letter");
+    assert.ok(header.includes("<Avatar key="), "the avatar must reset when the photo changes");
+  });
+
   it("card tags form one ordered row and sold out dominates", () => {
     const tags = read("components/CardTags.tsx");
     assert.ok(tags.includes("card-tag-new"), "the NEW tag must be brushed blue metal");

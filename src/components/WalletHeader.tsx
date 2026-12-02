@@ -113,73 +113,92 @@ export function WalletHeader() {
 
   return (
     <section className="px-1 pt-4">
-      <div className="flex items-center gap-3 rounded-2xl border border-border bg-secondary px-3 py-2.5">
-        <Link href="/store/profile" className="relative shrink-0" aria-label="Your profile">
-          {identity?.photoUrl ? (
-            /* eslint-disable-next-line @next/next/no-img-element */
-            <img
-              src={identity.photoUrl}
-              alt=""
-              width={40}
-              height={40}
-              className="h-10 w-10 rounded-full border border-border object-cover"
-            />
-          ) : (
-            <div className="grid h-10 w-10 place-items-center rounded-full border border-border bg-background text-sm font-bold text-foreground">
-              {name.charAt(0).toUpperCase()}
-            </div>
-          )}
-          <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-secondary bg-emerald-500" aria-hidden="true" />
-        </Link>
-
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-bold leading-tight text-foreground">
-            {greeting()}, {name}
-            {identity?.username && (
-              <span className="ml-1.5 text-[11px] font-medium text-muted-foreground">@{identity.username}</span>
-            )}
-          </p>
-          {platform ? (
-            <p className="mt-0.5 inline-flex max-w-full items-center gap-1.5 text-[11px] font-semibold text-primary">
-              {platform.icon ? (
-                /* The platform's own mark (brand SVGs in /brands) */
-                /* eslint-disable-next-line @next/next/no-img-element */
-                <img src={platform.icon} alt="" width={12} height={12} className="h-3 w-3 shrink-0" />
-              ) : null}
-              <span className="truncate">Logged in on {platform.label}</span>
+      <div className="rounded-2xl border border-border bg-secondary px-3 py-3">
+        {/* Row 1 — who you are. Full width, so the name never gets squeezed. */}
+        <div className="flex min-w-0 items-center gap-3">
+          <Link href="/store/profile" className="relative shrink-0" aria-label="Your profile">
+            <Avatar key={identity?.photoUrl ?? ""} photoUrl={identity?.photoUrl} name={name} />
+            <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-secondary bg-emerald-500" aria-hidden="true" />
+          </Link>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-bold leading-tight text-foreground">
+              {greeting()}, {name}
             </p>
-          ) : null}
+            {platform || identity?.username ? (
+              <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
+                {platform ? (
+                  <span className="inline-flex min-w-0 items-center gap-1 font-semibold text-primary">
+                    {platform.icon ? (
+                      /* The platform's own mark (brand SVGs in /brands) */
+                      /* eslint-disable-next-line @next/next/no-img-element */
+                      <img src={platform.icon} alt="" width={12} height={12} className="h-3 w-3 shrink-0" />
+                    ) : null}
+                    <span className="truncate">Logged in on {platform.label}</span>
+                  </span>
+                ) : null}
+                {identity?.username ? <span className="truncate">@{identity.username}</span> : null}
+              </p>
+            ) : null}
+          </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">
-          <div className="text-right">
-            <p className="flex items-center justify-end gap-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+        {/* Row 2 — money. Balance on the left, actions on the right; nothing
+            here can push past the card edge on a 360px phone. */}
+        <div className="mt-3 flex items-center justify-between gap-3 border-t border-border pt-3">
+          <div className="flex min-w-0 items-baseline gap-2">
+            <span className="flex shrink-0 items-center gap-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
               Available balance
               <span title="Telegram Stars are accepted at checkout" className="inline-flex">
                 <StarIcon className="h-3 w-3" />
               </span>
-            </p>
-            <p className="text-sm font-bold tabular-nums text-foreground">
+            </span>
+            <span className="truncate text-base font-bold tabular-nums text-foreground">
               {hidden ? "••••" : walletCents === null ? "—" : (walletCents / 100).toFixed(2)}
               <span className="ml-1 text-[10px] font-bold text-muted-foreground">ZAR</span>
-            </p>
+            </span>
           </div>
-          <button
-            type="button"
-            onClick={() => setHidden((h) => !h)}
-            aria-label={hidden ? "Show balance" : "Hide balance"}
-            className="grid h-8 w-8 place-items-center rounded-full border border-border bg-background text-muted-foreground transition-colors hover:border-primary/60"
-          >
-            {hidden ? EYE_OFF : EYE}
-          </button>
-          <Link
-            href="/store/wallet"
-            className="rounded-full bg-primary px-3 py-2 text-[11px] font-bold text-primary-foreground transition-[filter] hover:brightness-110"
-          >
-            + Add funds
-          </Link>
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setHidden((h) => !h)}
+              aria-label={hidden ? "Show balance" : "Hide balance"}
+              className="grid h-8 w-8 place-items-center rounded-full border border-border bg-background text-muted-foreground transition-colors hover:border-primary/60"
+            >
+              {hidden ? EYE_OFF : EYE}
+            </button>
+            <Link
+              href="/store/wallet"
+              className="whitespace-nowrap rounded-full bg-primary px-3 py-2 text-[11px] font-bold text-primary-foreground transition-[filter] hover:brightness-110"
+            >
+              + Add funds
+            </Link>
+          </div>
         </div>
       </div>
     </section>
+  );
+}
+
+/** Profile photo with a letter fallback. The photo URL can 404 or be blocked
+ *  in the Telegram WebView, and a broken <img> used to leave an empty circle. */
+function Avatar({ photoUrl, name }: { photoUrl?: string; name: string }) {
+  const [failed, setFailed] = useState(false);
+  if (photoUrl && !failed) {
+    return (
+      /* eslint-disable-next-line @next/next/no-img-element */
+      <img
+        src={photoUrl}
+        alt=""
+        width={40}
+        height={40}
+        onError={() => setFailed(true)}
+        className="h-10 w-10 rounded-full border border-border object-cover"
+      />
+    );
+  }
+  return (
+    <div className="grid h-10 w-10 place-items-center rounded-full border border-border bg-background text-sm font-bold text-foreground">
+      {name.charAt(0).toUpperCase()}
+    </div>
   );
 }

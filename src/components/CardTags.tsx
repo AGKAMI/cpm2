@@ -9,9 +9,9 @@ import { orderedCardTags } from "@/lib/store/catalogue";
  *
  * The parent positions the row (absolute over the card image, or
  * in-flow where there is no image to overlay). Every tag wears the
- * SAME pill shape and the same brushed-band metal recipe; only the
- * hue differs: NEW is brushed gold, PROMOTED the promotion's own pill
- * colour, SALE/FEATURED/SOLD OUT the hue-driven metallic pills.
+ * SAME pill shape and brushed-band metal recipe, but has its own hue:
+ * NEW is gold, PROMOTED uses the chosen promotion colour, SALE is red,
+ * FEATURED is violet, and SOLD OUT is slate.
  */
 export function CardTags({
   soldOut = false,
@@ -44,8 +44,7 @@ export function CardTags({
             return (
               <span
                 key={kind}
-                className="metallic-pill soldout"
-                style={{ ["--pill-hue" as string]: "#ef4444" }}
+                className="metallic-pill metallic-pill--soldout soldout"
               >
                 Sold out
               </span>
@@ -73,8 +72,7 @@ export function CardTags({
             return (
               <span
                 key={kind}
-                className="metallic-pill"
-                style={{ ["--pill-hue" as string]: "#ef4444" }}
+                className="metallic-pill metallic-pill--sale"
               >
                 Sale
               </span>
@@ -83,8 +81,7 @@ export function CardTags({
             return (
               <span
                 key={kind}
-                className="metallic-pill"
-                style={{ ["--pill-hue" as string]: "#d4af4f" }}
+                className="metallic-pill metallic-pill--featured"
               >
                 Featured
               </span>

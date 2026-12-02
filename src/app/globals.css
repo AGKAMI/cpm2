@@ -2472,7 +2472,7 @@ input[type="number"] {
 [data-theme="paper"] .star-icon-dark { display: none; }
 /* ── Metallic overlay pills — New / Sale / Featured / Sold out on product pages.
    Same brushed-metal recipe as .quick-login-btn: hue-tinted gradient + inset
-   specular bands. Hue is per-pill via --pill-hue. ─────────────────────────── */
+   specular bands. Each non-promotion tag has a distinct semantic hue. ─────── */
 .metallic-pill {
   position: relative;
   display: inline-block;
@@ -2494,6 +2494,11 @@ input[type="number"] {
     inset 0 -1px 0 rgb(0 0 0 / 25%),
     0 1px 3px rgb(0 0 0 / 35%);
 }
+/* Distinct fixed hues for the non-promotion tags; PROMOTED stays driven by
+   the admin-selected colour passed through --pill-hue. */
+.metallic-pill--sale { --pill-hue: #ef4444; }
+.metallic-pill--featured { --pill-hue: #7c3aed; }
+.metallic-pill--soldout { --pill-hue: #475569; }
 
 /* ── Promoted pill ─────────────────────────────────────────────────────────
    The material and shine are FIXED (locked): a brushed-metal gradient with a

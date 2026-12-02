@@ -450,6 +450,13 @@ describe("mobile layout, eyebrow retirement and store gating", () => {
     assert.ok(globals.includes(".card-tag-new"), "the NEW tag needs its brushed-gold class");
     assert.ok(globals.includes(".metallic-pill::after"), "sale/featured/sold-out pills must run the shine sweep");
     assert.ok(globals.includes(".promo-pill::after"), "the promoted pill must run the shine sweep");
+    for (const kind of ["sale", "featured", "soldout"]) {
+      assert.ok(tags.includes(`metallic-pill--${kind}`), `${kind} must have its own hue variant`);
+    }
+    const fixedTagHues = [...globals.matchAll(/\.metallic-pill--(?:sale|featured|soldout)\s*\{\s*--pill-hue:\s*(#[0-9a-f]{6});\s*\}/gi)]
+      .map((match) => match[1].toLowerCase());
+    assert.equal(fixedTagHues.length, 3, "sale, featured, and sold out need explicit hue assignments");
+    assert.equal(new Set(fixedTagHues).size, 3, "sale, featured, and sold out must all use different hues");
     // Same metal strength, same shape: the pills brush with the NEW
     // tag's bright/mid/deep 105deg bands (not the old smooth vertical
     // fade), and NEW wears the promoted pill's exact geometry.

@@ -2513,7 +2513,7 @@ input[type="number"] {
   overflow: hidden;
   padding: 2px 8px;
   border-radius: 999px;
-  font-size: 8px;
+  font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;

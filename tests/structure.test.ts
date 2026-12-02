@@ -469,7 +469,8 @@ describe("mobile layout, eyebrow retirement and store gating", () => {
     assert.ok(newTagBlock.includes("background: linear-gradient(105deg, color-mix(in srgb, var(--pill-hue) 45%, white) 0%"), "NEW must use the same brushed-band recipe as the other tags");
     assert.ok(newTagBlock.includes("border-radius: 999px"), "the NEW tag must have the promoted pill's rounded shape");
     assert.ok(newTagBlock.includes("padding: 2px 8px"), "the NEW tag must have the promoted pill's padding");
-    assert.ok(newTagBlock.includes("font-size: 8px"), "the NEW tag must have the promoted pill's type size");
+    const promoFontSize = globals.slice(globals.indexOf(".promo-pill {")).match(/font-size:\s*(\d+(?:\.\d+)?px)/)?.[1] ?? "";
+    assert.ok(Boolean(promoFontSize) && newTagBlock.includes("font-size: " + promoFontSize), "the NEW tag must have the promoted pill's type size");
     assert.ok(!tags.includes("card-tag-new rounded-md"), "NEW must not sit as a rounded rectangle beside the pills");
     assert.ok(!globals.includes("linear-gradient(105deg, #a8a292 0%, #7a7466 20%, #4a4436 38%"), "the promotion card's hardcoded bronze must be gone");
   });

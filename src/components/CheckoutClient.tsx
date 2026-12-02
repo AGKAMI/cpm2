@@ -148,8 +148,8 @@ export function CheckoutClient({ productId }: { productId: number }) {
 
   const validateInGameName = (name: string): string | null => {
     const trimmed = name.trim();
-    if (!trimmed) return "In-game name is required";
-    if (trimmed.length < 2) return "Name is too short";
+    if (!trimmed) return "CPM 2 username is required";
+    if (trimmed.length < 2) return "CPM 2 username is too short";
     return null;
   };
 
@@ -378,7 +378,7 @@ export function CheckoutClient({ productId }: { productId: number }) {
               <p className="text-[10px] text-destructive mt-1">{playerIdError}</p>
             )}
           </Field>
-          <Field label="In-game name" hint="Name shown in CPM2" htmlFor="checkout-ingame-name">
+          <Field label="CPM 2 USERNAMES" hint="Your username in Car Parking Multiplayer 2" htmlFor="checkout-ingame-name">
             <TextInput
               id="checkout-ingame-name"
               value={inGameName}

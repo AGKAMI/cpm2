@@ -274,8 +274,8 @@ export function CartPanel({ variant = "page", onNavigate }: CartPanelProps) {
   };
   const validateInGameName = (name: string): string | null => {
     const trimmed = name.trim();
-    if (!trimmed) return "In-game name is required";
-    if (trimmed.length < 2) return "Name is too short";
+    if (!trimmed) return "CPM 2 username is required";
+    if (trimmed.length < 2) return "CPM 2 username is too short";
     return null;
   };
 
@@ -478,7 +478,7 @@ export function CartPanel({ variant = "page", onNavigate }: CartPanelProps) {
                 <p className="text-[10px] text-destructive mt-1">{playerIdError}</p>
               )}
             </Field>
-            <Field label="In-game name" hint="Name shown in CPM2" htmlFor="cart-ingame-name">
+            <Field label="CPM 2 USERNAMES" hint="Your username in Car Parking Multiplayer 2" htmlFor="cart-ingame-name">
               <TextInput
                 id="cart-ingame-name"
                 value={inGameName}

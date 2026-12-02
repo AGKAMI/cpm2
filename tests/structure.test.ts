@@ -126,6 +126,47 @@ describe("store page/API contract", () => {
   });
 });
 
+describe("store profile · CPM 2 username", () => {
+  const read = (rel: string) => readFileSync(join(appDir, "..", rel), "utf8");
+
+  it("renders the exact label and saves the edited username", () => {
+    const profile = read("components/ProfileClient.tsx");
+    assert.ok(profile.includes("CPM 2 USERNAMES"), "the profile field must use the requested label");
+    assert.ok(profile.includes("customer.inGameName || \"—\""), "the saved username must be displayed from the customer profile");
+    assert.ok(profile.includes("inGameName: username"), "saving must persist the edited username");
+    assert.ok(profile.includes('window.localStorage.setItem("vanta_ingame_name", data.inGameName)'), "checkout autofill must receive the newly saved username");
+  });
+
+  it("restricts profile updates to the signed-in customer's own record", () => {
+    const route = read("app/api/store/customers/[id]/route.ts");
+    assert.ok(route.includes("getStoreCustomer(request)"), "the patch route must resolve the signed store identity");
+    assert.ok(route.includes("linked.customer.id !== customerId"), "a customer must not patch another customer's profile");
+    assert.ok(route.includes('sets.push("in_game_name = ?")'), "the username must be stored in the existing customer column");
+  });
+
+  it("prefills checkout from the saved CPM 2 username", () => {
+    const checkout = read("components/CheckoutClient.tsx");
+    const cart = read("components/CartPanel.tsx");
+    assert.ok(checkout.includes("customer.inGameName"), "single-item checkout must use the saved username");
+    assert.ok(cart.includes("customer.inGameName"), "cart checkout must use the saved username");
+    assert.ok(checkout.includes('label="CPM 2 USERNAMES"'), "checkout must label the field consistently");
+    assert.ok(cart.includes('label="CPM 2 USERNAMES"'), "cart checkout must label the field consistently");
+  });
+});
+
+describe("app bootstrap scripts", () => {
+  it("routes inline bootstrap code through Next Script, not raw React script elements", () => {
+    const rootLayout = readFileSync(join(appDir, "layout.tsx"), "utf8");
+    const storeLayout = readFileSync(join(appDir, "store", "layout.tsx"), "utf8");
+    assert.doesNotMatch(rootLayout, /<script\b/, "root layout must not render raw script elements");
+    assert.doesNotMatch(storeLayout, /<script\b/, "nested store layout must not render raw script elements");
+    for (const id of ["telegram-webapp-ready", "cpm2-theme-bootstrap", "telegram-initdata-capture"]) {
+      assert.ok(rootLayout.includes(`id=\"${id}\"`), `${id} must be a managed Next Script`);
+    }
+    assert.ok(rootLayout.includes('strategy="beforeInteractive"'), "bootstrap scripts must run before hydration");
+  });
+});
+
 describe("legal documents", () => {
   it("both legal routes render one shared source of truth", () => {
     // Each route used to carry a full copy of every policy; the copies
@@ -431,6 +472,7 @@ describe("mobile layout, eyebrow retirement and store gating", () => {
     assert.ok(tags.includes("orderedCardTags"), "the row must follow the shared hierarchy");
     assert.ok(tags.includes("flex-nowrap"), "tags must sit on ONE line, never stack or overlap");
     assert.ok(tags.includes("soldout"), "sold out must have its dominating pill");
+    assert.equal((tags.match(/product-tag-pill/g) ?? []).length, 5, "all five product tags must use shared sizing");
     for (const rel of ["components/GameSectionList.tsx", "components/CategoryProductsClient.tsx", "components/StoreHub.tsx", "components/ProductPageClient.tsx"]) {
       assert.ok(read(rel).includes("<CardTags"), `${rel} must render the shared tag row`);
     }
@@ -443,6 +485,13 @@ describe("mobile layout, eyebrow retirement and store gating", () => {
       assert.ok(!src.includes("flex justify-center pt-1.5"), `${rel} must not centre a lone promo pill`);
     }
     const globals = read("app/globals.css");
+    const sharedPillSizing = globals.slice(
+      globals.indexOf(".product-tag-pill {"),
+      globals.indexOf(".promo-pill::after,"),
+    );
+    assert.ok(sharedPillSizing.includes("height: 18px"), "all product pills must share one height");
+    assert.ok(sharedPillSizing.includes("font-size: 8px"), "all product pills must share one type size");
+    assert.ok(!globals.includes(".metallic-pill.soldout {"), "sold out must not override the shared pill size");
     assert.ok(globals.includes(".promo-metal-card"), "promoted cards need the metallic treatment");
     assert.ok(globals.includes("--promo-metal"), "the metal must come from the promotion's chosen colour");
     assert.ok(globals.includes("animation: promotionShine 3s infinite linear;"), "the metal must run the shine sweep");

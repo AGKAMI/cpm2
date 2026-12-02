@@ -2,15 +2,14 @@
  * VANTA GARAGE — one customer record.
  * PATCH /api/store/customers/[id] — update your own profile fields.
  *
- * ProfileClient.saveCpm2Id() has always called this route to save the CPM2
- * (in-game) ID, and the route never existed: the request 404'd on prod, so the
- * profile's CPM2 ID field silently never saved. Scoped the same way as the
- * notifications routes - the signed session must match the URL id.
+ * ProfileClient uses this route for the customer's CPM2 ID and username.
+ * Updates are allowed only when the signed store identity (web session or
+ * Telegram initData) resolves to the same customer as the URL id.
  */
 
 import { NextRequest, NextResponse } from "next/server";
 import { getStoreDb } from "@/lib/store-db";
-import { verifySessionToken, readRequestCookie, SESSION_COOKIE } from "@/lib/auth";
+import { getStoreCustomer } from "@/lib/store/auth";
 import { z } from "zod";
 
 export const dynamic = "force-dynamic";
@@ -33,9 +32,8 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       );
     }
 
-    const sessionToken = readRequestCookie(request, SESSION_COOKIE);
-    const sessionUserId = verifySessionToken(sessionToken, "store");
-    if (!sessionUserId || sessionUserId !== customerId) {
+    const linked = await getStoreCustomer(request).catch(() => null);
+    if (!linked || linked.customer.id !== customerId) {
       return NextResponse.json(
         { error: { code: "UNAUTHORIZED", message: "Not authorized" } },
         { status: 401 },
@@ -71,7 +69,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     }
 
     const db = await getStoreDb();
-    // Only ever update YOUR row: the session check above is the ownership gate.
+    // Only ever update YOUR row: the signed identity check above is the ownership gate.
     await db.execute({
       sql: `UPDATE vanta_customers SET ${sets.join(", ")} WHERE id = ?`,
       args: [...args, customerId],

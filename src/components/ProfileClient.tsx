@@ -104,6 +104,8 @@ export function ProfileClient({
   const [wishlistCount, setWishlistCount] = useState(0);
   const [editingCpm2Id, setEditingCpm2Id] = useState(false);
   const [cpm2IdValue, setCpm2IdValue] = useState("");
+  const [editingCpm2Username, setEditingCpm2Username] = useState(false);
+  const [cpm2UsernameValue, setCpm2UsernameValue] = useState("");
   const [showCredentials, setShowCredentials] = useState(false);
   const [emailValue, setEmailValue] = useState("");
   const [passwordValue, setPasswordValue] = useState("");
@@ -309,19 +311,57 @@ export function ProfileClient({
     setSaving(true);
     setError(null);
     try {
-      const res = await fetch(`/api/store/customers/${customer.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ playerId: cpm2IdValue.trim() }),
+      const data = await vantaApi.updateCustomerProfile(customer.id, {
+        playerId: cpm2IdValue.trim(),
       });
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        throw new Error(body.error?.message || "Failed to update CPM2 ID.");
+      setCustomer((prev) => (prev ? { ...prev, playerId: data.playerId } : prev));
+      if (typeof window !== "undefined" && data.playerId) {
+        window.localStorage.setItem("vanta_player_id", data.playerId);
       }
-      const data = await res.json();
-      setCustomer((prev) => (prev ? { ...prev, playerId: data.playerId ?? cpm2IdValue } : prev));
       setEditingCpm2Id(false);
       setSuccess("CPM2 ID updated.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Save failed.");
+      toast.error("Update failed", err instanceof Error ? err.message : String(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const startEditingCpm2Username = () => {
+    setCpm2UsernameValue(customer?.inGameName ?? "");
+    setEditingCpm2Username(true);
+  };
+
+  const cancelEditingCpm2Username = () => {
+    setEditingCpm2Username(false);
+    setCpm2UsernameValue("");
+  };
+
+  const saveCpm2Username = async () => {
+    if (!customer?.id) return;
+    const username = cpm2UsernameValue.trim();
+    if (username.length < 2) {
+      setError("Enter a CPM 2 username with at least 2 characters.");
+      return;
+    }
+    if (username.length > 120) {
+      setError("CPM 2 usernames must be 120 characters or fewer.");
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    setSuccess(null);
+    try {
+      const data = await vantaApi.updateCustomerProfile(customer.id, {
+        inGameName: username,
+      });
+      setCustomer((prev) => (prev ? { ...prev, inGameName: data.inGameName } : prev));
+      if (typeof window !== "undefined" && data.inGameName) {
+        window.localStorage.setItem("vanta_ingame_name", data.inGameName);
+      }
+      setEditingCpm2Username(false);
+      setSuccess("CPM 2 username updated.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Save failed.");
       toast.error("Update failed", err instanceof Error ? err.message : String(err));
@@ -907,6 +947,50 @@ export function ProfileClient({
                 >
                   {editingCpm2Id ? "✕" : "✎"}
                 </Button>
+              </div>
+            </div>
+            <div className="mt-2 flex items-center justify-between gap-3 rounded-lg border border-border bg-background px-3 py-2">
+              <span className="text-xs font-medium text-muted-foreground">CPM 2 USERNAMES</span>
+              <div className="flex min-w-0 items-center gap-2">
+                {editingCpm2Username ? (
+                  <input
+                    type="text"
+                    value={cpm2UsernameValue}
+                    onChange={(e) => setCpm2UsernameValue(e.target.value)}
+                    maxLength={120}
+                    autoComplete="nickname"
+                    className="min-w-0 flex-1 rounded border border-input bg-background px-2 py-1 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                    autoFocus
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") saveCpm2Username();
+                      if (e.key === "Escape") cancelEditingCpm2Username();
+                    }}
+                  />
+                ) : (
+                  <span className="max-w-[180px] truncate text-sm text-foreground">
+                    {customer.inGameName || "—"}
+                  </span>
+                )}
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={editingCpm2Username ? cancelEditingCpm2Username : startEditingCpm2Username}
+                  disabled={saving}
+                  aria-label={editingCpm2Username ? "Cancel CPM 2 username edit" : "Edit CPM 2 username"}
+                >
+                  {editingCpm2Username ? "✕" : "✎"}
+                </Button>
+                {editingCpm2Username && (
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={saveCpm2Username}
+                    disabled={saving}
+                    aria-label="Save CPM 2 username"
+                  >
+                    {saving ? "Saving…" : "Save"}
+                  </Button>
+                )}
               </div>
             </div>
 

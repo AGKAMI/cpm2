@@ -44,7 +44,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
            Telegram may not inject window.Telegram.WebApp at all. If we lock
            overflow:hidden without ever calling ready()/expand(), the page is
            stuck as raw HTML. Only lock when WebApp is confirmed. */}
-        <script
+        <Script
+          id="telegram-webapp-ready"
+          strategy="beforeInteractive"
           dangerouslySetInnerHTML={{
             __html: `(function(){
               var w=window.Telegram?.WebApp;
@@ -57,12 +59,18 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             })()`,
           }}
         />
-        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <Script
+          id="cpm2-theme-bootstrap"
+          strategy="beforeInteractive"
+          dangerouslySetInnerHTML={{ __html: themeScript }}
+        />
         {/* Capture Telegram's initData from the URL hash BEFORE the SDK loads.
             In a desktop browser the SDK replaces window.Telegram with an object
             whose initData is empty, so the auth header would be lost — stash it
             (global + sessionStorage) and read it back via clientInitData(). */}
-        <script
+        <Script
+          id="telegram-initdata-capture"
+          strategy="beforeInteractive"
           dangerouslySetInnerHTML={{
             __html: `(function(){try{var m=/[?&#]tgWebAppData=/.exec(location.hash);if(m){var r=location.hash.slice(m.index+m[0].length);var b=r.search(/&tgWebApp[A-Za-z]+=/);if(b>=0)r=r.slice(0,b);try{r=decodeURIComponent(r)}catch(e){}if(r){window.__CPM2_INITDATA=r;try{sessionStorage.setItem(\"cpm2_tg_initdata\",r)}catch(e){}}}}catch(e){}})();`,
           }}

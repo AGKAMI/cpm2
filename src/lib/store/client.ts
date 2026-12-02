@@ -267,6 +267,20 @@ export const vantaApi = {
 
   // Customer profile
   profile: () => request<{ customer: VantaCustomer | null; telegramUser: TelegramUser | null }>("/profile"),
+  updateCustomerProfile: (
+    customerId: number,
+    body: { playerId?: string; inGameName?: string; currencyPref?: string; notificationsEnabled?: boolean },
+  ) =>
+    request<{
+      id: number;
+      inGameName: string;
+      playerId: string;
+      currencyPref: string;
+      notificationsEnabled: boolean;
+    }>(`/customers/${encodeURIComponent(customerId)}`, {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    }),
   notifications: (customerId: number) =>
     request<{ enabled: boolean }>(`/customers/${encodeURIComponent(customerId)}/notifications`),
   updateNotifications: (customerId: number, enabled: boolean) =>

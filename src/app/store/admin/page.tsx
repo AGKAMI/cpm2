@@ -171,6 +171,52 @@ type PromotionForm = {
   sortOrder: string;
 };
 
+type AnnouncementSummary = {
+  sentTo: number;
+  imageAttached: boolean;
+  telegram: { photo: number; textFallback: number; text: number; failed: number };
+  newsletter: boolean | null;
+};
+
+/**
+ * Send a customer announcement and report what actually happened. The server
+ * refuses marketing notices without an image, and reports Telegram and newsletter
+ * results separately, so a failure is shown instead of dropped silently.
+ */
+async function sendAnnouncement(payload: {
+  title: string;
+  message: string;
+  type: string;
+  imageUrl?: string;
+}): Promise<{ ok: boolean; text: string }> {
+  try {
+    const res = await fetch("/api/store/admin/notifications", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify(payload),
+    });
+    const data = (await res.json().catch(() => ({}))) as Partial<AnnouncementSummary> & {
+      error?: { message?: string };
+    };
+    if (!res.ok || !data.telegram) {
+      return { ok: false, text: data.error?.message ?? "The server did not accept the announcement." };
+    }
+    const tg = data.telegram;
+    const parts = [
+      `Telegram: ${tg.photo} with image${tg.textFallback ? `, ${tg.textFallback} as image link` : ""}${tg.failed ? `, ${tg.failed} failed` : ""}`,
+      data.newsletter === true
+        ? "newsletter: posted with image"
+        : data.newsletter === false
+          ? "newsletter: NOT posted (check the WhatsApp bot)"
+          : "",
+    ].filter(Boolean);
+    return { ok: data.newsletter !== false && tg.failed === 0, text: parts.join(" · ") };
+  } catch (err) {
+    return { ok: false, text: err instanceof Error ? err.message : "Network error while announcing." };
+  }
+}
+
 const EMPTY_PROMOTION_FORM: PromotionForm = {
   game: "cpm2",
   productId: "",
@@ -526,48 +572,45 @@ export default function AdminPage() {
           isPublished: form.isPublished,
           categoryId: v.categoryId ? Number(v.categoryId) : undefined,
         };
+        const before = editingId ? products.find((p) => p.id === editingId) : undefined;
+        const wasDiscounted = (before?.discountPercent ?? 0) > 0 || Boolean(before?.isSale);
+        const nowDiscounted = body.discountPercent > 0 || body.isSale;
+        const deepened = body.discountPercent > (before?.discountPercent ?? 0);
+        // A price drop is a marketing event: it goes to the in-app bell, Telegram
+        // and the newsletter, but only when the product newly goes on sale or the
+        // discount deepens, never on unrelated edits.
+        const priceDrop = Boolean(editingId) && nowDiscounted && (!wasDiscounted || deepened);
+        // Every announcement carries the product photo. Refuse before saving, so
+        // nothing reaches customers as bare text.
+        if ((!editingId || priceDrop) && !body.imageUrl) {
+          throw new Error("Add the product image first. The announcement goes out with the photo.");
+        }
         if (editingId) {
           await vantaApi.updateProduct(editingId, body);
-          // A price drop is a marketing event too (user request): fan it
-          // out on the same rails as a new product — in-app bell,
-          // Telegram DMs and the WhatsApp newsletter — but only when the
-          // product newly goes on sale or the discount deepens, never
-          // on unrelated edits.
-          const before = products.find((p) => p.id === editingId);
-          const wasDiscounted = (before?.discountPercent ?? 0) > 0 || Boolean(before?.isSale);
-          const nowDiscounted = body.discountPercent > 0 || body.isSale;
-          const deepened = body.discountPercent > (before?.discountPercent ?? 0);
-          if (nowDiscounted && (!wasDiscounted || deepened)) {
+          if (priceDrop) {
             const newPriceCents = Math.round((body.basePriceCents * (100 - body.discountPercent)) / 100);
-            await fetch("/api/store/admin/notifications", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              credentials: "include",
-              body: JSON.stringify({
-                title: `Price drop: ${body.name}`,
-                message: `${body.name} just dropped to R ${(newPriceCents / 100).toFixed(2)}${body.discountPercent ? ` (${body.discountPercent}% off)` : ""}. Grab it in the store!`,
-                type: "promotion",
-                imageUrl: body.imageUrl ?? undefined,
-              }),
+            const note = await sendAnnouncement({
+              title: `Price drop: ${body.name}`,
+              message: `${body.name} just dropped to R ${(newPriceCents / 100).toFixed(2)}${body.discountPercent ? ` (${body.discountPercent}% off)` : ""}. Grab it in the store!`,
+              type: "promotion",
+              imageUrl: body.imageUrl,
             });
+            if (note.ok) toast.success("Product updated. Price drop announced.", note.text);
+            else toast.error("Product saved, but the price drop was not announced.", note.text);
+          } else {
+            toast.success("Product updated.");
           }
-          toast.success("Product updated.");
         } else {
           await vantaApi.createProduct(body);
           setProductSaveProgress((p) => (p ? { ...p, step: 1 } : p));
-          // Notify all customers about new vehicle
-          await fetch("/api/store/admin/notifications", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            credentials: "include",
-            body: JSON.stringify({
-              title: "New Vehicle Added",
-              message: `A new ${body.name} has been added to the catalog. Check it out now!`,
-              type: "new_product",
-              imageUrl: body.imageUrl ?? undefined,
-            }),
+          const note = await sendAnnouncement({
+            title: "New Vehicle Added",
+            message: `A new ${body.name} has been added to the catalog. Check it out now!`,
+            type: "new_product",
+            imageUrl: body.imageUrl,
           });
-          toast.success("Product created.");
+          if (note.ok) toast.success("Product created and announced.", note.text);
+          else toast.error("Product saved, but it was not announced.", note.text);
         }
         setProductSaveProgress((p) => (p ? { ...p, step: editingId ? 1 : 2 } : p));
         resetForm();
@@ -762,23 +805,23 @@ export default function AdminPage() {
           endDate: fromLocalInputValue(v.endDate),
           sortOrder: parseInt(v.sortOrder, 10),
         };
+        // Every promotion announcement carries its image; refuse before saving.
+        if (!editingPromotionId && !body.imageUrl) {
+          throw new Error("Add the promotion image first. The announcement goes out with the photo.");
+        }
         if (editingPromotionId) {
           await vantaApi.updatePromotion(editingPromotionId, body);
         } else {
           await vantaApi.createPromotion(body);
           setPromotionSaveProgress((p) => (p ? { ...p, step: 1 } : p));
-          // Notify all customers about new promotion
-          await fetch("/api/store/admin/notifications", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            credentials: "include",
-            body: JSON.stringify({
-              title: "New Promotion",
-              message: `New promotion: ${body.title}. ${body.description || ""}`,
-              type: "promotion",
-              imageUrl: body.imageUrl ?? undefined,
-            }),
+          const note = await sendAnnouncement({
+            title: "New Promotion",
+            message: `New promotion: ${body.title}. ${body.description || ""}`,
+            type: "promotion",
+            imageUrl: body.imageUrl,
           });
+          if (note.ok) toast.success("Promotion announced.", note.text);
+          else toast.error("Promotion saved, but it was not announced.", note.text);
         }
         setPromotionSaveProgress((p) => (p ? { ...p, step: editingPromotionId ? 1 : 2 } : p));
         setMsg(editingPromotionId ? "Promotion updated." : "Promotion created.");

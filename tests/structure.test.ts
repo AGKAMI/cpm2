@@ -465,6 +465,29 @@ describe("mobile layout, eyebrow retirement and store gating", () => {
     assert.ok(header.includes("StarIcon"), "stars must use the app SVG, never an emoji");
   });
 
+  it("home promotions are one shelf, with one price treatment and a guest prompt", () => {
+    const hub = read("components/StoreHub.tsx");
+    // One promotions shelf: no second, text-row "Promotions" strip that repeats
+    // the same products in a different style.
+    assert.ok(!hub.includes('title="Promotions"'), "the duplicate Promotions text shelf must be gone");
+    assert.ok(!hub.includes("Manage"), "customers must not see the admin 'Manage' link on the home page");
+    // Promoted includes sale items too, and a card never assumes a promotion
+    // exists (no non-null assertion on p.promo).
+    assert.ok(hub.includes("(p.promo || p.isSale)"), "the promotions shelf must include sale items");
+    assert.ok(!hub.includes("p.promo!"), "promo must be optional on shelf cards");
+    // Every shelf prices through the shared formatter, never a hardcoded "R".
+    assert.ok(!hub.includes("R ${"), "shelf prices must not hardcode the currency prefix");
+    assert.ok(!hub.includes("R {(promoPrice"), "shelf prices must not hardcode the currency prefix");
+    assert.ok(hub.includes("function ShelfPrice"), "shelf cards must share one price component");
+    assert.ok(hub.includes("SOLD OUT"), "new additions must show sold-out state like the promoted cards");
+    // New additions only keep products with a cover, so the shelf never shows a blank card.
+    assert.ok(hub.includes("p.isNew && p.coverUrl"), "new additions must filter on cover before slicing");
+    // Guests get a single slim prompt rather than an empty wallet card.
+    const header = read("components/WalletHeader.tsx");
+    assert.ok(header.includes("Browsing as a guest"), "guests need the one-line sign-in prompt");
+    assert.ok(header.includes("Available balance"), "the signed-in balance label must stay");
+  });
+
   it("card tags form one ordered row and sold out dominates", () => {
     const tags = read("components/CardTags.tsx");
     assert.ok(tags.includes("card-tag-new"), "the NEW tag must be brushed blue metal");

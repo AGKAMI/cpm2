@@ -2504,12 +2504,10 @@ input[type="number"] {
    The material and shine are FIXED (locked): a brushed-metal gradient with a
    specular sweep. Only the HUE is per-promotion, passed in as --pill-hue.
    ────────────────────────────────────────────────────────────────────────── */
-/* NEW card tag — brushed gold metal (light/mid/deep stops like the
-   other metallic elements), with the locked shine sweep above. It
-   replaces the flat .metallic-gold fill, which was a solid colour
-   with bevel shading only — not actually metal. */
+/* NEW card tag — brushed blue metal with the same hue-driven 105deg
+   bands and locked shine sweep as the other tags. */
 .card-tag-new {
-  /* Same pill shape as .promo-pill — identical geometry, gold metal. */
+  /* Same pill shape as .promo-pill — identical geometry, blue metal. */
   position: relative;
   display: inline-block;
   overflow: hidden;
@@ -2519,9 +2517,11 @@ input[type="number"] {
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #14100a;
+  color: #fff;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 45%);
   border: 1px solid rgb(255 255 255 / 25%);
-  background: linear-gradient(105deg, #f6e3a0 0%, #e6c56a 20%, #8f6b23 38%, #f6e3a0 50%, #e6c56a 66%, #8f6b23 84%, #f6e3a0 100%);
+  --pill-hue: #2563eb;
+  background: linear-gradient(105deg, color-mix(in srgb, var(--pill-hue) 45%, white) 0%, color-mix(in srgb, var(--pill-hue) 78%, white) 20%, color-mix(in srgb, var(--pill-hue) 70%, black) 38%, color-mix(in srgb, var(--pill-hue) 45%, white) 50%, color-mix(in srgb, var(--pill-hue) 78%, white) 66%, color-mix(in srgb, var(--pill-hue) 70%, black) 84%, color-mix(in srgb, var(--pill-hue) 45%, white) 100%);
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 35%),
     inset 0 -1px 0 rgb(0 0 0 / 25%),

@@ -54,6 +54,8 @@ function WalletPageInner() {
   const [error, setError] = useState<string | null>(null);
   const [custom, setCustom] = useState("");
   const [starting, setStarting] = useState<number | null>(null);
+  const [method, setMethod] = useState<"eft" | "stars">("eft");
+  const [inTelegram, setInTelegram] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -70,10 +72,49 @@ function WalletPageInner() {
     void load();
   }, [load]);
 
+  // The Stars top-up only works in the Telegram Mini App (openInvoice is a
+  // WebApp API); hide the option on the plain web.
+  useEffect(() => {
+    setInTelegram(
+      Boolean(
+        typeof window !== "undefined" &&
+          (window as { Telegram?: { WebApp?: { initData?: string } } }).Telegram?.WebApp?.initData,
+      ),
+    );
+  }, []);
+
   async function topUp(amountCents: number) {
     setStarting(amountCents);
     setError(null);
     try {
+      if (method === "stars") {
+        const res = await vantaApi.topUpWalletStars({ amountCents });
+        const wg = (window as {
+          Telegram?: { WebApp?: { openInvoice?: (url: string, cb?: (status: string) => void) => void } };
+        }).Telegram?.WebApp;
+        if (!wg?.openInvoice) {
+          setError("Open the store inside Telegram to top up with Stars.");
+          setStarting(null);
+          return;
+        }
+        // The Stars webhook credits the wallet when the payment settles, so a
+        // paid invoice just needs the page to refresh. If the callback never
+        // fires, the guard releases the spinner.
+        const guard = setTimeout(() => setStarting(null), 9000);
+        wg.openInvoice(res.invoiceUrl, (status) => {
+          clearTimeout(guard);
+          if (status === "paid") {
+            setTimeout(() => window.location.reload(), 2000);
+          } else if (status === "cancelled") {
+            setError("Top-up cancelled — nothing was charged.");
+            setStarting(null);
+          } else {
+            setError("Stars payment failed — nothing was charged.");
+            setStarting(null);
+          }
+        });
+        return;
+      }
       const res = await vantaApi.topUpWallet({ amountCents });
       window.location.assign(res.redirectUrl); // PayFast EFT, like checkout
     } catch (err) {
@@ -118,9 +159,24 @@ function WalletPageInner() {
             Buy credits
           </h3>
           <p className="mt-1 text-[11px] text-muted-foreground">
-            Paid by EFT via PayFast, exactly like a product checkout. Credits are added once
-            payment is confirmed.
+            {method === "stars"
+              ? "Pay with Telegram Stars — native and in-app. Credits land once the payment confirms."
+              : "Paid by EFT via PayFast, exactly like a product checkout. Credits are added once payment is confirmed."}
           </p>
+          {inTelegram && (
+            <div className="mt-3 inline-flex rounded-full border border-border bg-background p-1" role="group" aria-label="Top-up method">
+              {(["eft", "stars"] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setMethod(m)}
+                  className={`rounded-full px-3 py-1.5 text-[11px] font-semibold transition-colors ${method === m ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                >
+                  {m === "eft" ? "EFT (PayFast)" : "Telegram Stars"}
+                </button>
+              ))}
+            </div>
+          )}
           <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
             {PRESETS_CENTS.map((cents) => (
               <Button

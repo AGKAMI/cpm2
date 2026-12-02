@@ -406,6 +406,54 @@ export function StoreHub({ products, categories }: StoreHubData) {
         </GameTile>
       </nav>
 
+      {arrivals.length > 0 && (
+        <Shelf title="New additions" actionHref="/store/cpm2/cars" actionLabel="Browse">
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {arrivals.map((p) => {
+              const soldOut = p.stockQuantity <= 0;
+              return (
+                <li key={p.id}>
+                  <Link
+                    href={`/store/products/${p.id}`}
+                    className="flex flex-col gap-2 rounded-2xl border border-border bg-secondary p-3 hover:border-primary/60 transition-colors"
+                  >
+                    <div
+                      className={`relative ${productImageFrameClass(
+                        p.game ?? "cpm2"
+                      )} overflow-hidden rounded-xl border border-border bg-secondary`}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={p.coverUrl ?? ""}
+                        alt={p.name}
+                        className={`h-full w-full object-contain ${soldOut ? "out-of-stock-media" : ""}`}
+                        loading="lazy"
+                      />
+                      <CardTags
+                        className="absolute left-2 top-2 z-20"
+                        soldOut={soldOut}
+                        isNew={p.isNew}
+                        promoted={Boolean(p.promo)}
+                        pillColor={p.promo?.pillColor}
+                        onSale={p.isSale}
+                        featured={p.isFeatured}
+                      />
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate font-bold text-sm">
+                        {p.name}
+                      </span>
+                      <ShelfPrice product={p} compact />
+                    </div>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </Shelf>
+      )}
+
+
       {/* ---------- admin-created category shelves, scoped by game ----------
           Only categories whose `game` matches reach this shelf (the server
           passes both lists), so a CPM1 category can never appear as CPM2. */}
@@ -502,52 +550,6 @@ export function StoreHub({ products, categories }: StoreHubData) {
         </Shelf>
       )}
 
-      {arrivals.length > 0 && (
-        <Shelf title="New additions" actionHref="/store/cpm2/cars" actionLabel="Browse">
-          <ul className="grid gap-3 sm:grid-cols-2">
-            {arrivals.map((p) => {
-              const soldOut = p.stockQuantity <= 0;
-              return (
-                <li key={p.id}>
-                  <Link
-                    href={`/store/products/${p.id}`}
-                    className="flex flex-col gap-2 rounded-2xl border border-border bg-secondary p-3 hover:border-primary/60 transition-colors"
-                  >
-                    <div
-                      className={`relative ${productImageFrameClass(
-                        p.game ?? "cpm2"
-                      )} overflow-hidden rounded-xl border border-border bg-secondary`}
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={p.coverUrl ?? ""}
-                        alt={p.name}
-                        className={`h-full w-full object-contain ${soldOut ? "out-of-stock-media" : ""}`}
-                        loading="lazy"
-                      />
-                      <CardTags
-                        className="absolute left-2 top-2 z-20"
-                        soldOut={soldOut}
-                        isNew={p.isNew}
-                        promoted={Boolean(p.promo)}
-                        pillColor={p.promo?.pillColor}
-                        onSale={p.isSale}
-                        featured={p.isFeatured}
-                      />
-                    </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="truncate font-bold text-sm">
-                        {p.name}
-                      </span>
-                      <ShelfPrice product={p} compact />
-                    </div>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </Shelf>
-      )}
     </main>
     <SupportOptions
       open={supportOpen}

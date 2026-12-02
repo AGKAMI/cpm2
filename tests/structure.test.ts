@@ -499,6 +499,24 @@ describe("mobile layout, eyebrow retirement and store gating", () => {
     assert.ok(header.includes("<Avatar key="), "the avatar must reset when the photo changes");
   });
 
+  it("new additions sit directly under the game picker; username and ID edits are mobile-sized", () => {
+    const hub = read("components/StoreHub.tsx");
+    const games = hub.indexOf('aria-label="Browse"');
+    const arrivals = hub.indexOf('title="New additions"');
+    const categories = hub.indexOf("admin-created category shelves");
+    assert.ok(games > 0 && arrivals > games, "New additions must come after the game tiles");
+    assert.ok(arrivals < categories, "New additions must come before the category shelves");
+    // Mobile first: the Telegram mini app is a phone. Inputs are 44px tall and
+    // 16px text (no iOS focus zoom), and the edit buttons go full width.
+    const field = read("components/ui/Field.tsx");
+    assert.ok(field.includes("h-11 w-full"), "text inputs must be 44px tall on phones");
+    assert.ok(field.includes("text-base sm:h-10 sm:text-sm"), "inputs need 16px text on phones so iOS does not zoom");
+    const profile = read("components/ProfileClient.tsx");
+    assert.ok(profile.includes("min-h-11 w-full"), "profile edit inputs must be full width and 44px tall");
+    assert.ok(profile.includes("grid grid-cols-2 gap-2"), "profile save/cancel must be full-width on phones");
+    assert.ok(profile.includes('placeholder="Your Car Parking Multiplayer 2 name"'), "the username field must say what to type");
+  });
+
   it("card tags form one ordered row and sold out dominates", () => {
     const tags = read("components/CardTags.tsx");
     assert.ok(tags.includes("card-tag-new"), "the NEW tag must be brushed blue metal");

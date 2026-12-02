@@ -904,78 +904,99 @@ export function ProfileClient({
               </h3>
               <span className="text-[11px] text-ink-faint">Edit your details</span>
             </div>
-            <div className="flex items-center justify-between px-3 py-2 rounded-lg border border-border bg-background group">
-              <span className="text-xs font-medium text-muted-foreground">CPM2 ID</span>
-              <div className="flex items-center gap-2">
-                {editingCpm2Id ? (
+            {/* Editable identity rows. Mobile first: the Telegram mini app is
+                almost always a phone, so an edit opens a full-width field
+                under its label (44px tall, 16px text so iOS does not zoom)
+                with full-width Cancel / Save buttons. Desktop keeps the
+                one-line layout. */}
+            <div className="rounded-lg border border-border bg-background px-3 py-2 group">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-xs font-medium text-muted-foreground">CPM2 ID</span>
+                {!editingCpm2Id && (
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="truncate text-sm font-mono text-foreground">{customer.playerId ?? "—"}</span>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={startEditingCpm2Id}
+                      disabled={saving}
+                      aria-label="Edit CPM2 ID"
+                    >
+                      ✎
+                    </Button>
+                  </div>
+                )}
+              </div>
+              {editingCpm2Id && (
+                <div className="mt-2 flex flex-col gap-2">
                   <input
                     type="text"
                     value={cpm2IdValue}
                     onChange={(e) => setCpm2IdValue(e.target.value)}
-                    className="flex-1 border border-input bg-background px-2 py-1 rounded text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                    className="min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-base text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
                     autoFocus
                     onKeyDown={(e) => {
                       if (e.key === "Enter") saveCpm2Id();
                       if (e.key === "Escape") cancelEditingCpm2Id();
                     }}
                   />
-                ) : (
-                  <span className="text-sm font-mono text-foreground">{customer.playerId ?? "—"}</span>
-                )}
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={editingCpm2Id ? cancelEditingCpm2Id : startEditingCpm2Id}
-                  disabled={saving}
-                  aria-label={editingCpm2Id ? "Cancel edit" : "Edit CPM2 ID"}
-                >
-                  {editingCpm2Id ? "✕" : "✎"}
-                </Button>
-              </div>
+                  <div className="grid grid-cols-2 gap-2 sm:flex sm:justify-end">
+                    <Button variant="outline" onClick={cancelEditingCpm2Id} disabled={saving} aria-label="Cancel edit" className="min-h-11 w-full sm:w-auto">
+                      Cancel
+                    </Button>
+                    <Button variant="primary" onClick={saveCpm2Id} disabled={saving} aria-label="Save CPM2 ID" className="min-h-11 w-full sm:w-auto">
+                      {saving ? "Saving…" : "Save"}
+                    </Button>
+                  </div>
+                </div>
+              )}
             </div>
-            <div className="mt-2 flex items-center justify-between gap-3 rounded-lg border border-border bg-background px-3 py-2">
-              <span className="text-xs font-medium text-muted-foreground">CPM 2 USERNAMES</span>
-              <div className="flex min-w-0 items-center gap-2">
-                {editingCpm2Username ? (
+            <div className="mt-2 rounded-lg border border-border bg-background px-3 py-2">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-xs font-medium text-muted-foreground">CPM 2 USERNAMES</span>
+                {!editingCpm2Username && (
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="max-w-[180px] truncate text-sm text-foreground">
+                      {customer.inGameName || "—"}
+                    </span>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={startEditingCpm2Username}
+                      disabled={saving}
+                      aria-label="Edit CPM 2 username"
+                    >
+                      ✎
+                    </Button>
+                  </div>
+                )}
+              </div>
+              {editingCpm2Username && (
+                <div className="mt-2 flex flex-col gap-2">
                   <input
                     type="text"
                     value={cpm2UsernameValue}
                     onChange={(e) => setCpm2UsernameValue(e.target.value)}
                     maxLength={120}
                     autoComplete="nickname"
-                    className="min-w-0 flex-1 rounded border border-input bg-background px-2 py-1 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                    placeholder="Your Car Parking Multiplayer 2 name"
+                    className="min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-base text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
                     autoFocus
                     onKeyDown={(e) => {
                       if (e.key === "Enter") saveCpm2Username();
                       if (e.key === "Escape") cancelEditingCpm2Username();
                     }}
                   />
-                ) : (
-                  <span className="max-w-[180px] truncate text-sm text-foreground">
-                    {customer.inGameName || "—"}
-                  </span>
-                )}
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={editingCpm2Username ? cancelEditingCpm2Username : startEditingCpm2Username}
-                  disabled={saving}
-                  aria-label={editingCpm2Username ? "Cancel CPM 2 username edit" : "Edit CPM 2 username"}
-                >
-                  {editingCpm2Username ? "✕" : "✎"}
-                </Button>
-                {editingCpm2Username && (
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    onClick={saveCpm2Username}
-                    disabled={saving}
-                    aria-label="Save CPM 2 username"
-                  >
-                    {saving ? "Saving…" : "Save"}
-                  </Button>
-                )}
-              </div>
+                  <div className="grid grid-cols-2 gap-2 sm:flex sm:justify-end">
+                    <Button variant="outline" onClick={cancelEditingCpm2Username} disabled={saving} aria-label="Cancel CPM 2 username edit" className="min-h-11 w-full sm:w-auto">
+                      Cancel
+                    </Button>
+                    <Button variant="primary" onClick={saveCpm2Username} disabled={saving} aria-label="Save CPM 2 username" className="min-h-11 w-full sm:w-auto">
+                      {saving ? "Saving…" : "Save"}
+                    </Button>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Stats row */}

@@ -1,7 +1,7 @@
 /**
  * WalletHeader — the store home's top block, restored per user request
  * (it was removed in an earlier cleanup, leaving empty section markers
- * in StoreHub): an identity card (greeting, avatar, name, @handle, and
+ * in StoreHub): an identity card (greeting, avatar, name, and
  * the "Logged in on {platform}" line with the platform's own SVG mark)
  * above a wallet card (Available balance with hide/show eye, Add funds).
  *
@@ -18,7 +18,6 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { vantaApi } from "@/lib/store/client";
 import { detectPlatform, type Platform } from "@/lib/platform";
-import { StarIcon } from "@/components/StarIcon";
 
 function greeting(): string {
   const h = new Date().getHours();
@@ -156,11 +155,7 @@ export function WalletHeader() {
       {/* Wallet card — only for signed-in customers (a guest has no wallet) */}
       {authed && (
         <div className="rounded-3xl border border-border bg-secondary p-5">
-          <div className="flex items-center gap-2 text-[12px] font-medium text-muted-foreground">
-            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
-              <rect x="2" y="6" width="20" height="13" rx="3" />
-              <path d="M2 10h20" />
-            </svg>
+          <div className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
             Available balance
             <button
               type="button"
@@ -171,16 +166,12 @@ export function WalletHeader() {
               {hidden ? EYE_OFF : EYE}
             </button>
           </div>
-          <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
-            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <div className="mt-1.5 flex items-end justify-between gap-3">
+            <div className="flex items-baseline gap-2">
               <span className="text-4xl font-bold tabular-nums text-foreground">
                 {hidden ? "••••" : walletCents === null ? "—" : (walletCents / 100).toFixed(2)}
               </span>
               <span className="text-xs font-bold text-muted-foreground">ZAR</span>
-              <span className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground" title="Telegram Stars are accepted at checkout">
-                <StarIcon className="h-4 w-4" />
-                Stars accepted
-              </span>
             </div>
             <Link
               href="/store/wallet"
@@ -189,15 +180,6 @@ export function WalletHeader() {
               + Add funds
             </Link>
           </div>
-          {identity?.username && (
-            <p className="mt-3 inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
-              <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
-                <path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11Z" />
-                <circle cx="12" cy="10" r="2.5" />
-              </svg>
-              @{identity.username}
-            </p>
-          )}
         </div>
       )}
     </section>

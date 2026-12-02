@@ -433,6 +433,16 @@ describe("mobile layout, eyebrow retirement and store gating", () => {
     assert.ok(checkout.includes("onTelegram &&"), "the stars option must be gated on telegram");
   });
 
+  it("product checkout offers payfast for zar items and refuses it when unconfigured", () => {
+    const checkout = read("components/CheckoutClient.tsx");
+    assert.ok(checkout.includes('value="payfast"'), "checkout must offer a PayFast radio");
+    assert.ok(checkout.includes("payfastAvailable &&"), "the PayFast option must be gated on ZAR products");
+    assert.ok(checkout.includes('paymentMethod === "payfast") {'), "a PayFast order with no URL must not fall through to the order page");
+    const route = read("app/api/store/checkout/route.ts");
+    assert.ok(route.includes("isPayFastConfigured()"), "checkout must check PayFast configuration before creating the order");
+    assert.ok(route.includes("payfast_unconfigured"), "an unconfigured PayFast checkout must return a clear error");
+  });
+
   it("eft review previews the proof in-app", () => {
     const review = read("components/EftReviewClient.tsx");
     assert.ok(review.includes("View proof"), "admins need an explicit view action for proofs");

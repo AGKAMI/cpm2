@@ -89,6 +89,8 @@ describe("announcement wiring", () => {
     assert.ok(route.includes("IMAGE_REQUIRED"), "a marketing notice without an image must be refused");
     assert.ok(route.includes("sendTelegramAnnouncement"), "marketing DMs must be sent as photos");
     assert.ok(route.includes("broadcastToWhatsAppBot(buildNewsletterText"), "the newsletter must post the image");
+    assert.ok(!route.includes("maxDuration"), "vercel.json caps API functions at 30s; a route-level maxDuration conflicts with it");
+    assert.ok(route.includes("notReached"), "telegram sends must stop at the time budget and report the rest");
   });
 
   it("the admin page checks the announcement response instead of ignoring it", () => {

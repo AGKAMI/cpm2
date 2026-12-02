@@ -174,7 +174,7 @@ type PromotionForm = {
 type AnnouncementSummary = {
   sentTo: number;
   imageAttached: boolean;
-  telegram: { photo: number; textFallback: number; text: number; failed: number };
+  telegram: { photo: number; textFallback: number; text: number; failed: number; notReached: number };
   newsletter: boolean | null;
 };
 
@@ -204,14 +204,17 @@ async function sendAnnouncement(payload: {
     }
     const tg = data.telegram;
     const parts = [
-      `Telegram: ${tg.photo} with image${tg.textFallback ? `, ${tg.textFallback} as image link` : ""}${tg.failed ? `, ${tg.failed} failed` : ""}`,
+      `Telegram: ${tg.photo} with image${tg.textFallback ? `, ${tg.textFallback} as image link` : ""}${tg.failed ? `, ${tg.failed} failed` : ""}${tg.notReached ? `, ${tg.notReached} NOT reached (per-request time limit)` : ""}`,
       data.newsletter === true
         ? "newsletter: posted with image"
         : data.newsletter === false
           ? "newsletter: NOT posted (check the WhatsApp bot)"
           : "",
     ].filter(Boolean);
-    return { ok: data.newsletter !== false && tg.failed === 0, text: parts.join(" · ") };
+    return {
+      ok: data.newsletter !== false && tg.failed === 0 && tg.notReached === 0,
+      text: parts.join(" · "),
+    };
   } catch (err) {
     return { ok: false, text: err instanceof Error ? err.message : "Network error while announcing." };
   }

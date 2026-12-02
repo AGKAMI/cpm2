@@ -27,8 +27,6 @@ import {
 import { z } from "zod";
 
 export const dynamic = "force-dynamic";
-// A broadcast paces Telegram sends, so a large customer base needs more time than the default.
-export const maxDuration = 300;
 
 const notificationSchema = z.object({
   customerId: z.coerce.number().int().positive().optional(),
@@ -41,9 +39,15 @@ const notificationSchema = z.object({
   imageUrl: z.string().max(7_000_000).optional(),
 });
 
-/** Telegram allows ~30 messages/second overall; 10 per second-ish keeps a wide margin. */
+/** Telegram allows ~30 messages/second overall; 10 per ~1.1s keeps a wide margin. */
 const TELEGRAM_BATCH = 10;
 const TELEGRAM_BATCH_PAUSE_MS = 1100;
+/**
+ * vercel.json caps API functions at 30s. Stop starting Telegram batches after
+ * this budget and report the rest as notReached, so the admin sees the gap
+ * instead of a function timeout.
+ */
+const TELEGRAM_BUDGET_MS = 22_000;
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -137,7 +141,8 @@ export async function POST(request: NextRequest) {
       : null;
     const generalText = marketing ? null : buildGeneralText({ title: body.title, message: body.message });
 
-    const telegram = { photo: 0, textFallback: 0, text: 0, failed: 0 };
+    const telegram = { photo: 0, textFallback: 0, text: 0, failed: 0, notReached: 0 };
+    const startedAt = Date.now();
     const count = (outcome: AnnouncementDelivery | "text" | "failed") => {
       if (outcome === "photo") telegram.photo += 1;
       else if (outcome === "text-fallback") telegram.textFallback += 1;
@@ -146,6 +151,10 @@ export async function POST(request: NextRequest) {
     };
 
     for (let i = 0; i < telegramTargets.length; i += TELEGRAM_BATCH) {
+      if (Date.now() - startedAt > TELEGRAM_BUDGET_MS) {
+        telegram.notReached = telegramTargets.length - i;
+        break;
+      }
       const batch = telegramTargets.slice(i, i + TELEGRAM_BATCH);
       const outcomes = await Promise.all(
         batch.map(async (tgId): Promise<AnnouncementDelivery | "text" | "failed"> => {

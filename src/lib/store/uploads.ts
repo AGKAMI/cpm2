@@ -75,3 +75,17 @@ export async function getUpload(filename: string): Promise<{ buffer: Buffer; con
     contentType: String(row.content_type || "application/octet-stream"),
   };
 }
+/**
+ * Store a base64 image data URL as a served upload. Returns the relative
+ * /api/store/admin/uploads path, or the input unchanged when it is not a
+ * supported image data URL (callers decide what that means).
+ */
+export async function persistDataUrlImage(value: string): Promise<string> {
+  const match = /^data:(image\/(?:jpeg|jpg|png|webp|gif));base64,(.+)$/.exec(value);
+  if (!match) return value;
+  const [, mime, base64] = match;
+  const ext = mime.split("/")[1] === "jpeg" ? "jpg" : mime.split("/")[1];
+  const filename = `${crypto.randomUUID()}.${ext}`;
+  await saveUpload(filename, Buffer.from(base64, "base64"));
+  return `/api/store/admin/uploads/${filename}`;
+}

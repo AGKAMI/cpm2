@@ -18,6 +18,10 @@ import { useToast } from "@/components/ui/Toaster";
 import { ProfileSkeleton } from "@/components/skeleton";
 import { Wallet, Box, Heart, LifeBuoy, ChevronRight, LogOut, UserRound } from "lucide-react";
 import { vantaApi, formatPrice, type VantaCustomer, type TelegramUser } from "@/lib/store/client";
+import {
+  notifyCustomerSessionChanged,
+  setAdminSessionActive,
+} from "@/lib/store/admin-session";
 
 type Order = {
   id: string;
@@ -104,6 +108,8 @@ export function ProfileClient({
   const [wishlistCount, setWishlistCount] = useState(0);
   const [editingCpm2Id, setEditingCpm2Id] = useState(false);
   const [cpm2IdValue, setCpm2IdValue] = useState("");
+  const [editingCpm2Username, setEditingCpm2Username] = useState(false);
+  const [cpm2UsernameValue, setCpm2UsernameValue] = useState("");
   const [showCredentials, setShowCredentials] = useState(false);
   const [emailValue, setEmailValue] = useState("");
   const [passwordValue, setPasswordValue] = useState("");
@@ -112,10 +118,6 @@ export function ProfileClient({
   const toast = useToast();
   const [quickLoginBusy, setQuickLoginBusy] = useState(false);
   const [adminRole, setAdminRole] = useState<"owner" | "admin" | null>(null);
-  // Mirror of the previously-verified admin session flag. localStorage must
-  // never be read during render (SSR can't see it, and a mismatched first
-  // render breaks hydration), so it is synced into state after mount.
-  const [adminSessionFlag, setAdminSessionFlag] = useState(false);
   const [notificationsSaving, setNotificationsSaving] = useState(false);
   const [profileTab, setProfileTab] = useState<"account" | "appearance" | "security">("account");
   // Security-tab policies open in a modal over the profile — no navigation
@@ -214,28 +216,10 @@ export function ProfileClient({
     };
   }, []);
 
-  // Mirror the admin session flag (see the state note above).
-  useEffect(() => {
-    const sync = () =>
-      setAdminSessionFlag(
-        typeof window !== "undefined" &&
-          localStorage.getItem("vanta_admin_session") === "true",
-      );
-    sync();
-    window.addEventListener("storage", sync);
-    window.addEventListener("vanta-admin-session", sync);
-    return () => {
-      window.removeEventListener("storage", sync);
-      window.removeEventListener("vanta-admin-session", sync);
-    };
-  }, []);
-
-  // Detect admin/owner — no separate login required, on any platform.
-  // Inside Telegram the identity is the signed initData; on the web it is
-  // the signed session (an email/password login whose linked Telegram ID
-  // is the owner/an admin, or the console owner session). Either way the
-  // server verifies it — nothing client-side is trusted. If your identity
-  // matches, the Quick Login button shows.
+  // Detect admin/owner from the server only. Inside Telegram the identity is
+  // the signed initData; on the web it is the signed session. Detection only
+  // sets the role used to offer Quick Login — it never marks an admin session
+  // active, so a recognised but signed-out owner still sees no ADMIN entry.
   // Re-runs when the customer changes so a web login/logout re-detects
   // without a reload.
   const customerId = customer?.id ?? null;
@@ -309,19 +293,57 @@ export function ProfileClient({
     setSaving(true);
     setError(null);
     try {
-      const res = await fetch(`/api/store/customers/${customer.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ playerId: cpm2IdValue.trim() }),
+      const data = await vantaApi.updateCustomerProfile(customer.id, {
+        playerId: cpm2IdValue.trim(),
       });
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        throw new Error(body.error?.message || "Failed to update CPM2 ID.");
+      setCustomer((prev) => (prev ? { ...prev, playerId: data.playerId } : prev));
+      if (typeof window !== "undefined" && data.playerId) {
+        window.localStorage.setItem("vanta_player_id", data.playerId);
       }
-      const data = await res.json();
-      setCustomer((prev) => (prev ? { ...prev, playerId: data.playerId ?? cpm2IdValue } : prev));
       setEditingCpm2Id(false);
       setSuccess("CPM2 ID updated.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Save failed.");
+      toast.error("Update failed", err instanceof Error ? err.message : String(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const startEditingCpm2Username = () => {
+    setCpm2UsernameValue(customer?.inGameName ?? "");
+    setEditingCpm2Username(true);
+  };
+
+  const cancelEditingCpm2Username = () => {
+    setEditingCpm2Username(false);
+    setCpm2UsernameValue("");
+  };
+
+  const saveCpm2Username = async () => {
+    if (!customer?.id) return;
+    const username = cpm2UsernameValue.trim();
+    if (username.length < 2) {
+      setError("Enter a CPM 2 username with at least 2 characters.");
+      return;
+    }
+    if (username.length > 120) {
+      setError("CPM 2 usernames must be 120 characters or fewer.");
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    setSuccess(null);
+    try {
+      const data = await vantaApi.updateCustomerProfile(customer.id, {
+        inGameName: username,
+      });
+      setCustomer((prev) => (prev ? { ...prev, inGameName: data.inGameName } : prev));
+      if (typeof window !== "undefined" && data.inGameName) {
+        window.localStorage.setItem("vanta_ingame_name", data.inGameName);
+      }
+      setEditingCpm2Username(false);
+      setSuccess("CPM 2 username updated.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Save failed.");
       toast.error("Update failed", err instanceof Error ? err.message : String(err));
@@ -370,6 +392,11 @@ export function ProfileClient({
     setSaving(true);
     try {
       await fetch("/api/store/auth/logout", { method: "POST", credentials: "include" });
+      // Signing out ends the local sign-in markers too, so the ADMIN entry
+      // cannot outlive the session it was granted by.
+      window.localStorage.removeItem("vanta_customer_id");
+      setAdminSessionActive(false);
+      notifyCustomerSessionChanged();
       setCustomer(null);
       setTelegramUser(null);
       setNotificationsEnabled(null);
@@ -431,12 +458,11 @@ export function ProfileClient({
         throw new Error("You're not set as owner or admin.");
       }
 
-      // Mark admin session active so the dock buttons appear
-      localStorage.setItem("vanta_admin_session", "true");
-      setAdminSessionFlag(true);
-      // Tell the shell to re-check admin status (same-tab + other tabs)
+      // Quick Login is the explicit sign-in: mark the admin session active
+      // (this dispatches ADMIN_SESSION_EVENT, which the shell listens for).
+      setAdminSessionActive(true);
+      // Re-check the shell's role status in this tab.
       window.dispatchEvent(new Event("focus"));
-      window.dispatchEvent(new Event("vanta-admin-session"));
 
       // Refresh profile so the customer state reflects the Telegram login
       await checkSession();
@@ -670,6 +696,7 @@ export function ProfileClient({
     if (typeof window === "undefined") return;
     window.localStorage.setItem("vanta_owner_email", emailVal);
     window.localStorage.setItem("vanta_customer_id", String(customer?.id ?? ""));
+    notifyCustomerSessionChanged();
   };
 
   const submitAuth = async (mode: "login" | "create") => {
@@ -820,13 +847,10 @@ export function ProfileClient({
         )}
       </section>
 
-      {/* Quick login for signed-out owner/admins — Telegram WebApp only.
-          Signed-in customers never see it. To read: it shows only when a
-          Telegram identity is present (initData in the Mini App) AND the
-          server re-verified an admin/owner; the click re-verifies again.
-          Hard no on the plain web / console-owner-session path — once an
-          admin is signed in, the ADMIN/OWNER dock buttons carry access. */}
-      {!customer && (initialTelegramUser || telegramUser) && adminRole && (
+      {/* Quick login for signed-out owner/admins. It shows only when the
+          server verified an admin/owner role for the current identity; the
+          click re-verifies again. Signed-in customers never see it. */}
+      {!customer && adminRole && (
         <div className="mb-5">
           <Button
             variant="outline"
@@ -880,34 +904,99 @@ export function ProfileClient({
               </h3>
               <span className="text-[11px] text-ink-faint">Edit your details</span>
             </div>
-            <div className="flex items-center justify-between px-3 py-2 rounded-lg border border-border bg-background group">
-              <span className="text-xs font-medium text-muted-foreground">CPM2 ID</span>
-              <div className="flex items-center gap-2">
-                {editingCpm2Id ? (
+            {/* Editable identity rows. Mobile first: the Telegram mini app is
+                almost always a phone, so an edit opens a full-width field
+                under its label (44px tall, 16px text so iOS does not zoom)
+                with full-width Cancel / Save buttons. Desktop keeps the
+                one-line layout. */}
+            <div className="rounded-lg border border-border bg-background px-3 py-2 group">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-xs font-medium text-muted-foreground">CPM2 ID</span>
+                {!editingCpm2Id && (
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="truncate text-sm font-mono text-foreground">{customer.playerId ?? "—"}</span>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={startEditingCpm2Id}
+                      disabled={saving}
+                      aria-label="Edit CPM2 ID"
+                    >
+                      ✎
+                    </Button>
+                  </div>
+                )}
+              </div>
+              {editingCpm2Id && (
+                <div className="mt-2 flex flex-col gap-2">
                   <input
                     type="text"
                     value={cpm2IdValue}
                     onChange={(e) => setCpm2IdValue(e.target.value)}
-                    className="flex-1 border border-input bg-background px-2 py-1 rounded text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                    className="min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-base text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
                     autoFocus
                     onKeyDown={(e) => {
                       if (e.key === "Enter") saveCpm2Id();
                       if (e.key === "Escape") cancelEditingCpm2Id();
                     }}
                   />
-                ) : (
-                  <span className="text-sm font-mono text-foreground">{customer.playerId ?? "—"}</span>
+                  <div className="grid grid-cols-2 gap-2 sm:flex sm:justify-end">
+                    <Button variant="outline" onClick={cancelEditingCpm2Id} disabled={saving} aria-label="Cancel edit" className="min-h-11 w-full sm:w-auto">
+                      Cancel
+                    </Button>
+                    <Button variant="primary" onClick={saveCpm2Id} disabled={saving} aria-label="Save CPM2 ID" className="min-h-11 w-full sm:w-auto">
+                      {saving ? "Saving…" : "Save"}
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </div>
+            <div className="mt-2 rounded-lg border border-border bg-background px-3 py-2">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-xs font-medium text-muted-foreground">CPM 2 USERNAMES</span>
+                {!editingCpm2Username && (
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="max-w-[180px] truncate text-sm text-foreground">
+                      {customer.inGameName || "—"}
+                    </span>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={startEditingCpm2Username}
+                      disabled={saving}
+                      aria-label="Edit CPM 2 username"
+                    >
+                      ✎
+                    </Button>
+                  </div>
                 )}
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={editingCpm2Id ? cancelEditingCpm2Id : startEditingCpm2Id}
-                  disabled={saving}
-                  aria-label={editingCpm2Id ? "Cancel edit" : "Edit CPM2 ID"}
-                >
-                  {editingCpm2Id ? "✕" : "✎"}
-                </Button>
               </div>
+              {editingCpm2Username && (
+                <div className="mt-2 flex flex-col gap-2">
+                  <input
+                    type="text"
+                    value={cpm2UsernameValue}
+                    onChange={(e) => setCpm2UsernameValue(e.target.value)}
+                    maxLength={120}
+                    autoComplete="nickname"
+                    placeholder="Your Car Parking Multiplayer 2 name"
+                    className="min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-base text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                    autoFocus
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") saveCpm2Username();
+                      if (e.key === "Escape") cancelEditingCpm2Username();
+                    }}
+                  />
+                  <div className="grid grid-cols-2 gap-2 sm:flex sm:justify-end">
+                    <Button variant="outline" onClick={cancelEditingCpm2Username} disabled={saving} aria-label="Cancel CPM 2 username edit" className="min-h-11 w-full sm:w-auto">
+                      Cancel
+                    </Button>
+                    <Button variant="primary" onClick={saveCpm2Username} disabled={saving} aria-label="Save CPM 2 username" className="min-h-11 w-full sm:w-auto">
+                      {saving ? "Saving…" : "Save"}
+                    </Button>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Stats row */}

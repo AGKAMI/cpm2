@@ -4,12 +4,12 @@ import { orderedCardTags } from "@/lib/store/catalogue";
  * Overlay tags for product cards — ONE row, top-left, in the house
  * hierarchy (see orderedCardTags): NEW first, PROMOTED second, SALE
  * third, FEATURED last, all on a single line next to each other.
- * A sold-out product shows only the larger SOLD OUT pill: it dominates
+ * A sold-out product shows only the SOLD OUT pill: it dominates
  * the card, and the promotion/new/sale tags disappear.
  *
  * The parent positions the row (absolute over the card image, or
- * in-flow where there is no image to overlay). Every tag wears the
- * SAME pill shape and brushed-band metal recipe, but has its own hue:
+ * in-flow where there is no image to overlay). Every tag uses the same
+ * pill sizing and brushed-band metal recipe, but has its own hue:
  * NEW is blue, PROMOTED uses the chosen promotion colour, SALE is red,
  * FEATURED is violet, and SOLD OUT is slate.
  */
@@ -44,7 +44,7 @@ export function CardTags({
             return (
               <span
                 key={kind}
-                className="metallic-pill metallic-pill--soldout soldout"
+                className="product-tag-pill metallic-pill metallic-pill--soldout soldout"
               >
                 Sold out
               </span>
@@ -53,7 +53,7 @@ export function CardTags({
             return (
               <span
                 key={kind}
-                className="card-tag-new"
+                className="product-tag-pill card-tag-new"
               >
                 NEW
               </span>
@@ -62,7 +62,7 @@ export function CardTags({
             return (
               <span
                 key={kind}
-                className="promo-pill"
+                className="product-tag-pill promo-pill"
                 style={{ ["--pill-hue" as string]: pillColor ?? "#d4af4f" }}
               >
                 Promoted
@@ -72,7 +72,7 @@ export function CardTags({
             return (
               <span
                 key={kind}
-                className="metallic-pill metallic-pill--sale"
+                className="product-tag-pill metallic-pill metallic-pill--sale"
               >
                 Sale
               </span>
@@ -81,7 +81,7 @@ export function CardTags({
             return (
               <span
                 key={kind}
-                className="metallic-pill metallic-pill--featured"
+                className="product-tag-pill metallic-pill metallic-pill--featured"
               >
                 Featured
               </span>

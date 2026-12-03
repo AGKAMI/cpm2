@@ -325,16 +325,43 @@ function SupportOptions({
   );
 }
 
+/** One price treatment for every shelf card: the live promotion price (or
+ *  base price), formatted in the product's currency, with the Telegram Stars
+ *  equivalent beside it and a SOLD OUT label that replaces the price. */
+function ShelfPrice({ product, compact = false }: { product: VantaProduct; compact?: boolean }) {
+  const soldOut = product.stockQuantity <= 0;
+  const priceCents = product.promoPriceCents ?? product.basePriceCents;
+  const stars = !soldOut ? approxStarsForCents(priceCents) : null;
+  const base = compact
+    ? "shrink-0 tabular-nums text-xs font-bold text-foreground"
+    : "mt-auto text-[11px] font-bold tabular-nums text-foreground";
+  return (
+    <span className={base}>
+      {soldOut ? (
+        <span style={{ color: "var(--destructive)" }}>SOLD OUT</span>
+      ) : (
+        formatPrice(priceCents, product.currency)
+      )}
+      {stars ? (
+        <span className="ml-1 inline-flex items-center gap-0.5" title="Telegram Stars">
+          <StarIcon className="h-3 w-3" />
+          {stars}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
 export function StoreHub({ products, categories }: StoreHubData) {
-  // Derived shelves, not a second product grid: these are the "new additions"
-  // and "promotions" strips, capped so they never read as a shop window.
-  const arrivals = products.filter((p) => p.isNew).slice(0, 4);
-  const onSale = products.filter((p) => p.isSale).slice(0, 4);
-  // Full product cards for every product carrying a LIVE promotion — the
-  // homepage's Promoted shelf. Cover required (the listings' no-image rule),
-  // in stock, capped so the hub stays a hub.
+  // Derived shelves, not a second product grid: capped so they never read as
+  // a shop window. Cover required (the listings' no-image rule) so a shelf
+  // never shows a blank card or silently shrinks.
+  const arrivals = products.filter((p) => p.isNew && p.coverUrl).slice(0, 4);
+  // ONE promotions shelf: every product with a live promotion or a sale,
+  // in stock, as full product cards. (It used to be split across two shelves
+  // that showed the same products in different styles.)
   const promoted = products
-    .filter((p) => p.promo && p.coverUrl && p.stockQuantity > 0)
+    .filter((p) => (p.promo || p.isSale) && p.coverUrl && p.stockQuantity > 0)
     .slice(0, 4);
   const router = useRouter();
   const [supportOpen, setSupportOpen] = useState(false);
@@ -350,15 +377,12 @@ export function StoreHub({ products, categories }: StoreHubData) {
       {/* ---------- game picker ---------- */}
       <div className="mb-3 mt-8 flex items-center justify-between gap-3">
         <h2 className="text-lg font-bold text-foreground">Your games</h2>
-        <span className="rounded-full border border-border bg-secondary px-3 py-1 text-xs font-semibold text-ink-soft">
-          2 games
-        </span>
       </div>
       <nav aria-label="Browse" className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         <GameTile
           href="/store/cpm2"
           label="CPM 2"
-          subtitle={`${gameCount("cpm2")} item${gameCount("cpm2") === 1 ? "" : "s"} in the shop`}
+          subtitle={`${gameCount("cpm2")} item${gameCount("cpm2") === 1 ? "" : "s"}`}
           coverPanels={GAME_COVER_PANELS.cpm2}
         >
           <IconGamepad />
@@ -366,7 +390,7 @@ export function StoreHub({ products, categories }: StoreHubData) {
         <GameTile
           href="/store/cpm1"
           label="CPM 1"
-          subtitle={`${gameCount("cpm1")} item${gameCount("cpm1") === 1 ? "" : "s"} in the shop`}
+          subtitle={`${gameCount("cpm1")} item${gameCount("cpm1") === 1 ? "" : "s"}`}
           coverPanels={GAME_COVER_PANELS.cpm1}
         >
           <IconGamepad />
@@ -381,6 +405,54 @@ export function StoreHub({ products, categories }: StoreHubData) {
           <IconHeadset />
         </GameTile>
       </nav>
+
+      {arrivals.length > 0 && (
+        <Shelf title="New additions" actionHref="/store/cpm2/cars" actionLabel="Browse">
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {arrivals.map((p) => {
+              const soldOut = p.stockQuantity <= 0;
+              return (
+                <li key={p.id}>
+                  <Link
+                    href={`/store/products/${p.id}`}
+                    className="flex flex-col gap-2 rounded-2xl border border-border bg-secondary p-3 hover:border-primary/60 transition-colors"
+                  >
+                    <div
+                      className={`relative ${productImageFrameClass(
+                        p.game ?? "cpm2"
+                      )} overflow-hidden rounded-xl border border-border bg-secondary`}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={p.coverUrl ?? ""}
+                        alt={p.name}
+                        className={`h-full w-full object-contain ${soldOut ? "out-of-stock-media" : ""}`}
+                        loading="lazy"
+                      />
+                      <CardTags
+                        className="absolute left-2 top-2 z-20"
+                        soldOut={soldOut}
+                        isNew={p.isNew}
+                        promoted={Boolean(p.promo)}
+                        pillColor={p.promo?.pillColor}
+                        onSale={p.isSale}
+                        featured={p.isFeatured}
+                      />
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate font-bold text-sm">
+                        {p.name}
+                      </span>
+                      <ShelfPrice product={p} compact />
+                    </div>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </Shelf>
+      )}
+
 
       {/* ---------- admin-created category shelves, scoped by game ----------
           Only categories whose `game` matches reach this shelf (the server
@@ -418,7 +490,7 @@ export function StoreHub({ products, categories }: StoreHubData) {
         );
       })}
 
-      {/* ---------- Promoted: FULL product cards, promo styling ---------- */}
+      {/* ---------- Promotions: ONE shelf of full product cards ---------- */}
       {promoted.length > 0 && (
         <Shelf
           title="Promoted"
@@ -427,18 +499,17 @@ export function StoreHub({ products, categories }: StoreHubData) {
         >
           <ul className="grid grid-cols-2 gap-3">
             {promoted.map((p) => {
-              const promo = p.promo!;
-              const priceCents = p.promoPriceCents ?? p.basePriceCents;
+              const promo = p.promo ?? null;
               const soldOut = p.stockQuantity <= 0;
               return (
                 <li key={p.id}>
                   <Link
                     href={`/store/products/${p.id}`}
                     className={`flex h-full flex-col overflow-hidden rounded-xl border transition-colors hover:brightness-110 ${
-                      soldOut ? "border-border bg-background" : "promo-metal-card"
+                      soldOut || !promo ? "border-border bg-background" : "promo-metal-card"
                     }`}
                     style={
-                      soldOut
+                      soldOut || !promo
                         ? undefined
                         : {
                             // Brushed metal in the promotion's Primary
@@ -447,7 +518,7 @@ export function StoreHub({ products, categories }: StoreHubData) {
                           }
                     }
                   >
-                    <div className={`relative ${productImageFrameClass(p.game)} w-full overflow-hidden border-b ${soldOut ? "border-border bg-secondary" : "promo-metal-media"}`}>
+                    <div className={`relative ${productImageFrameClass(p.game)} w-full overflow-hidden border-b ${soldOut || !promo ? "border-border bg-secondary" : "promo-metal-media"}`}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={p.coverUrl ?? ""}
@@ -459,8 +530,8 @@ export function StoreHub({ products, categories }: StoreHubData) {
                         className="absolute left-2 top-2 z-20"
                         soldOut={soldOut}
                         isNew={p.isNew}
-                        promoted
-                        pillColor={promo.pillColor}
+                        promoted={Boolean(promo)}
+                        pillColor={promo?.pillColor}
                         onSale={p.isSale}
                         featured={p.isFeatured}
                       />
@@ -469,22 +540,7 @@ export function StoreHub({ products, categories }: StoreHubData) {
                       <span className="line-clamp-2 text-[11px] font-bold leading-tight text-foreground">
                         {p.name}
                       </span>
-                      <span className="mt-auto text-[11px] font-bold tabular-nums text-foreground">
-                        {soldOut ? (
-                          <span style={{ color: "var(--destructive)" }}>SOLD OUT</span>
-                        ) : (
-                          formatPrice(priceCents, p.currency)
-                        )}
-                        {!soldOut && approxStarsForCents(priceCents) ? (
-                          <span
-                            className="ml-1 inline-flex items-center gap-0.5"
-                            title="Telegram Stars"
-                          >
-                            <StarIcon className="h-3 w-3" />
-                            {approxStarsForCents(priceCents)}
-                          </span>
-                        ) : null}
-                      </span>
+                      <ShelfPrice product={p} />
                     </div>
                   </Link>
                 </li>
@@ -494,98 +550,6 @@ export function StoreHub({ products, categories }: StoreHubData) {
         </Shelf>
       )}
 
-      {/* ---------- discovery shelves (NOT products) ---------- */}
-      {onSale.length > 0 && (
-        <Shelf
-          title="Promotions"
-          actionHref="/store/cpm2/cars"
-          actionLabel="Manage"
-        >
-          <ul className="grid gap-3 sm:grid-cols-2">
-            {onSale.map((p) => {
-              const promo = p.promo ?? null;
-              const promoPrice = p.promoPriceCents ?? null;
-              return (
-                <li key={p.id}>
-                  <Link
-                    href={`/store/products/${p.id}`}
-                    className="flex items-center justify-between gap-3 rounded-2xl border bg-secondary px-4 py-3 text-xs text-foreground hover:border-primary/60"
-                    style={promo ? { borderColor: promo.accentColor } : undefined}
-                  >
-                    <span className="truncate font-bold">
-                      {promo && (
-                        <span
-                          className="promo-pill mr-2"
-                          style={{ ["--pill-hue" as string]: promo.pillColor }}
-                        >
-                          Promoted
-                        </span>
-                      )}
-                      {p.name}
-                    </span>
-                    {promoPrice != null ? (
-                      <span className="shrink-0 tabular-nums text-ok">
-                        R {(promoPrice / 100).toFixed(2)}
-                      </span>
-                    ) : (
-                      <span className="shrink-0 text-[9px] font-bold uppercase tracking-[0.12em] text-ok">
-                        -{p.discountPercent}%
-                      </span>
-                    )}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </Shelf>
-      )}
-
-      {arrivals.length > 0 && (
-        <Shelf title="New additions" actionHref="/store/cpm2/cars" actionLabel="Browse">
-          <ul className="grid gap-3 sm:grid-cols-2">
-            {arrivals.map((p) => {
-              if (!p.coverUrl) return null;
-              return (
-                <li key={p.id}>
-                  <Link
-                    href={`/store/products/${p.id}`}
-                    className="flex flex-col gap-2 rounded-2xl border border-border bg-secondary p-3 hover:border-primary/60 transition-colors"
-                  >
-                    <div
-                      className={`relative ${productImageFrameClass(
-                        p.game ?? "cpm2"
-                      )} overflow-hidden rounded-xl border border-border bg-secondary`}
-                    >
-                      <img
-                        src={p.coverUrl}
-                        alt={p.name}
-                        className="h-full w-full object-contain"
-                      />
-                      <CardTags
-                        className="absolute left-2 top-2 z-20"
-                        soldOut={p.stockQuantity <= 0}
-                        isNew={p.isNew}
-                        promoted={Boolean(p.promo)}
-                        pillColor={p.promo?.pillColor}
-                        onSale={p.isSale}
-                        featured={p.isFeatured}
-                      />
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="truncate font-bold text-sm">
-                        {p.name}
-                      </span>
-                      <span className="tabular-nums text-ink-soft text-xs">
-                        R {(p.basePriceCents / 100).toFixed(2)}
-                      </span>
-                    </div>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </Shelf>
-      )}
     </main>
     <SupportOptions
       open={supportOpen}

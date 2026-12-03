@@ -52,6 +52,8 @@ export function WalletHeader() {
   const [hidden, setHidden] = useState(false);
   // "Logged in on X" — read after mount so SSR stays hydration-safe.
   const [platform, setPlatform] = useState<Platform | null>(null);
+  // A photo that fails to load falls back to the initial (was a blank circle).
+  const [photoFailed, setPhotoFailed] = useState(false);
 
   useEffect(() => {
     setPlatform(detectPlatform());
@@ -98,7 +100,7 @@ export function WalletHeader() {
       {/* Identity card */}
       <div className="flex items-center gap-3 rounded-3xl border border-border bg-secondary p-4">
         <Link href="/store/profile" className="relative shrink-0" aria-label="Your profile">
-          {identity?.photoUrl ? (
+          {identity?.photoUrl && !photoFailed ? (
             /* eslint-disable-next-line @next/next/no-img-element */
             <img
               src={identity.photoUrl}
@@ -106,6 +108,7 @@ export function WalletHeader() {
               width={48}
               height={48}
               className="h-12 w-12 rounded-full border border-border object-cover"
+              onError={() => setPhotoFailed(true)}
             />
           ) : (
             <div className="grid h-12 w-12 place-items-center rounded-full border border-border bg-background text-base font-bold text-foreground">
@@ -175,7 +178,7 @@ export function WalletHeader() {
             </div>
             <Link
               href="/store/wallet"
-              className="rounded-full bg-primary px-5 py-3 text-xs font-bold text-primary-foreground transition-[filter] hover:brightness-110"
+              className="shrink-0 whitespace-nowrap rounded-full bg-primary px-5 py-3 text-xs font-bold text-primary-foreground transition-[filter] hover:brightness-110"
             >
               + Add funds
             </Link>

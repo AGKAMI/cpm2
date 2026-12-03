@@ -18,7 +18,7 @@ import {
 import { confirmPayment, createOrder, expireReservation } from "@/lib/store/checkout";
 import { creditWallet, debitWallet } from "@/lib/store/wallet";
 import { getProduct, productPromotionMap } from "@/lib/store/products";
-import { buildPayFastCheckoutUrl } from "@/lib/store/payfast";
+import { buildPayFastCheckoutUrl, isPayFastConfigured } from "@/lib/store/payfast";
 import { createStarsInvoiceLink, starsForCents } from "@/lib/store/stars";
 import { effectiveUnitPriceCents } from "@/lib/store/pricing";
 import { siteUrl } from "@/lib/site";
@@ -105,6 +105,12 @@ export async function POST(request: Request) {
         "UNSUPPORTED_GATEWAY_CURRENCY",
         "Card, Stars and wallet payments are available in ZAR only. Choose EFT for this item.",
       );
+    }
+
+    // Refuse before the order exists: without PayFast credentials there is no
+    // payment URL, and the buyer would land on an unpaid order with no way to pay.
+    if (body.paymentMethod === "payfast" && !isPayFastConfigured()) {
+      throw new ApiError(503, "payfast_unconfigured", "Card payments are not available right now.");
     }
 
     // Charge the price the storefront advertised: product sale first, then a

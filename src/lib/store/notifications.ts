@@ -8,6 +8,7 @@ import { getStoreDb } from "@/lib/store-db";
 import { telegramBotToken } from "@/lib/telegram";
 import { getOrder } from "@/lib/store/checkout";
 import { siteUrl } from "@/lib/site";
+import { escapeHtml } from "@/lib/store/announcement-format";
 
 export type OrderEvent =
   | "payment_verified"
@@ -48,10 +49,11 @@ const VANTA_WHATSAPP_WEBHOOK_SECRET = process.env.VANTA_WHATSAPP_WEBHOOK_SECRET 
 /** Canonical origin for links inside notifications (order deep links). */
 const SITE_ORIGIN = siteUrl();
 
-export async function broadcastToWhatsAppBot(text: string, imageUrl?: string): Promise<void> {
+/** Post to the newsletter via the KAMI-Bot webhook. Resolves true only when the bot accepted it. */
+export async function broadcastToWhatsAppBot(text: string, imageUrl?: string): Promise<boolean> {
   if (!VANTA_WHATSAPP_WEBHOOK_URL) {
     console.warn("VANTA_WHATSAPP_WEBHOOK_URL not set — skipping WhatsApp bot broadcast");
-    return;
+    return false;
   }
   try {
     const res = await fetch(VANTA_WHATSAPP_WEBHOOK_URL, {
@@ -65,14 +67,20 @@ export async function broadcastToWhatsAppBot(text: string, imageUrl?: string): P
       body: JSON.stringify({
         message: text,
         jid: WHATSAPP_CHANNEL_ID,
-        ...(imageUrl ? { image: imageUrl } : {}),
+        // The bot's handler reads `imageUrl` (its own cpm2shop flow sends photos
+        // that way); `image` is kept for compatibility with the earlier payload.
+        // Both carry the same public URL; an unread key is ignored.
+        ...(imageUrl ? { imageUrl, image: imageUrl } : {}),
       }),
     });
     if (!res.ok) {
       console.warn("WhatsApp bot broadcast failed:", res.status);
+      return false;
     }
+    return true;
   } catch {
     // Don't fail the Telegram notification if WhatsApp bot is down
+    return false;
   }
 }
 
@@ -105,6 +113,63 @@ async function sendTelegramMessage(message: TelegramMessage): Promise<boolean> {
 
 export async function sendNotification(chatId: number | string, text: string): Promise<boolean> {
   return sendTelegramMessage({ chat_id: Number(chatId), text, parse_mode: "HTML", disable_web_page_preview: true });
+}
+
+/**
+ * One Bot API call. A rate-limit (429) is retried once after Telegram's
+ * retry_after, so a burst of announcements does not silently drop customers.
+ */
+async function callTelegram(method: string, body: Record<string, unknown>): Promise<boolean> {
+  const token = telegramBotToken();
+  if (!token) return false;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (res.ok) return true;
+      if (res.status === 429 && attempt === 0) {
+        const data = (await res.json().catch(() => ({}))) as { parameters?: { retry_after?: number } };
+        const waitSeconds = Math.min(Math.max(Number(data.parameters?.retry_after ?? 1), 1), 10);
+        await new Promise((resolve) => setTimeout(resolve, waitSeconds * 1000));
+        continue;
+      }
+      console.error(`Telegram ${method} failed:`, res.status);
+      return false;
+    } catch (err) {
+      console.error(`Telegram ${method} error:`, err);
+      return false;
+    }
+  }
+  return false;
+}
+
+export type AnnouncementDelivery = "photo" | "text-fallback" | "failed";
+
+/**
+ * Send a marketing notice WITH its product image as a Telegram photo. If
+ * Telegram refuses the image (format, size, unreachable URL), the caption still
+ * goes out with the image link so the customer is not left with nothing; the
+ * caller counts that case separately so it is visible.
+ */
+export async function sendTelegramAnnouncement(
+  chatId: number,
+  imageUrl: string,
+  caption: string,
+): Promise<AnnouncementDelivery> {
+  if (await callTelegram("sendPhoto", { chat_id: chatId, photo: imageUrl, caption, parse_mode: "HTML" })) {
+    return "photo";
+  }
+  const fallback = `${caption}\n\n${escapeHtml(imageUrl)}`;
+  const sent = await callTelegram("sendMessage", {
+    chat_id: chatId,
+    text: fallback,
+    parse_mode: "HTML",
+    disable_web_page_preview: false,
+  });
+  return sent ? "text-fallback" : "failed";
 }
 
 function formatPrice(cents: number, currency = "ZAR") {

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { setAdminSessionActive } from "@/lib/store/admin-session";
 
 export default function AdminLoginForm() {
   const router = useRouter();
@@ -36,9 +37,9 @@ export default function AdminLoginForm() {
         }
 
         if (!cancelled) {
-          localStorage.setItem("vanta_admin_session", "true");
-          // Same-tab dock refresh: storage events only fire in OTHER tabs.
-          window.dispatchEvent(new Event("vanta-admin-session"));
+          // Explicit admin sign-in: sets the marker and notifies this tab's
+          // shell (same-tab dock refresh; storage events only reach other tabs).
+          setAdminSessionActive(true);
           router.push(data.isOwner ? "/store/owner" : "/store/admin");
         }
       } catch {

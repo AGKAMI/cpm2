@@ -38,6 +38,8 @@ export function CheckoutClient({ productId }: { productId: number }) {
   useEffect(() => {
     setOnTelegram(isTelegramPlatform());
   }, []);
+  // PayFast only settles in ZAR, so it is offered for ZAR products only.
+  const payfastAvailable = (product?.currency || "ZAR").toUpperCase() === "ZAR";
   // Which checkout phase is running (place order -> upload proof ->
   // confirm), narrated above the confirm button while busy.
   const [checkoutStage, setCheckoutStage] = useState(0);
@@ -148,8 +150,8 @@ export function CheckoutClient({ productId }: { productId: number }) {
 
   const validateInGameName = (name: string): string | null => {
     const trimmed = name.trim();
-    if (!trimmed) return "In-game name is required";
-    if (trimmed.length < 2) return "Name is too short";
+    if (!trimmed) return "CPM 2 username is required";
+    if (trimmed.length < 2) return "CPM 2 username is too short";
     return null;
   };
 
@@ -229,6 +231,11 @@ export function CheckoutClient({ productId }: { productId: number }) {
           window.location.href = payfastUrl;
         }
         return;
+      }
+      // Never fall through to the order page for a PayFast order with no URL:
+      // it would look placed and paid when nothing was charged.
+      if (paymentMethod === "payfast") {
+        throw new Error("Card payments are not available right now. Please choose another method.");
       }
 
       // Telegram Stars — open the invoice natively inside the mini app.
@@ -378,7 +385,7 @@ export function CheckoutClient({ productId }: { productId: number }) {
               <p className="text-[10px] text-destructive mt-1">{playerIdError}</p>
             )}
           </Field>
-          <Field label="In-game name" hint="Name shown in CPM2" htmlFor="checkout-ingame-name">
+          <Field label="CPM 2 USERNAMES" hint="Your username in Car Parking Multiplayer 2" htmlFor="checkout-ingame-name">
             <TextInput
               id="checkout-ingame-name"
               value={inGameName}
@@ -413,6 +420,16 @@ export function CheckoutClient({ productId }: { productId: number }) {
                 <div className="text-[10px] text-muted-foreground">Pay via bank transfer. Upload proof after payment.</div>
               </div>
             </label>
+            {/* PayFast settles in ZAR only; the server rejects other currencies. */}
+            {payfastAvailable && (
+              <label className="flex items-center gap-3 cursor-pointer select-none p-3 rounded-md border border-border hover:border-primary hover:text-primary-foreground hover:border-primary transition-colors">
+                <input type="radio" name="paymentMethod" value="payfast" checked={paymentMethod === "payfast"} onChange={() => setPaymentMethod("payfast")} className="accent-primary" />
+                <div className="flex-1">
+                  <div className="text-xs font-medium text-foreground">Card or instant EFT (PayFast)</div>
+                  <div className="text-[10px] text-muted-foreground">Pay securely on PayFast. Your order is confirmed automatically once payment clears.</div>
+                </div>
+              </label>
+            )}
             {onTelegram && (
               <label className="flex items-center gap-3 cursor-pointer select-none p-3 rounded-md border border-border hover:border-primary hover:text-primary-foreground hover:border-primary transition-colors">
                 <input type="radio" name="paymentMethod" value="stars" checked={paymentMethod === "stars"} onChange={() => setPaymentMethod("stars")} className="accent-primary" />

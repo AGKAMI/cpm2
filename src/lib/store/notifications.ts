@@ -67,7 +67,10 @@ export async function broadcastToWhatsAppBot(text: string, imageUrl?: string): P
       body: JSON.stringify({
         message: text,
         jid: WHATSAPP_CHANNEL_ID,
-        ...(imageUrl ? { image: imageUrl } : {}),
+        // The bot's handler reads `imageUrl` (its own cpm2shop flow sends photos
+        // that way); `image` is kept for compatibility with the earlier payload.
+        // Both carry the same public URL; an unread key is ignored.
+        ...(imageUrl ? { imageUrl, image: imageUrl } : {}),
       }),
     });
     if (!res.ok) {

@@ -93,6 +93,11 @@ describe("announcement wiring", () => {
     assert.ok(route.includes("notReached"), "telegram sends must stop at the time budget and report the rest");
   });
 
+  it("the newsletter payload sends the image under the key the bot reads", () => {
+    const notif = read("src/lib/store/notifications.ts");
+    assert.ok(notif.includes("imageUrl, image: imageUrl"), "the webhook payload must carry imageUrl (and image for compatibility)");
+  });
+
   it("the admin page checks the announcement response instead of ignoring it", () => {
     const page = read("src/app/store/admin/page.tsx");
     assert.ok(page.includes("async function sendAnnouncement"), "announcements must go through the checked helper");

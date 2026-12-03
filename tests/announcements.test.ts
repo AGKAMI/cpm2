@@ -105,6 +105,8 @@ describe("announcement wiring", () => {
     assert.ok(page.includes("const canAnnounce = Boolean(body.imageUrl)"), "a product announcement is gated on an image");
     assert.ok(page.includes("const promoCanAnnounce = Boolean(body.imageUrl)"), "a promotion announcement is gated on an image");
     assert.ok(!page.includes("Add the product image first"), "saving must not require an image");
+    assert.ok(page.includes("handleAnnounceProduct"), "admins must be able to announce an existing product");
+    assert.ok(page.includes('aria-label={`Announce ${p.name}`}'), "the announce control must be on the product row");
     assert.ok(!page.includes("Add the promotion image first"), "saving must not require an image");
   });
 });

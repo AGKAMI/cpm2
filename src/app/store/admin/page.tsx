@@ -883,6 +883,33 @@ export default function AdminPage() {
     // Permanent delete: gone from the catalogue for good, media/cart/
     // wishlist rows with it. The API refuses when orders reference the
     // product — those can only be hidden, and the error says so plainly.
+    /**
+     * Announce an existing published product (for drafts saved without a photo,
+     * or to re-announce). The photo is the product's stored cover; without one
+     * nothing is sent.
+     */
+    const handleAnnounceProduct = async (p: VantaProduct) => {
+      if (!(await confirmAction(`Announce ${p.name} to customers and the newsletter?`, { confirmLabel: "Announce" }))) return;
+      try {
+        const { media } = await vantaApi.media(p.id);
+        const image = media[0]?.publicUrl;
+        if (!image) {
+          toast.error("No photo to announce.", "Add a product image and save it first.");
+          return;
+        }
+        const note = await sendAnnouncement({
+          title: "New Vehicle Added",
+          message: `A new ${p.name} has been added to the catalog. Check it out now!`,
+          type: "new_product",
+          imageUrl: image,
+        });
+        if (note.ok) toast.success(`${p.name} announced.`, note.text);
+        else toast.error(`${p.name} was not fully announced.`, note.text);
+      } catch (err) {
+        toast.error("Announce failed.", err instanceof Error ? err.message : undefined);
+      }
+    };
+
     const handleProductPermanentDelete = async (p: VantaProduct) => {
       if (
         !(await confirmAction(
@@ -2181,6 +2208,17 @@ export default function AdminPage() {
                             </p>
                           </div>
                           <div className="flex flex-wrap items-center gap-2">
+                          {p.isPublished && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => void handleAnnounceProduct(p)}
+                              aria-label={`Announce ${p.name}`}
+                              className="border-primary/60 font-bold text-primary hover:bg-primary/10"
+                            >
+                              Announce
+                            </Button>
+                          )}
                           <Button
                             variant="outline"
                             size="sm"

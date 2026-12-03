@@ -102,7 +102,9 @@ describe("announcement wiring", () => {
     const page = read("src/app/store/admin/page.tsx");
     assert.ok(page.includes("async function sendAnnouncement"), "announcements must go through the checked helper");
     assert.ok(!/await fetch\("\/api\/store\/admin\/notifications"[\s\S]{0,400}?\}\);\s*\n\s*toast\.success/.test(page), "no unchecked fire-and-forget announcement fetch");
-    assert.ok(page.includes("Add the product image first"), "a product announcement needs an image before saving");
-    assert.ok(page.includes("Add the promotion image first"), "a promotion announcement needs an image before saving");
+    assert.ok(page.includes("const canAnnounce = Boolean(body.imageUrl)"), "a product announcement is gated on an image");
+    assert.ok(page.includes("const promoCanAnnounce = Boolean(body.imageUrl)"), "a promotion announcement is gated on an image");
+    assert.ok(!page.includes("Add the product image first"), "saving must not require an image");
+    assert.ok(!page.includes("Add the promotion image first"), "saving must not require an image");
   });
 });

@@ -583,14 +583,14 @@ export default function AdminPage() {
         // and the newsletter, but only when the product newly goes on sale or the
         // discount deepens, never on unrelated edits.
         const priceDrop = Boolean(editingId) && nowDiscounted && (!wasDiscounted || deepened);
-        // Every announcement carries the product photo. Refuse before saving, so
-        // nothing reaches customers as bare text.
-        if ((!editingId || priceDrop) && !body.imageUrl) {
-          throw new Error("Add the product image first. The announcement goes out with the photo.");
-        }
+        // Saving never needs a photo (drafts and bulk stock entry are fine). An
+        // announcement does: without an image it is skipped, and the admin is told.
+        const canAnnounce = Boolean(body.imageUrl);
         if (editingId) {
           await vantaApi.updateProduct(editingId, body);
-          if (priceDrop) {
+          if (priceDrop && !canAnnounce) {
+            toast.info("Product updated. Price drop not announced.", "Add a product photo, then announce it. Customers and the newsletter get the photo.");
+          } else if (priceDrop) {
             const newPriceCents = Math.round((body.basePriceCents * (100 - body.discountPercent)) / 100);
             const note = await sendAnnouncement({
               title: `Price drop: ${body.name}`,
@@ -606,6 +606,9 @@ export default function AdminPage() {
         } else {
           await vantaApi.createProduct(body);
           setProductSaveProgress((p) => (p ? { ...p, step: 1 } : p));
+          if (!canAnnounce) {
+            toast.info("Product created as a draft.", "No photo, so it was not announced. Add an image to announce it.");
+          } else {
           const note = await sendAnnouncement({
             title: "New Vehicle Added",
             message: `A new ${body.name} has been added to the catalog. Check it out now!`,
@@ -614,6 +617,7 @@ export default function AdminPage() {
           });
           if (note.ok) toast.success("Product created and announced.", note.text);
           else toast.error("Product saved, but it was not announced.", note.text);
+          }
         }
         setProductSaveProgress((p) => (p ? { ...p, step: editingId ? 1 : 2 } : p));
         resetForm();
@@ -808,15 +812,16 @@ export default function AdminPage() {
           endDate: fromLocalInputValue(v.endDate),
           sortOrder: parseInt(v.sortOrder, 10),
         };
-        // Every promotion announcement carries its image; refuse before saving.
-        if (!editingPromotionId && !body.imageUrl) {
-          throw new Error("Add the promotion image first. The announcement goes out with the photo.");
-        }
+        // Saving never needs a photo; an announcement does (see product save).
+        const promoCanAnnounce = Boolean(body.imageUrl);
         if (editingPromotionId) {
           await vantaApi.updatePromotion(editingPromotionId, body);
         } else {
           await vantaApi.createPromotion(body);
           setPromotionSaveProgress((p) => (p ? { ...p, step: 1 } : p));
+          if (!promoCanAnnounce) {
+            toast.info("Promotion saved.", "No photo, so it was not announced. Add an image to announce it.");
+          } else {
           const note = await sendAnnouncement({
             title: "New Promotion",
             message: `New promotion: ${body.title}. ${body.description || ""}`,
@@ -825,6 +830,7 @@ export default function AdminPage() {
           });
           if (note.ok) toast.success("Promotion announced.", note.text);
           else toast.error("Promotion saved, but it was not announced.", note.text);
+          }
         }
         setPromotionSaveProgress((p) => (p ? { ...p, step: editingPromotionId ? 1 : 2 } : p));
         setMsg(editingPromotionId ? "Promotion updated." : "Promotion created.");

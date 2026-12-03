@@ -3,7 +3,7 @@
 //
 // ⚠️  CAR CODES ARE NOT UNIQUE ACROSS GAMES.
 // The same integer is a different car in each game, so EVERY lookup carries a
-// game discriminator. 166 of the 207 CPM1 codes also
+// game discriminator. 167 of the 207 CPM1 codes also
 // exist in CPM2 and resolve to a different car:
 //   #   1  CPM1 HONDA CIVIC EK9                    vs CPM2 BMW 1 SERIES HATCHBACK (F20)
 //   #   2  CPM1 2013 PERODUA MYVI M600             vs CPM2 VOLKSWAGEN SCIROCCO III
@@ -11,10 +11,10 @@
 //   #   4  CPM1 HONDA CIVIC TYPE R FN2             vs CPM2 MERCEDES-BENZ G-CLASS (W463 CLASSIC)
 //   #   5  CPM1 1971 NISSAN SKYLINE 2000GT-R       vs CPM2 CHEVROLET CAMARO SS (5TH GEN)
 //   #   6  CPM1 2007 LADA PRIORA                   vs CPM2 SUBARU BRZ / TOYOTA GT86
-// ... and 160 more. Look up with carByCode(code, game) — never
+// ... and 161 more. Look up with carByCode(code, game) — never
 // by code alone — or the wrong car is returned with no error.
 //
-// Source data (KAMI, 2026-10-24): CPM2 list of 208 codes, CPM1 list of 207 codes.
+// Source data (KAMI, 2026-10-24): CPM2 list of 209 codes, CPM1 list of 207 codes.
 // Codes absent from KAMI's CPM1 sheet inside the 1-210 run: 111, 112, 113, 114.
 // Code(s) outside that run, preserved verbatim (not renumbered — renumbering would shift every later code): 1114.
 // Sheet anomalies preserved VERBATIM (never silently "fixed" — repair needs

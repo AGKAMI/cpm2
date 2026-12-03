@@ -164,6 +164,11 @@ export const vantaApi = {
       method: "POST",
       body: JSON.stringify(body),
     }),
+  topUpWalletStars: (body: { amountCents: number }) =>
+    request<{ invoiceUrl: string; txnId: string; stars: number }>("/wallet/topup-stars", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
   createCategory: (body: { name: string; slug: string; description?: string; sortOrder?: number; imageUrl?: string; game?: "cpm1" | "cpm2" }) =>
     request<{ category: VantaCategory }>("/admin/categories", {
       method: "POST",

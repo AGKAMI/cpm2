@@ -504,9 +504,8 @@ describe("mobile layout, eyebrow retirement and store gating", () => {
     assert.ok(!hub.includes("in the shop"), "game subtitles must stay short so they never truncate");
     const header = read("components/WalletHeader.tsx");
     assert.ok(header.includes("whitespace-nowrap"), "the Add funds action must not wrap or push past the card");
-    assert.ok(header.includes("function Avatar"), "the avatar needs a letter fallback when the photo fails");
-    assert.ok(header.includes("onError={() => setFailed(true)}"), "a broken photo must fall back to the letter");
-    assert.ok(header.includes("<Avatar key="), "the avatar must reset when the photo changes");
+    assert.ok(header.includes("onError={() => setPhotoFailed(true)}"), "a broken photo must fall back to the letter");
+    assert.ok(header.includes("identity?.photoUrl && !photoFailed"), "the letter fallback must replace the broken photo");
   });
 
   it("new additions sit directly under the game picker; username and ID edits are mobile-sized", () => {
@@ -580,7 +579,8 @@ describe("mobile layout, eyebrow retirement and store gating", () => {
     assert.ok(newTagBlock.includes("background: linear-gradient(105deg, color-mix(in srgb, var(--pill-hue) 45%, white) 0%"), "NEW must use the same brushed-band recipe as the other tags");
     assert.ok(newTagBlock.includes("border-radius: 999px"), "the NEW tag must have the promoted pill's rounded shape");
     assert.ok(newTagBlock.includes("padding: 2px 8px"), "the NEW tag must have the promoted pill's padding");
-    assert.ok(newTagBlock.includes("font-size: 8px"), "the NEW tag must have the promoted pill's type size");
+    const promoFontSize = globals.slice(globals.indexOf(".promo-pill {")).match(/font-size:\s*(\d+(?:\.\d+)?px)/)?.[1] ?? "";
+    assert.ok(Boolean(promoFontSize) && newTagBlock.includes("font-size: " + promoFontSize), "the NEW tag must have the promoted pill's type size");
     assert.ok(!tags.includes("card-tag-new rounded-md"), "NEW must not sit as a rounded rectangle beside the pills");
     assert.ok(!globals.includes("linear-gradient(105deg, #a8a292 0%, #7a7466 20%, #4a4436 38%"), "the promotion card's hardcoded bronze must be gone");
   });

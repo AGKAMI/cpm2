@@ -19,6 +19,7 @@ import { ledgerEntry } from "@/lib/store/ledger";
 import { notifyCustomer } from "@/lib/store/notifications";
 import { getCustomerTelegramId } from "@/lib/store/notifications";
 import { answerPreCheckoutQuery, starsForCents } from "@/lib/store/stars";
+import { getPendingTopup, creditWallet, completePendingTxn } from "@/lib/store/wallet";
 
 export const dynamic = "force-dynamic";
 
@@ -239,6 +240,20 @@ export async function POST(request: NextRequest) {
         invoice_payload: string;
       };
       try {
+        const pqPayload = String(pq.invoice_payload ?? "");
+        if (pqPayload.startsWith("wt-")) {
+          const topup = /^\d+$/.test(pqPayload.slice(3)) ? await getPendingTopup(Number(pqPayload.slice(3))) : null;
+          const expected = topup ? starsForCents(topup.txn.amountCents) : null;
+          const cid = topup ? await getCustomerTelegramId(Number(topup.txn.customerId)) : null;
+          const ok = Boolean(
+            topup && topup.txn.status === "pending" &&
+              pq.currency === "XTR" && expected !== null &&
+              Number(pq.total_amount) === expected &&
+              cid !== null && String(cid) === String(pq.from?.id ?? ""),
+          );
+          await answerPreCheckoutQuery(pq.id, ok, ok ? undefined : "This top-up is no longer available - start a new one.");
+          return NextResponse.json({ ok: true });
+        }
         const order = pq.invoice_payload ? await getOrder(String(pq.invoice_payload)) : null;
         const expected = order ? starsForCents(order.amountCents) : null;
         // The buyer must be the customer this invoice was created for. Without
@@ -283,6 +298,31 @@ export async function POST(request: NextRequest) {
     } | undefined;
     if (message?.successful_payment) {
       const sp = message.successful_payment;
+      const spPayload = String(sp.invoice_payload ?? "");
+      if (spPayload.startsWith("wt-")) {
+        const topup = /^\d+$/.test(spPayload.slice(3)) ? await getPendingTopup(Number(spPayload.slice(3))) : null;
+        const expected = topup ? starsForCents(topup.txn.amountCents) : null;
+        const cid = topup ? await getCustomerTelegramId(Number(topup.txn.customerId)) : null;
+        const settleOk = Boolean(
+          topup && topup.txn.status === "pending" &&
+            String(sp.currency ?? "") === "XTR" && expected !== null &&
+            Number(sp.total_amount) === expected &&
+            cid !== null && String(cid) === String(message.from?.id ?? ""),
+        );
+        if (settleOk && topup) {
+          await creditWallet({
+            customerId: topup.txn.customerId,
+            amountCents: topup.txn.amountCents,
+            type: "topup",
+            reference: String(sp.telegram_payment_charge_id ?? spPayload),
+            note: "Wallet top-up (Telegram Stars)",
+          });
+          await completePendingTxn(topup.txn.id).catch(() => {});
+        } else if (topup) {
+          console.error(`Stars top-up settlement refused for ${spPayload}: currency=${sp.currency} amount=${sp.total_amount} expected=${expected}`);
+        }
+        return NextResponse.json({ ok: true });
+      }
       const orderId = String(sp.invoice_payload ?? "");
       const order = orderId ? await getOrder(orderId) : null;
       // Everything the pre_checkout gate re-validates must ALSO hold at

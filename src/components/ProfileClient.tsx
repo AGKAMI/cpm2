@@ -1536,7 +1536,7 @@ export function ProfileClient({
         <section className="mb-8">
           <div className="grid grid-cols-2 gap-3">
             <div className="rounded-2xl border border-border bg-secondary p-4">
-              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-ink-soft">
+              <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-ink-soft">
                 Wallet balance
               </p>
               <p className="mt-1 flex items-center gap-1.5 text-xl font-bold text-foreground">
@@ -1551,7 +1551,7 @@ export function ProfileClient({
             </div>
 
             <div className="rounded-2xl border border-border bg-secondary p-4">
-              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-ink-soft">
+              <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-ink-soft">
                 Total spent
               </p>
               <p className="mt-1 flex items-center gap-1.5 text-xl font-bold text-foreground">
@@ -1562,7 +1562,7 @@ export function ProfileClient({
             </div>
 
             <div className="rounded-2xl border border-border bg-secondary p-4">
-              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-ink-soft">
+              <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-ink-soft">
                 Total orders
               </p>
               <p className="mt-1 text-xl font-bold text-foreground">{ordersCount}</p>
@@ -1570,7 +1570,7 @@ export function ProfileClient({
             </div>
 
             <div className="rounded-2xl border border-border bg-secondary p-4">
-              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-ink-soft">
+              <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-ink-soft">
                 Top-ups made
               </p>
               <p className="mt-1 text-xl font-bold text-foreground">{topUpCount}</p>
@@ -1578,7 +1578,7 @@ export function ProfileClient({
             </div>
 
             <div className="rounded-2xl border border-border bg-secondary p-4 col-span-2">
-              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-ink-soft">
+              <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-ink-soft">
                 Reviews written
               </p>
               <p className="mt-1 text-xl font-bold text-foreground">0</p>

@@ -19,6 +19,7 @@ import { FleetProvider } from "@/components/FleetProvider";
 import { vantaApi } from "@/lib/store/client";
 import { useTheme } from "@/hooks/useTheme";
 import { AdminIcon } from "@/components/ui/admin-icon";
+import { OwnerIcon } from "@/components/ui/owner-icon";
 import { ProfileIcon } from "@/components/ui/profile-icon";
 import {
   ADMIN_SESSION_EVENT,
@@ -26,7 +27,7 @@ import {
   isAdminSessionActive,
 } from "@/lib/store/admin-session";
 
-type StoreTab = "home" | "orders" | "profile" | "admin";
+type StoreTab = "home" | "orders" | "profile" | "admin" | "owner";
 
 type StoreIcon = React.ComponentType<{ className?: string }>;
 
@@ -35,6 +36,7 @@ const STORE_NAV: { key: StoreTab; href: string; label: string; icon: StoreIcon }
   { key: "orders", href: "/store/orders", label: "ORDERS", icon: List },
   { key: "profile", href: "/store/profile", label: "PROFILE", icon: ProfileIcon },
   { key: "admin", href: "/store/admin", label: "ADMIN", icon: AdminIcon },
+  { key: "owner", href: "/store/admin", label: "OWNER", icon: OwnerIcon },
 ];
 
 const ICON_MAP: Record<StoreTab, StoreIcon> = {
@@ -42,6 +44,7 @@ const ICON_MAP: Record<StoreTab, StoreIcon> = {
   orders: List,
   profile: ProfileIcon,
   admin: AdminIcon,
+  owner: OwnerIcon,
 };
 
 interface StoreShellProps {
@@ -224,12 +227,18 @@ export function StoreShell({ children, dock, headerStrip }: StoreShellProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAdmin]);
 
-  // ADMIN needs BOTH a server-verified admin role AND an actual sign-in: a
-  // customer session, or an admin session started through the admin login.
-  // Role detection alone never reveals the entry. OWNER is not a dock item.
-  const hasSignIn = customerLoggedIn || adminSessionFlag;
+  // Dock visibility: Admin button shows when server-verified isAdmin === true;
+  // Owner button shows when server-verified isOwner === true. Owner is also
+  // admin, so an owner sees both Admin and Owner. A non-owner admin sees only
+  // Admin. No session sign-in required — Telegram initData verification is
+  // enough to surface the dock entries.
   const visibleNav = STORE_NAV.filter(
-    (t) => t.key !== "admin" || (isAdmin === true && hasSignIn),
+    (t) =>
+      t.key === "admin"
+        ? isAdmin === true
+        : t.key === "owner"
+          ? isOwner === true
+          : true,
   );
 
   const activeTab: StoreTab | undefined =

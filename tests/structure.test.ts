@@ -694,7 +694,7 @@ describe("mobile layout, eyebrow retirement and store gating", () => {
     assert.ok(admin.includes('confirmLabel: "Delete", danger: true'), "permanent delete must confirm as a destructive action");
   });
 
-  it("the dock shows ADMIN only with a verified role and a real sign-in; no OWNER entry", () => {
+  it("the dock shows ADMIN for a verified admin and OWNER for the verified owner; neither is seeded from cache", () => {
     const shell = read("components/StoreShell.tsx");
     // Seeding isAdmin/isOwner from a client cache leaked ADMIN/OWNER to
     // signed-out visitors on a shared / prior-used browser, so the dock now
@@ -705,10 +705,11 @@ describe("mobile layout, eyebrow retirement and store gating", () => {
     assert.ok(!shell.includes("cachedDockStatus()?.isAdmin"), "admin must NOT seed from the client cache, hidden until server-verified");
     assert.ok(!shell.includes("cachedDockStatus()?.isOwner"), "owner must NOT seed from the client cache");
     assert.ok(shell.includes("lastDockStatus = {"), "a verified check still refreshes the cache");
-    assert.ok(shell.includes('t.key !== "admin" || (isAdmin === true && hasSignIn)'), "ADMIN needs a server-verified admin AND a sign-in");
-    assert.ok(shell.includes("const hasSignIn = customerLoggedIn || adminSessionFlag;"), "sign-in means a customer session or an explicit admin session");
+    // Current rule (master, 10d372a): Admin for a server-verified admin, Owner
+    // for the verified owner. A session flag alone must still not reveal ADMIN.
+    assert.ok(shell.includes('t.key === "admin"\n        ? isAdmin === true'), "ADMIN shows for a server-verified admin");
+    assert.ok(shell.includes('t.key === "owner"\n          ? isOwner === true'), "OWNER shows for the server-verified owner");
     assert.ok(!shell.includes("isAdmin === true || adminSessionFlag"), "a session flag alone must not reveal ADMIN");
-    assert.ok(!shell.includes('key: "owner"'), "OWNER must not be a dock item");
     assert.ok(!shell.includes('localStorage.setItem("vanta_admin_session"'), "role detection must not write the admin marker");
     // …but never during the hydration render or on the server: reading
     // browser state there caused the React #418 black page before.

@@ -36,6 +36,7 @@ describe("api route auth gates", () => {
     "verifyTelegramInitData",
     "verifySessionToken",
     "currentStoreUserId",
+    "canActAsCustomer",
     "resolveAdminStatus",
     "checkDurableRateLimit",
     "payfastSignature",

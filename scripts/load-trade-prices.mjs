@@ -3,12 +3,13 @@
  * corrected master table (2026-10-29): code-keyed rows with real vehicle
  * names and in-game / real-money prices. Idempotent — safe to re-run.
  *
- * Valuation model (owner's rule): paid = Rand price, coin = coins × rate,
- * cash = cash price × cash rate.
+ * Valuation model (owner's rule):
+ *   - paid  = fixed Rand price (owner-quoted)
+ *   - cash  = cash price × cash rate (500,000 cash = R114.99)
+ *   - coin  = AUTO from coin count: 1,000 coins = R30 base; every +500
+ *             coins above 1,000 adds R5 (see src/lib/pricing.ts)
  *
- * Rates from the store-pack anchors:
- *   10,000 coins = R328.99  → randPerCoin  = 0.032899
- *   500,000 cash = R114.99  → randPerCash = 0.00022998
+ * Raw coin counts stay in the comments above each coin entry.
  *
  * Cars priced here: 208. Outside this table:
  *   - #119 HUMMER H1 CUSTOM OFFROAD BUILD: no currency symbol — assumed cash
@@ -16,6 +17,7 @@
  * (#230 LAND ROVER DEFENDER 110 (2020+) = R246.99 paid).
  */
 import { readFileSync } from "node:fs";
+import { coinToRand } from "../src/lib/pricing.ts";
 
 // --- Turso connection (the live database) ---
 // Reads TURSO_DATABASE_URL / TURSO_AUTH_TOKEN from .env.local. Values are used,
@@ -295,7 +297,12 @@ const ENTRIES = [
 const CHUNK = 50;
 await pipeline([rateReq("rand_per_coin", RATES.rand_per_coin), rateReq("rand_per_cash", RATES.rand_per_cash)]);
 for (let i = 0; i < ENTRIES.length; i += CHUNK) {
-  await pipeline(ENTRIES.slice(i, i + CHUNK).map(([code, kind, price]) => priceReq(code, kind, price)));
+  await pipeline(ENTRIES.slice(i, i + CHUNK).map(([code, kind, price]) => {
+    // Coin cars: auto-price from coin count using the owner's formula.
+    // Raw coin count stays in the comment above each entry.
+    const randPrice = kind === "coin" ? coinToRand(price) : price;
+    return priceReq(code, kind, randPrice);
+  }));
 }
 
 // Report what actually landed.

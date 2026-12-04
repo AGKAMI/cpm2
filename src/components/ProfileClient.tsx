@@ -415,13 +415,25 @@ export function ProfileClient({
     const next = !notificationsEnabled;
     setNotificationsSaving(true);
     try {
+      // Inside Telegram the customer is identified by the signed initData, not
+      // the web cookie, so send it too (the server accepts either).
+      const initData =
+        typeof window !== "undefined" && typeof window.Telegram !== "undefined"
+          ? window.Telegram.WebApp?.initData ?? ""
+          : "";
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (initData) headers["X-Telegram-Init-Data"] = initData;
       const res = await fetch(`/api/store/customers/${customer.id}/notifications`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers,
         credentials: "include",
         body: JSON.stringify({ enabled: next }),
       });
-      if (!res.ok) throw new Error("Failed to update notifications.");
+      if (!res.ok) {
+        // Show the server's reason (e.g. not signed in) instead of a generic line.
+        const data = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
+        throw new Error(data.error?.message || "Failed to update notifications.");
+      }
       setNotificationsEnabled(next);
       setCustomer((prev) => (prev ? { ...prev, notificationsEnabled: next } : prev));
       setSuccess(next ? "Notifications on." : "Notifications off.");

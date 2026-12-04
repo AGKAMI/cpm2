@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getStoreDb } from "@/lib/store-db";
-import { verifySessionToken, readRequestCookie, SESSION_COOKIE } from "@/lib/auth";
 import { sendNotification } from "@/lib/store/notifications";
+import { canActAsCustomer } from "@/lib/store/customer-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -12,11 +12,8 @@ export async function GET(
   const { id } = await params;
   const customerId = Number(id);
 
-  // Verify authentication via session cookie
-  const sessionToken = readRequestCookie(request, SESSION_COOKIE);
-  const sessionUserId = verifySessionToken(sessionToken, "store");
-
-  if (!sessionUserId || sessionUserId !== customerId) {
+  // Web session cookie, or a verified Telegram Mini App login linked to this customer.
+  if (!(await canActAsCustomer(request, customerId))) {
     return NextResponse.json(
       { error: { code: "UNAUTHORIZED", message: "Not authorized" } },
       { status: 401 }
@@ -57,11 +54,8 @@ export async function POST(
   const { id } = await params;
   const customerId = Number(id);
 
-  // Verify authentication via session cookie
-  const sessionToken = readRequestCookie(request, SESSION_COOKIE);
-  const sessionUserId = verifySessionToken(sessionToken, "store");
-
-  if (!sessionUserId || sessionUserId !== customerId) {
+  // Web session cookie, or a verified Telegram Mini App login linked to this customer.
+  if (!(await canActAsCustomer(request, customerId))) {
     return NextResponse.json(
       { error: { code: "UNAUTHORIZED", message: "Not authorized" } },
       { status: 401 }

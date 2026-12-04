@@ -120,6 +120,7 @@ export const COIN_COSTS: Record<number, number> = {
   183: 1000,
   185: 500,
   186: 500,
+  187: 1000,
   188: 10000,
   189: 1000,
   190: 1000,

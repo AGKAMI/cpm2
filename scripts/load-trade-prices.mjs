@@ -230,6 +230,7 @@ const ENTRIES = [
   [184, "cash", 190000], // MITSUBISHI ECLIPSE GSX
   [185, "coin", 500], // CHEVROLET IMPALA (1967)
   [186, "coin", 500], // CHEVROLET ASTRO VAN
+  [187, "coin", 1000], // KIA STINGER
   [188, "coin", 10000], // PORSCHE 911 GT3 RS (992)
   [189, "coin", 1000], // FORD F-150 RAPTOR (2021)
   [190, "coin", 1000], // PEUGEOT 406 (TAXI MOVIE EDITION)

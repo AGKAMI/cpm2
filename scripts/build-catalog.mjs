@@ -28,7 +28,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(here, "..");
 const CPM1_RAW = path.join(here, "cpm1_cars_raw.txt");
 const CATALOG = path.join(REPO, "src", "lib", "car-catalog.ts");
-const EXPECTED_CPM2 = 208;
+const EXPECTED_CPM2 = 209;
 
 /* ---------- 1. parse the existing CPM2 catalog out of car-catalog.ts ---------- */
 function parseExistingCpm2(source) {

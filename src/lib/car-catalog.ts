@@ -3,7 +3,7 @@
 //
 // ⚠️  CAR CODES ARE NOT UNIQUE ACROSS GAMES.
 // The same integer is a different car in each game, so EVERY lookup carries a
-// game discriminator. 166 of the 207 CPM1 codes also
+// game discriminator. 167 of the 207 CPM1 codes also
 // exist in CPM2 and resolve to a different car:
 //   #   1  CPM1 HONDA CIVIC EK9                    vs CPM2 BMW 1 SERIES HATCHBACK (F20)
 //   #   2  CPM1 2013 PERODUA MYVI M600             vs CPM2 VOLKSWAGEN SCIROCCO III
@@ -11,10 +11,10 @@
 //   #   4  CPM1 HONDA CIVIC TYPE R FN2             vs CPM2 MERCEDES-BENZ G-CLASS (W463 CLASSIC)
 //   #   5  CPM1 1971 NISSAN SKYLINE 2000GT-R       vs CPM2 CHEVROLET CAMARO SS (5TH GEN)
 //   #   6  CPM1 2007 LADA PRIORA                   vs CPM2 SUBARU BRZ / TOYOTA GT86
-// ... and 160 more. Look up with carByCode(code, game) — never
+// ... and 161 more. Look up with carByCode(code, game) — never
 // by code alone — or the wrong car is returned with no error.
 //
-// Source data (KAMI, 2026-10-24): CPM2 list of 208 codes, CPM1 list of 207 codes.
+// Source data (KAMI, 2026-10-24): CPM2 list of 209 codes, CPM1 list of 207 codes.
 // Codes absent from KAMI's CPM1 sheet inside the 1-210 run: 111, 112, 113, 114.
 // Code(s) outside that run, preserved verbatim (not renumbered — renumbering would shift every later code): 1114.
 // Sheet anomalies preserved VERBATIM (never silently "fixed" — repair needs
@@ -132,7 +132,7 @@ export const CAR_CATALOG: CarEntry[] = [
   { code: 104, name: "DODGE DURANGO SRT", game: "cpm1" },
   { code: 105, name: "CHEVROLET TAHOE", game: "cpm1" },
   { code: 106, name: "2010 CHEVROLET CAMARO", game: "cpm1" },
-  { code: 107, name: "BMW M2 F82 RP", game: "cpm1" },
+  { code: 107, name: "BMW M2 R45 RP", game: "cpm1" },
   { code: 108, name: "CHEVROLET CAMARO ZL1 1LE", game: "cpm1" },
   { code: 109, name: "2017 AUDI A5 SPORTBACK", game: "cpm1" },
   { code: 110, name: "2012 AUDI RS4 B8 AVANT", game: "cpm1" },
@@ -141,7 +141,7 @@ export const CAR_CATALOG: CarEntry[] = [
   { code: 116, name: "FIAT DOBLO", game: "cpm1" },
   { code: 117, name: "2013 RANGE ROVER SPORT SVR", game: "cpm1" },
   { code: 118, name: "MERCEDES-BENZ CL-CLASS", game: "cpm1" },
-  { code: 119, name: "2014 BMW M4 F82", game: "cpm1" },
+  { code: 119, name: "2014 BMW M4 R45", game: "cpm1" },
   { code: 120, name: "MERCEDES-BENZ MYBACH S-CLASS", game: "cpm1" },
   { code: 121, name: "2017 MERCEDES-BENZ AMG GT R", game: "cpm1" },
   { code: 122, name: "2009 PORSCHE PANAMERA TURBO", game: "cpm1" },
@@ -303,7 +303,7 @@ export const CAR_CATALOG: CarEntry[] = [
   { code: 100, name: "TOFAS SAHIN / KARTAL SLX", game: "cpm2" },
   { code: 101, name: "FORD F-650 TOW TRUCK", game: "cpm2" },
   { code: 102, name: "LADA 2104 ESTATE", game: "cpm2" },
-  { code: 103, name: "BMW M4 COUPE (F82)", game: "cpm2" },
+  { code: 103, name: "BMW M4 COUPE (R45)", game: "cpm2" },
   { code: 104, name: "BMW M5 (F90)", game: "cpm2" },
   { code: 105, name: "DODGE CHALLENGER SRT DEMON", game: "cpm2" },
   { code: 106, name: "MERCEDES-BENZ 190E (W201) / W124", game: "cpm2" },
@@ -382,6 +382,7 @@ export const CAR_CATALOG: CarEntry[] = [
   { code: 184, name: "MITSUBISHI ECLIPSE GSX", game: "cpm2" },
   { code: 185, name: "CHEVROLET IMPALA (1967)", game: "cpm2" },
   { code: 186, name: "CHEVROLET ASTRO VAN", game: "cpm2" },
+  { code: 187, name: "KIA STINGER", game: "cpm2" },
   { code: 188, name: "PORSCHE 911 GT3 RS (992)", game: "cpm2" },
   { code: 189, name: "FORD F-150 RAPTOR (2021)", game: "cpm2" },
   { code: 190, name: "PEUGEOT 406 (TAXI MOVIE EDITION)", game: "cpm2" },

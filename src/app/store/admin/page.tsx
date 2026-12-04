@@ -15,6 +15,8 @@ import { useEffect, useState, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { carByCode, type CarEntry } from "@/lib/car-catalog";
+import { coinToRand } from "@/lib/pricing";
+import { COIN_COSTS as COIN_COSTS_MAP } from "@/lib/coin-costs";
 import { vantaApi, formatPrice, type VantaProduct, type VantaCategory, type VantaPromotion } from "@/lib/store/client";
 import { clientInitData } from "@/lib/client-initdata";
 import { StoreShell } from "@/components/StoreShell";
@@ -388,7 +390,9 @@ export default function AdminPage() {
   };
 
   const pickCar = (car: CarEntry) => {
-    setForm((f) => ({ ...f, cpm2CarCode: String(car.code), name: car.name }));
+    const coinCost = COIN_COSTS_MAP[car.code];
+    const autoPrice = coinCost !== undefined ? String(coinToRand(coinCost)) : "";
+    setForm((f) => ({ ...f, cpm2CarCode: String(car.code), name: car.name, basePriceCents: autoPrice }));
     setPickedCar(car);
     setCarQuery("");
     setCarOpen(false);

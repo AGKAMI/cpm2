@@ -149,7 +149,7 @@ const ENTRIES = [
   [100, "cash", 12000], // TOFAS SAHIN / KARTAL SLX
   [101, "coin", 5000], // FORD F-650 TOW TRUCK
   [102, "cash", 12000], // LADA 2104 ESTATE
-  [103, "coin", 2500], // BMW M4 COUPE (F82)
+  [103, "coin", 2500], // BMW M4 COUPE (R45)
   [104, "coin", 5000], // BMW M5 (F90)
   [105, "coin", 2000], // DODGE CHALLENGER SRT DEMON
   [106, "cash", 150000], // MERCEDES-BENZ 190E (W201) / W124

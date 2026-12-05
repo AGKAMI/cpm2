@@ -399,7 +399,7 @@ export default function AccountPage() {
           No images yet. Add car photos to see them here.
         </div>
       ) : (
-        <div className="grid gap-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+        <div className="grid items-start gap-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
           {images.map((img, index) => (
             <div
               key={img.id}
@@ -414,7 +414,7 @@ export default function AccountPage() {
                 <img
                   src={img.imageUrl}
                   alt="Account image"
-                  className="w-full h-32 object-cover"
+                  className="block h-auto w-full"
                 />
               </button>
               {img.isCover && (

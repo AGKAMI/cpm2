@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { useEffect, useState, useRef } from "react";
 import { StoreShell } from "@/components/StoreShell";
 import Link from "next/link";
@@ -117,6 +118,7 @@ export function ProfileClient({
     const [notificationsEnabled, setNotificationsEnabled] = useState<boolean | null>(null);
   const toast = useToast();
   const [quickLoginBusy, setQuickLoginBusy] = useState(false);
+  const router = useRouter();
   const [adminRole, setAdminRole] = useState<"owner" | "admin" | null>(null);
   const [notificationsSaving, setNotificationsSaving] = useState(false);
   const [profileTab, setProfileTab] = useState<"account" | "appearance" | "security">("account");
@@ -479,11 +481,9 @@ export function ProfileClient({
       // Refresh profile so the customer state reflects the Telegram login
       await checkSession();
 
-      setSuccess(
-        data.isOwner
-          ? "Quick login: owner access enabled."
-          : "Quick login: admin access enabled."
-      );
+      // Signed in: go to the admin area, as the admin sign-in form does. Before
+      // this the click only set a marker and stayed on the same screen.
+      router.push(data.isOwner ? "/store/owner" : "/store/admin");
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Quick login failed.";
       setError(msg);

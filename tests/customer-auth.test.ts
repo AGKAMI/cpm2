@@ -74,3 +74,15 @@ describe("notification toggle wiring", () => {
     assert.ok(block.includes("data.error?.message"), "the toggle must show the server's reason");
   });
 });
+
+describe("quick login", () => {
+  it("a verified owner or admin is taken into the admin area", () => {
+    const profile = read("src/components/ProfileClient.tsx");
+    const start = profile.indexOf("const quickLogin = async");
+    const end = profile.indexOf("// --- Link Telegram to the logged-in account ---");
+    const block = profile.slice(start, end);
+    assert.ok(block.includes('router.push(data.isOwner ? "/store/owner" : "/store/admin")'), "quick login must navigate to the admin area");
+    assert.ok(block.includes("data?.isAdmin && !data?.isOwner"), "quick login must still refuse non-admins");
+    assert.ok(profile.includes('import { useRouter } from "next/navigation"'), "the profile needs the router");
+  });
+});

@@ -7,7 +7,8 @@ import { getStoreDb } from "@/lib/store-db";
 import { getCustomerByPlatformIdentity } from "@/lib/store/customers";
 import { listOrders } from "@/lib/store/checkout";
 import { getWalletBalance } from "@/lib/store/wallet";
-import { listProducts, enrichProductsWithCovers } from "@/lib/store/products";
+import { getProduct, listProducts, enrichProductsWithCovers } from "@/lib/store/products";
+import { clampQuantity, maxQuantity } from "@/lib/store/quantity";
 import {
   accountKeyboard,
   homeText,
@@ -20,6 +21,9 @@ import {
   notificationsKeyboard,
   notificationsText,
   ordersText,
+  productCardKeyboard,
+  productCardText,
+  productUnavailableText,
   plainBackKeyboard,
   shopKeyboard,
   shopText,
@@ -32,8 +36,8 @@ import {
   type View,
 } from "@/lib/store/telegram-commands";
 
-/** A screen ready to send: HTML text plus its buttons. */
-export type BotScreen = { text: string; keyboard: Keyboard };
+/** A screen ready to send: HTML text plus its buttons, and a photo for product cards. */
+export type BotScreen = { text: string; keyboard: Keyboard; photoUrl?: string | null };
 
 /** How many products the in-chat shop lists. Each is a button to its store page. */
 const SHOP_LIMIT = 6;
@@ -138,6 +142,38 @@ export async function renderScreen(
   return {
     text: notificationsText(enabled, unread, items),
     keyboard: notificationsKeyboard(enabled),
+  };
+}
+
+/**
+ * A product card: photo, price for the chosen quantity, and the buy buttons.
+ * Only published CPM2 products show; anything else gets a plain message.
+ */
+export async function renderProduct(productId: number, quantity: number, origin: string): Promise<BotScreen> {
+  const product = await getProduct(productId);
+  if (!product || !product.isPublished || product.game !== "cpm2") {
+    return { text: productUnavailableText(), keyboard: plainBackKeyboard() };
+  }
+  const [enriched] = await enrichProductsWithCovers([product], origin);
+  const base = product.basePriceCents;
+  const discount = product.discountPercent ?? 0;
+  const afterDiscount = discount > 0 ? Math.round((base * (100 - discount)) / 100) : base;
+  const unitCents = enriched.promoPriceCents ?? afterDiscount;
+  const stock = product.stockQuantity;
+  const qty = clampQuantity(quantity, stock);
+  const inStock = stock > 0;
+  return {
+    text: productCardText({
+      name: product.name,
+      description: product.description ?? "",
+      unitCents,
+      baseCents: base,
+      onSale: unitCents < base,
+      stock,
+      quantity: qty,
+    }),
+    keyboard: productCardKeyboard(product.id, qty, maxQuantity(stock), origin, inStock),
+    photoUrl: enriched.coverUrl ?? null,
   };
 }
 

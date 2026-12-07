@@ -1,8 +1,9 @@
 "use client";
 
+import { clampQuantity, maxQuantity } from "@/lib/store/quantity";
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { vantaApi, formatPrice, getOrderAccessToken, rememberOrderAccess, type VantaProduct } from "@/lib/store/client";
 import { effectiveUnitPriceCents, approxStarsForCents } from "@/lib/store/pricing";
 import { StoreShell } from "@/components/StoreShell";
@@ -31,6 +32,8 @@ export function CheckoutClient({ productId }: { productId: number }) {
   const [proofFile, setProofFile] = useState<File | null>(null);
   const [proofFileName, setProofFileName] = useState("");
   const [checkoutBusy, setCheckoutBusy] = useState(false);
+  // Units to buy. Starts from ?qty= (the Telegram bot's product card sets it).
+  const [quantity, setQuantity] = useState(1);
   // Telegram Stars is only spendable inside Telegram — the option is
   // hidden entirely elsewhere (platform detected after mount so SSR
   // never guesses).
@@ -100,6 +103,15 @@ export function CheckoutClient({ productId }: { productId: number }) {
     return () => clearTimeout(t);
   }, [productId]);
 
+  // ?qty= from a link (the Telegram product card). Clamped to what is in stock.
+  const qtyFromUrlApplied = useRef(false);
+  useEffect(() => {
+    if (!product || qtyFromUrlApplied.current || typeof window === "undefined") return;
+    qtyFromUrlApplied.current = true;
+    const raw = new URLSearchParams(window.location.search).get("qty");
+    setQuantity(clampQuantity(raw ?? 1, product.stockQuantity));
+  }, [product]);
+
   // Prefill the buyer's CPM2 ID / in-game name from their profile so they
   // never have to retype it on every checkout (Telegram buyers especially).
   useEffect(() => {
@@ -129,9 +141,10 @@ export function CheckoutClient({ productId }: { productId: number }) {
     }
   }, [playerId]);
 
-  const subtotal = product?.basePriceCents ?? 0;
+  // Per-unit prices times the chosen quantity (the server prices the order the same way).
+  const subtotal = (product?.basePriceCents ?? 0) * quantity;
   // Same price math the checkout APIs use: product discount + live promotion.
-  const sellingCents = product ? effectiveUnitPriceCents(product, product.promo) : 0;
+  const sellingCents = product ? effectiveUnitPriceCents(product, product.promo) * quantity : 0;
   const discountCents = Math.max(0, subtotal - sellingCents);
   const deliveryFeeCents = 0;
   const totalCents = sellingCents + deliveryFeeCents;
@@ -206,7 +219,7 @@ export function CheckoutClient({ productId }: { productId: number }) {
       const idempotencyKey = `checkout_${product.id}_${Date.now()}`;
       const { order, payfastUrl, starsInvoiceUrl, walletPaid, canUploadProof, orderAccessToken } = await vantaApi.checkout({
         productId: product.id,
-        quantity: 1,
+        quantity,
         paymentMethod,
         playerId: playerId.trim(),
         inGameName: inGameName.trim(),
@@ -345,7 +358,7 @@ export function CheckoutClient({ productId }: { productId: number }) {
         
         <div className="flex items-baseline gap-2 flex-wrap">
           {onSale && (
-            <span className="num text-sm text-muted-foreground line-through">{formatPrice(product.basePriceCents, product.currency)}</span>
+            <span className="num text-sm text-muted-foreground line-through">{formatPrice(subtotal, product.currency)}</span>
           )}
           <span className="num text-xl font-semibold text-primary">{formatPrice(totalCents, product.currency)}</span>
           {onSale && (
@@ -435,7 +448,7 @@ export function CheckoutClient({ productId }: { productId: number }) {
                 <input type="radio" name="paymentMethod" value="stars" checked={paymentMethod === "stars"} onChange={() => setPaymentMethod("stars")} className="accent-primary" />
                 <div className="flex-1">
                   <div className="flex items-center gap-1.5 text-xs font-medium text-foreground"><StarIcon className="w-3.5 h-3.5" />Telegram Stars</div>
-                  <div className="text-[10px] text-muted-foreground">Pay in-app with your Stars balance, instantly and without a card.{product ? ` About ${product.promoStarsPrice ?? product.starsPrice ?? approxStarsForCents(totalCents)} Stars.` : ""}</div>
+                  <div className="text-[10px] text-muted-foreground">Pay in-app with your Stars balance, instantly and without a card.{product ? ` About ${(product.promoStarsPrice ?? product.starsPrice) ? (product.promoStarsPrice ?? product.starsPrice)! * quantity : approxStarsForCents(totalCents)} Stars.` : ""}</div>
                 </div>
               </label>
             )}
@@ -576,6 +589,34 @@ export function CheckoutClient({ productId }: { productId: number }) {
             Order Summary
           </h3>
           <div className="space-y-3">
+            {product && maxQuantity(product.stockQuantity) > 1 && (
+              <div className="flex items-center justify-between gap-3 text-[11px]">
+                <span className="text-muted-foreground">Quantity</span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    aria-label="Buy one fewer"
+                    disabled={quantity <= 1 || checkoutBusy}
+                    onClick={() => setQuantity((q) => clampQuantity(q - 1, product.stockQuantity))}
+                    className="h-11 w-11 rounded-lg border border-border text-lg text-foreground disabled:opacity-40"
+                  >
+                    −
+                  </button>
+                  <span className="num w-8 text-center text-sm font-semibold text-foreground" aria-live="polite">
+                    {quantity}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="Buy one more"
+                    disabled={quantity >= maxQuantity(product.stockQuantity) || checkoutBusy}
+                    onClick={() => setQuantity((q) => clampQuantity(q + 1, product.stockQuantity))}
+                    className="h-11 w-11 rounded-lg border border-border text-lg text-foreground disabled:opacity-40"
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
+            )}
             <div className="flex justify-between text-[11px]">
               <span className="text-muted-foreground">Subtotal</span>
               <span className="text-foreground">{formatPrice(subtotal, product.currency)}</span>
@@ -595,7 +636,7 @@ export function CheckoutClient({ productId }: { productId: number }) {
                 <span>Telegram Stars (≈)</span>
                 <span className="flex items-center gap-1 text-primary">
                   <StarIcon className="w-4 h-4" />
-                  {product?.promoStarsPrice ?? product?.starsPrice ?? approxStarsForCents(totalCents)}
+                  {(product?.promoStarsPrice ?? product?.starsPrice) ? (product?.promoStarsPrice ?? product?.starsPrice)! * quantity : approxStarsForCents(totalCents)}
                 </span>
               </div>
             )}

@@ -106,7 +106,12 @@ const cb = (text: string, view: View, action?: "on" | "off"): ButtonSpec => ({
   text,
   callback_data: action ? `m:${view}:${action}` : `m:${view}`,
 });
-const link = (text: string, url: string): ButtonSpec => ({ text, url });
+/**
+ * A store button that opens the Mini App, so the customer stays in Telegram and
+ * is signed in with their Telegram account. Telegram only allows Mini App buttons
+ * in private chats; sanitizeKeyboard turns them into links elsewhere.
+ */
+const miniApp = (text: string, url: string): ButtonSpec => ({ text, web_app: { url } });
 
 /** The "⬅ Menu" button every sub-screen ends with. */
 export const BACK_ROW: ButtonSpec[] = [cb("⬅ Menu", "home")];
@@ -117,7 +122,7 @@ export function mainMenuKeyboard(origin: string): Keyboard {
     [cb("🛍 Shop", "shop"), cb("📦 My orders", "orders")],
     [cb("💰 My wallet", "wallet"), cb("🔔 Notifications", "notif")],
     [cb("🎧 Support", "support"), cb("❓ Help", "help")],
-    [link("🌐 Open the store", links.shop)],
+    [miniApp("🌐 Open the store", links.shop)],
   ];
 }
 
@@ -130,13 +135,13 @@ export function shopKeyboard(
   const rows: Keyboard = items.map((p) => [
     { text: truncate(p.name, 40), callback_data: `p:${p.id}:1` },
   ]);
-  rows.push([link("🛍 Browse everything", links.shop)]);
+  rows.push([miniApp("🛍 Browse everything", links.shop)]);
   rows.push(BACK_ROW);
   return rows;
 }
 
 export function accountKeyboard(linkText: string, url: string): Keyboard {
-  return [[link(linkText, url)], BACK_ROW];
+  return [[miniApp(linkText, url)], BACK_ROW];
 }
 
 export function notificationsKeyboard(enabled: boolean): Keyboard {
@@ -184,7 +189,7 @@ export function productCardKeyboard(
       },
     ]);
   }
-  rows.push([{ text: "🔎 View in store", url: links.product(productId) }]);
+  rows.push([miniApp("🔎 View in store", links.product(productId))]);
   rows.push([cb("⬅ Shop", "shop"), cb("⬅ Menu", "home")]);
   return rows;
 }
@@ -194,14 +199,18 @@ export function productCardKeyboard(
  * http(s) URL (for example localhost when the site URL is not configured).
  * Drop those buttons, and any row left empty, so the reply still arrives.
  */
-export function sanitizeKeyboard(kb: Keyboard): Keyboard {
+export function sanitizeKeyboard(kb: Keyboard, privateChat = true): Keyboard {
   const httpsOk = (u: string) => /^https:\/\/[^\s]+$/.test(u);
   return kb
     .map((row) =>
-      row.filter((b) => {
-        if ("url" in b) return httpsOk(b.url);
-        if ("web_app" in b) return httpsOk(b.web_app.url);
-        return true;
+      row.flatMap((b): ButtonSpec[] => {
+        if ("url" in b) return httpsOk(b.url) ? [b] : [];
+        if ("web_app" in b) {
+          if (!httpsOk(b.web_app.url)) return [];
+          // Mini App buttons only work in private chats. Elsewhere, a plain link to the same page.
+          return privateChat ? [b] : [{ text: b.text, url: b.web_app.url }];
+        }
+        return [b];
       }),
     )
     .filter((row) => row.length > 0);
@@ -238,16 +247,14 @@ export function homeText(origin: string): string {
   return (
     `<b>Welcome to VANTA GARAGE.</b>\n\n` +
     `Browse products, check your orders and wallet, and get order updates, all from this chat.\n\n` +
-    `Tap a button below. Send /help for the list of commands.\n\n` +
-    `<a href="${escapeHtml(links.shop)}">Open the store</a>`
+    `Tap a button below. Send /help for the list of commands.`
   );
 }
 
 export function notLinkedText(origin: string): string {
   const links = storeLinks(origin);
   return (
-    `To see this, link your Telegram account first. Open your profile in the store and link Telegram:\n\n` +
-    `<a href="${escapeHtml(links.profile)}">Open your profile</a>`
+    `To see this, link your Telegram account first. Tap the button below to open your profile in the store and link Telegram.`
   );
 }
 

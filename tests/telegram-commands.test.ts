@@ -23,6 +23,8 @@ import {
   parseProductPress,
   productCardKeyboard,
   productCardText,
+  notLinkedText,
+  accountKeyboard,
   sanitizeKeyboard,
   ACCOUNT_VIEWS,
   privateOnlyText,
@@ -111,8 +113,8 @@ describe("keyboards", () => {
     const kb = mainMenuKeyboard(ORIGIN);
     const targets = callbacks(kb).map((d) => d.replace(/^m:/, ""));
     assert.deepEqual(targets.sort(), ["help", "notif", "orders", "shop", "support", "wallet"]);
-    const storeButton = allButtons(kb).find((b) => "url" in b);
-    assert.equal(storeButton && "url" in storeButton ? storeButton.url : null, "https://shop.example/store");
+    const storeButton = allButtons(kb).find((b) => "web_app" in b);
+    assert.equal(storeButton && "web_app" in storeButton ? storeButton.web_app.url : null, "https://shop.example/store");
   });
 
   it("each sub-screen ends with a Menu button", () => {
@@ -129,8 +131,8 @@ describe("keyboards", () => {
   it("the shop opens each product as a card in the chat, with a browse button", () => {
     const kb = shopKeyboard([{ id: 7, name: "Golf GTI" }, { id: 9, name: "Polo" }], ORIGIN);
     assert.deepEqual(callbacks(kb).filter((d) => d.startsWith("p:")), ["p:7:1", "p:9:1"]);
-    const urls = allButtons(kb).flatMap((b) => ("url" in b ? [b.url] : []));
-    assert.ok(urls.includes("https://shop.example/store"));
+    const miniApps = allButtons(kb).flatMap((b) => ("web_app" in b ? [b.web_app.url] : []));
+    assert.ok(miniApps.includes("https://shop.example/store"));
   });
 
   it("long product names are shortened on their buttons", () => {
@@ -255,8 +257,8 @@ describe("webhook wiring", () => {
 
   it("menu presses are answered and edit the message in place, falling back to a new message", () => {
     const route = read("src/app/api/telegram/webhook/route.ts");
-    assert.ok(route.includes("await showScreen(token, chatId, callbackMessage, screen)"));
-    assert.ok(route.includes("if (messageId !== undefined && sameKind && (await editScreen(token, chatId, messageId, screen))) return;"));
+    assert.ok(route.includes("await showScreen(token, chatId, callbackMessage, screen, isPrivate)"));
+    assert.ok(route.includes("if (messageId !== undefined && sameKind && (await editScreen(token, chatId, messageId, screen, privateChat))) return;"));
     assert.ok(route.includes('if (data && (data.startsWith("m:") || data.startsWith("p:")))'));
   });
 
@@ -386,14 +388,14 @@ describe("product card", () => {
 
   it("an out-of-stock card has no stepper and no buy button", () => {
     const kb = productCardKeyboard(5, 1, 10, ORIGIN, false);
-    assert.ok(!allButtons(kb).some((b) => "web_app" in b), "no buy button");
+    assert.ok(!allButtons(kb).some((b) => b.text.startsWith("🛒")), "no buy button");
     assert.ok(!callbacks(kb).some((d) => d.startsWith("p:5:")), "no stepper");
     assert.ok(callbacks(kb).includes("m:shop"), "still a way back to the shop");
   });
 
   it("the card always links to the store page and offers the way back", () => {
     const kb = productCardKeyboard(5, 1, 10, ORIGIN, true);
-    assert.ok(allButtons(kb).some((b) => "url" in b && b.url === "https://shop.example/store/products/5"));
+    assert.ok(allButtons(kb).some((b) => "web_app" in b && b.web_app.url === "https://shop.example/store/products/5"));
     assert.ok(callbacks(kb).includes("m:shop") && callbacks(kb).includes("m:home"));
   });
 
@@ -523,5 +525,55 @@ describe("product card wiring in the webhook", () => {
   it("a product that is hidden or from another game is not shown", () => {
     const handler = read("src/lib/store/telegram-command-handler.ts");
     assert.ok(handler.includes("!product.isPublished || product.game !== \"cpm2\""));
+  });
+});
+
+describe("store buttons open the Mini App, not the website", () => {
+  const ALL_STORE_SCREENS = [
+    mainMenuKeyboard(ORIGIN),
+    shopKeyboard([{ id: 3, name: "Golf" }], ORIGIN),
+    accountKeyboard("📦 All orders", "https://shop.example/store/orders"),
+    productCardKeyboard(3, 2, 10, ORIGIN, true),
+    productCardKeyboard(3, 2, 10, ORIGIN, false),
+  ];
+
+  it("in a private chat, every store link is a Mini App button", () => {
+    for (const kb of ALL_STORE_SCREENS) {
+      const clean = sanitizeKeyboard(kb, true);
+      const plainStoreLinks = allButtons(clean).filter((b) => "url" in b && b.url.startsWith(ORIGIN));
+      assert.deepEqual(plainStoreLinks, [], "no button sends the customer to the website in a private chat");
+    }
+  });
+
+  it("the main menu's store button is a Mini App button", () => {
+    const store = allButtons(mainMenuKeyboard(ORIGIN)).find((b) => b.text.includes("Open the store"));
+    assert.ok(store && "web_app" in store, "Open the store is a Mini App button");
+    assert.equal(store && "web_app" in store ? store.web_app.url : "", "https://shop.example/store");
+  });
+
+  it("the product card's buy and store buttons open the Mini App", () => {
+    const kb = productCardKeyboard(3, 2, 10, ORIGIN, true);
+    const miniApps = allButtons(kb).flatMap((b) => ("web_app" in b ? [b.web_app.url] : []));
+    assert.ok(miniApps.includes("https://shop.example/store/checkout/3?qty=2"));
+    assert.ok(miniApps.includes("https://shop.example/store/products/3"));
+  });
+
+  it("in a group, Mini App buttons become plain links (Telegram does not allow Mini App buttons there)", () => {
+    const kb: Keyboard = [[{ text: "Buy", web_app: { url: "https://shop.example/store/checkout/3?qty=2" } }]];
+    assert.deepEqual(sanitizeKeyboard(kb, false), [[{ text: "Buy", url: "https://shop.example/store/checkout/3?qty=2" }]]);
+    assert.deepEqual(sanitizeKeyboard(kb, true), kb);
+  });
+
+  it("the screen text has no links to the website; the buttons do the opening", () => {
+    assert.ok(!homeText(ORIGIN).includes("<a href"));
+    assert.ok(!notLinkedText(ORIGIN).includes("<a href"));
+    assert.ok(notLinkedText(ORIGIN).includes("Tap the button below"));
+  });
+
+  it("the webhook passes the chat type to every screen it sends", () => {
+    const route = read("src/app/api/telegram/webhook/route.ts");
+    assert.ok(route.includes("await sendScreen(token, textMessage.chat.id, screen, isPrivate);"));
+    assert.ok(route.includes("await showScreen(token, chatId, callbackMessage, screen, isPrivate);"));
+    assert.ok(route.includes("sanitizeKeyboard(screen.keyboard, privateChat)"));
   });
 });

@@ -28,6 +28,7 @@ import {
   buildNewsletterText,
   deriveProductAnnouncement,
   isMarketingNotice,
+  promotionLive,
 } from "@/lib/store/announcement-format";
 import type { TelegramButtons } from "@/lib/store/announcement-format";
 import { z } from "zod";
@@ -45,6 +46,16 @@ const productSchema = z.object({
   isSale: z.boolean().default(false),
   isPublished: z.boolean().default(true),
   options: z.array(z.string().trim().min(1).max(60)).max(10).default([]),
+  promotion: z
+    .object({
+      title: z.string().trim().max(200).default(""),
+      code: z.string().trim().max(40).default(""),
+      percent: z.coerce.number().int().min(1).max(90),
+      isActive: z.boolean(),
+      startsAt: z.string().nullable().optional(),
+      endsAt: z.string().nullable().optional(),
+    })
+    .optional(),
 });
 
 const notificationSchema = z.object({
@@ -97,8 +108,47 @@ export async function POST(request: NextRequest) {
         },
       });
     }
+    const at = Date.now();
+    if (body.product?.kind === "promotion") {
+      const promo = body.product.promotion;
+      if (!promo) {
+        return fail({ status: 400, body: { error: { code: "INVALID_BODY", message: "A promotion announcement needs its promotion details." } } });
+      }
+      // Same rule as the store: only an active promotion inside its window is shown.
+      const live = promotionLive(
+        { ...promo, title: promo.title ?? "", code: promo.code ?? "", startsAt: promo.startsAt ?? null, endsAt: promo.endsAt ?? null },
+        at,
+      );
+      if (!live) {
+        return fail({
+          status: 422,
+          body: {
+            error: {
+              code: "PROMOTION_NOT_LIVE",
+              message: "This promotion is not live right now (switched off, not started yet, or ended), so nothing was sent.",
+            },
+          },
+        });
+      }
+    }
     const derived = body.product
-      ? deriveProductAnnouncement({ ...body.product, discountEndsAt: body.product.discountEndsAt ?? null })
+      ? deriveProductAnnouncement(
+          {
+            ...body.product,
+            discountEndsAt: body.product.discountEndsAt ?? null,
+            promotion: body.product.promotion
+              ? {
+                  title: body.product.promotion.title ?? "",
+                  code: body.product.promotion.code ?? "",
+                  percent: body.product.promotion.percent,
+                  isActive: body.product.promotion.isActive,
+                  startsAt: body.product.promotion.startsAt ?? null,
+                  endsAt: body.product.promotion.endsAt ?? null,
+                }
+              : null,
+          },
+          at,
+        )
       : null;
     if (!derived && (!body.title || !body.message)) {
       return fail({

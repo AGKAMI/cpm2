@@ -19,6 +19,7 @@ import {
   formatMoney,
   isMarketingNotice,
   buildPrefilledMessage,
+  promotionLive,
   telegramAnnouncementButtons,
   telegramSharePrefilledLink,
   whatsappPrefilledLink,
@@ -128,7 +129,7 @@ const product: ProductAnnouncement = {
   basePriceCents: 25000,
   discountPercent: 20,
   discountMessage: "Launch week special",
-  discountEndsAt: "2026-12-05T10:00:00Z",
+  discountEndsAt: "2099-12-05T10:00:00Z",
   isSale: true,
   isPublished: true,
   options: ["Air suspension", "Unlocked bodykits"],
@@ -254,7 +255,7 @@ describe("product announcement layout", () => {
 
   it("the sale date is shown in store time", () => {
     // 2026-12-04T23:30Z is 5 Dec in Johannesburg (UTC+2).
-    const caption = buildProductTelegramCaption({ ...product, discountEndsAt: "2026-12-04T23:30:00Z" });
+    const caption = buildProductTelegramCaption({ ...product, discountEndsAt: "2099-12-04T23:30:00Z" });
     assert.ok(caption.includes("ends 5 Dec"));
   });
 });
@@ -266,5 +267,97 @@ describe("product announcement wiring", () => {
     assert.ok(page.includes('kind: "new_product"'), "new products send the product payload");
     assert.ok(page.includes("Hidden products are not announced"), "hidden products are not announced");
     assert.ok(page.includes('htmlFor="discount-message"'), "the discount message field is on the product form");
+  });
+});
+
+const DAY = 86_400_000;
+const NOW = Date.parse("2030-06-01T12:00:00Z");
+
+describe("discounts and promotions follow the store's rules", () => {
+  const promo = (over: Partial<NonNullable<ProductAnnouncement["promotion"]>> = {}) => ({
+    title: "Summer Sale",
+    code: "SUMMER20",
+    percent: 20,
+    isActive: true,
+    startsAt: new Date(NOW - DAY).toISOString(),
+    endsAt: new Date(NOW + DAY).toISOString(),
+    ...over,
+  });
+  const base: ProductAnnouncement = {
+    kind: "promotion",
+    name: "Example Product",
+    currency: "ZAR",
+    basePriceCents: 25000,
+    discountPercent: 0,
+    discountMessage: "",
+    discountEndsAt: null,
+    isSale: false,
+    isPublished: true,
+    options: [],
+    promotion: promo(),
+  };
+
+  it("a promotion is live only when switched on and inside its window", () => {
+    assert.equal(promotionLive(promo(), NOW), true);
+    assert.equal(promotionLive(promo({ isActive: false }), NOW), false, "switched off");
+    assert.equal(promotionLive(promo({ startsAt: new Date(NOW + DAY).toISOString() }), NOW), false, "not started");
+    assert.equal(promotionLive(promo({ endsAt: new Date(NOW - DAY).toISOString() }), NOW), false, "ended");
+    assert.equal(promotionLive(promo({ startsAt: null, endsAt: null }), NOW), true, "open-ended");
+  });
+
+  it("a promotion price stacks on the product's own discount, as the store does", () => {
+    // R 250.00 with the product at 10% off -> R 225.00, then 20% promotion -> R 180.00.
+    const p = { ...base, discountPercent: 10 };
+    assert.ok(buildPrefilledMessage(p, NOW).endsWith("for R 180.00."));
+    const caption = buildProductTelegramCaption(p, NOW);
+    assert.ok(caption.includes("<b>R 180.00</b>"));
+    assert.ok(caption.includes("was <s>R 250.00</s>"));
+  });
+
+  it("the promotion line shows title, percent, code and end date", () => {
+    const caption = buildProductTelegramCaption(base, NOW);
+    assert.ok(caption.includes("🔥 <b>SALE</b> · Summer Sale · 20% off · code SUMMER20 · ends"));
+  });
+
+  it("an inactive or ended promotion is not shown as a sale", () => {
+    const off = { ...base, promotion: promo({ isActive: false }) };
+    const caption = buildProductTelegramCaption(off, NOW);
+    assert.ok(!caption.includes("SALE"));
+    assert.ok(caption.includes("at the very cheap price of <b>R 250.00</b>"));
+  });
+
+  it("a product discount whose end date has passed is not shown as a sale", () => {
+    const ended = { ...product, kind: "new_product" as const, promotion: null, discountEndsAt: new Date(NOW - DAY).toISOString(), discountMessage: "" };
+    const caption = buildProductTelegramCaption(ended, NOW);
+    assert.ok(!caption.includes("SALE"), "expired discount must not read as a sale");
+    assert.ok(caption.includes("at the very cheap price of <b>R 250.00</b>"));
+  });
+
+  it("the WhatsApp post and the derived announcement use the same price", () => {
+    const p = { ...base, discountPercent: 10 };
+    const d = deriveProductAnnouncement(p, NOW);
+    assert.ok(d.message.includes("R 180.00"));
+    assert.ok(buildProductWhatsAppText(p, NOW).includes("*R 180.00*"));
+  });
+
+  it("the promotion title is used for the in-app title", () => {
+    const d = deriveProductAnnouncement(base, NOW);
+    assert.equal(d.type, "promotion");
+    assert.equal(d.title, "New promotion: Example Product");
+  });
+});
+
+describe("promotion and discount wiring", () => {
+  it("the route refuses promotions that are not live, on the server", () => {
+    const route = read("src/app/api/store/admin/notifications/route.ts");
+    assert.ok(route.includes("PROMOTION_NOT_LIVE"), "a promotion announcement must be checked against the store's window");
+    assert.ok(route.includes("promotionLive("), "the route uses the shared live rule");
+  });
+
+  it("the admin page announces promotions on create and when they turn on or deepen", () => {
+    const page = read("src/app/store/admin/page.tsx");
+    assert.ok(page.includes("promotionAnnouncement(\n          { title: body.title"), "promotion payloads come from the product and the promotion");
+    assert.ok(page.includes("const deepened = body.discountPercent > (before?.discountPercent ?? 0);"), "a deeper promotion is announced");
+    assert.ok(page.includes("const discountEnded = Boolean(body.discountExpiresAt)"), "an ended product discount is not a price drop");
   });
 });

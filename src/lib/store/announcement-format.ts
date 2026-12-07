@@ -77,12 +77,23 @@ export function buildGeneralText(input: { title: string; message: string }): str
 
 export type ProductAnnouncementKind = "new_product" | "price_drop" | "promotion";
 
+/** A promotion attached to the product (the store applies it after the product's own discount). */
+export type PromotionDetails = {
+  title: string;
+  code: string;
+  percent: number;
+  isActive: boolean;
+  startsAt: string | null;
+  endsAt: string | null;
+};
+
 /** What the admin form ticked, as sent with an announcement. */
 export type ProductAnnouncement = {
   kind: ProductAnnouncementKind;
   name: string;
   currency: string;
   basePriceCents: number;
+  /** The product's own discount. Ignored once its end date has passed. */
   discountPercent: number;
   /** Optional custom wording for the discount, e.g. "Launch week special". */
   discountMessage: string;
@@ -91,7 +102,26 @@ export type ProductAnnouncement = {
   isPublished: boolean;
   /** Ticked feature labels, e.g. "Air suspension". */
   options: string[];
+  /** Set for promotion announcements. */
+  promotion?: PromotionDetails | null;
 };
+
+/** True when a promotion is switched on and inside its window at `now`. Matches the store's own rule. */
+export function promotionLive(promo: PromotionDetails, now: number = Date.now()): boolean {
+  if (!promo.isActive) return false;
+  const start = promo.startsAt ? Date.parse(promo.startsAt) : NaN;
+  const end = promo.endsAt ? Date.parse(promo.endsAt) : NaN;
+  if (promo.startsAt && !Number.isNaN(start) && start > now) return false;
+  if (promo.endsAt && !Number.isNaN(end) && end <= now) return false;
+  return true;
+}
+
+/** The product's own discount, or none once its end date has passed (the store shows full price then). */
+function ownDiscount(p: ProductAnnouncement, now: number): { percent: number; isSale: boolean } {
+  const ends = p.discountEndsAt ? Date.parse(p.discountEndsAt) : NaN;
+  if (!Number.isNaN(ends) && ends <= now) return { percent: 0, isSale: false };
+  return { percent: p.discountPercent, isSale: p.isSale };
+}
 
 export type TelegramButtons = {
   inline_keyboard: Array<Array<{ text: string; url: string }>>;
@@ -118,18 +148,28 @@ export function formatMoney(cents: number, currency: string): string {
   return `${code} ${amount}`;
 }
 
-function isOnSale(p: ProductAnnouncement): boolean {
-  return p.discountPercent > 0 || p.isSale;
+/** Live promotion for this announcement, or null. */
+function activePromotion(p: ProductAnnouncement, now: number): PromotionDetails | null {
+  return p.promotion && p.promotion.percent > 0 && promotionLive(p.promotion, now) ? p.promotion : null;
 }
 
-/** The price a customer pays now, and the old price when a discount applies. */
-function priceLines(p: ProductAnnouncement): { now: string; was: string | null } {
-  if (p.discountPercent <= 0) return { now: formatMoney(p.basePriceCents, p.currency), was: null };
-  const nowCents = Math.round((p.basePriceCents * (100 - p.discountPercent)) / 100);
-  return {
-    now: formatMoney(nowCents, p.currency),
-    was: formatMoney(p.basePriceCents, p.currency),
-  };
+function isOnSale(p: ProductAnnouncement, now: number): boolean {
+  const own = ownDiscount(p, now);
+  return own.percent > 0 || own.isSale || activePromotion(p, now) !== null;
+}
+
+/**
+ * The price a customer pays now, and the original price when anything
+ * discounts it. The store applies the product's discount first, then the
+ * promotion on top of that.
+ */
+function priceLines(p: ProductAnnouncement, now: number = Date.now()): { now: string; was: string | null } {
+  const own = ownDiscount(p, now);
+  const afterOwn = own.percent > 0 ? Math.round((p.basePriceCents * (100 - own.percent)) / 100) : p.basePriceCents;
+  const promo = activePromotion(p, now);
+  const nowCents = promo ? Math.round((afterOwn * (100 - promo.percent)) / 100) : afterOwn;
+  if (nowCents === p.basePriceCents) return { now: formatMoney(nowCents, p.currency), was: null };
+  return { now: formatMoney(nowCents, p.currency), was: formatMoney(p.basePriceCents, p.currency) };
 }
 
 /** "ends 5 Dec" in store time, or null when there is no end date. */
@@ -147,11 +187,23 @@ function endsLabel(iso: string | null): string | null {
  * The part after "SALE": the custom discount wording (or "20% off"), then the
  * end date. Empty when there is nothing to add to the word SALE.
  */
-function saleDetail(p: ProductAnnouncement): string {
+function saleDetail(p: ProductAnnouncement, now: number): string {
+  const promo = activePromotion(p, now);
+  if (promo) {
+    // Promotion: title, percent, code, end date.
+    const parts: string[] = [];
+    if (promo.title.trim()) parts.push(promo.title.trim());
+    parts.push(`${promo.percent}% off`);
+    if (promo.code.trim()) parts.push(`code ${promo.code.trim()}`);
+    const ends = endsLabel(promo.endsAt);
+    if (ends) parts.push(ends);
+    return parts.join(" · ");
+  }
+  const own = ownDiscount(p, now);
   const parts: string[] = [];
   const custom = p.discountMessage.trim();
   if (custom) parts.push(custom);
-  else if (p.discountPercent > 0) parts.push(`${p.discountPercent}% off`);
+  else if (own.percent > 0) parts.push(`${own.percent}% off`);
   const ends = endsLabel(p.discountEndsAt);
   if (ends) parts.push(ends);
   return parts.join(" · ");
@@ -181,16 +233,16 @@ const WHATSAPP_FORMAT: Formatter = {
   text: (s) => clean(s),
 };
 
-function renderProduct(p: ProductAnnouncement, f: Formatter, footer: string | null): string {
-  const { now, was } = priceLines(p);
+function renderProduct(p: ProductAnnouncement, f: Formatter, footer: string | null, at: number): string {
+  const { now, was } = priceLines(p, at);
   const blocks: string[] = [];
   blocks.push(f.bold(`VANTA GARAGE — ${PRODUCT_HEADINGS[p.kind]}`));
   blocks.push(`✦ ${f.bold(displayName(p.name))} ✦`);
   const priceBlock = [`💰 at the very cheap price of ${f.bold(now)}`];
   if (was) priceBlock.push(`was ${f.strike(was)}`);
   blocks.push(priceBlock.join("\n"));
-  if (isOnSale(p)) {
-    const detail = saleDetail(p);
+  if (isOnSale(p, at)) {
+    const detail = saleDetail(p, at);
     blocks.push(`🔥 ${f.bold(detail ? "SALE" : "ON SALE")}${detail ? ` · ${f.text(detail)}` : ""}`);
   }
   if (p.options.length > 0) {
@@ -202,16 +254,16 @@ function renderProduct(p: ProductAnnouncement, f: Formatter, footer: string | nu
 }
 
 /** Telegram photo caption for a product announcement. */
-export function buildProductTelegramCaption(p: ProductAnnouncement): string {
-  return renderProduct(p, TELEGRAM_FORMAT, null);
+export function buildProductTelegramCaption(p: ProductAnnouncement, at: number = Date.now()): string {
+  return renderProduct(p, TELEGRAM_FORMAT, null, at);
 }
 
 /**
  * The message a customer sends when they tap a button. It is written for them;
  * they can edit it before sending. Uses the price they pay now.
  */
-export function buildPrefilledMessage(p: ProductAnnouncement): string {
-  const { now } = priceLines(p);
+export function buildPrefilledMessage(p: ProductAnnouncement, at: number = Date.now()): string {
+  const { now } = priceLines(p, at);
   const name = clean(displayName(p.name));
   return `Hi, I'm interested in buying the ${name} for ${now}.`;
 }
@@ -227,10 +279,10 @@ export function telegramSharePrefilledLink(message: string): string {
 }
 
 /** WhatsApp newsletter post: the number and the prefilled link, with the DM line. */
-export function buildProductWhatsAppText(p: ProductAnnouncement): string {
-  const link = whatsappPrefilledLink(buildPrefilledMessage(p));
+export function buildProductWhatsAppText(p: ProductAnnouncement, at: number = Date.now()): string {
+  const link = whatsappPrefilledLink(buildPrefilledMessage(p, at));
   const footer = `💬 DM me on WhatsApp: ${CONTACT.whatsappDisplay}\n${link}`;
-  return renderProduct(p, WHATSAPP_FORMAT, footer);
+  return renderProduct(p, WHATSAPP_FORMAT, footer, at);
 }
 
 /** Two buttons under the Telegram photo, both carrying the prefilled message. */
@@ -244,10 +296,10 @@ export function telegramAnnouncementButtons(message: string): TelegramButtons {
 }
 
 /** Everything a product announcement needs, built from the one product payload. */
-export function deriveProductAnnouncement(p: ProductAnnouncement) {
-  const { now } = priceLines(p);
+export function deriveProductAnnouncement(p: ProductAnnouncement, at: number = Date.now()) {
+  const { now } = priceLines(p, at);
   const name = displayName(p.name);
-  const sale = isOnSale(p) ? ` On sale: ${saleDetail(p) || "limited time"}.` : "";
+  const sale = isOnSale(p, at) ? ` On sale: ${saleDetail(p, at) || "limited time"}.` : "";
   const titles: Record<ProductAnnouncementKind, string> = {
     new_product: `New in the garage: ${name}`,
     price_drop: `Price drop: ${name}`,
@@ -257,8 +309,8 @@ export function deriveProductAnnouncement(p: ProductAnnouncement) {
     type: p.kind === "new_product" ? "new_product" : "promotion",
     title: titles[p.kind],
     message: `${name} at the very cheap price of ${now}.${sale}`,
-    caption: buildProductTelegramCaption(p),
-    newsletterText: buildProductWhatsAppText(p),
-    buttons: telegramAnnouncementButtons(buildPrefilledMessage(p)),
+    caption: buildProductTelegramCaption(p, at),
+    newsletterText: buildProductWhatsAppText(p, at),
+    buttons: telegramAnnouncementButtons(buildPrefilledMessage(p, at)),
   };
 }

@@ -18,7 +18,7 @@ import { carByCode, type CarEntry } from "@/lib/car-catalog";
 import { coinToRand } from "@/lib/pricing";
 import { COIN_COSTS as COIN_COSTS_MAP } from "@/lib/coin-costs";
 import { vantaApi, formatPrice, type VantaProduct, type VantaCategory, type VantaPromotion } from "@/lib/store/client";
-import type { ProductAnnouncement } from "@/lib/store/announcement-format";
+import { promotionLive, type ProductAnnouncement, type PromotionDetails } from "@/lib/store/announcement-format";
 import { clientInitData } from "@/lib/client-initdata";
 import { StoreShell } from "@/components/StoreShell";
 import { PageHeading } from "@/components/PageHeading";
@@ -235,6 +235,45 @@ function announcementOptions(flags: { airSuspension?: boolean; unlockedBodykits?
     flags.unlockedBodykits ? "Unlocked bodykits" : null,
     flags.hdLogo ? "HD logo" : null,
   ].filter((o): o is string => o !== null);
+}
+
+/** Promotion details for the store's live-window rule, from a form or a saved promotion. */
+function promotionDetails(src: {
+  title: string;
+  discountCode?: string;
+  discountPercent: number;
+  isActive: boolean;
+  startDate?: string | null;
+  endDate?: string | null;
+}): PromotionDetails {
+  return {
+    title: src.title,
+    code: src.discountCode ?? "",
+    percent: src.discountPercent,
+    isActive: src.isActive,
+    startsAt: src.startDate ?? null,
+    endsAt: src.endDate ?? null,
+  };
+}
+
+/** Announcement payload for a promotion on a product. The store stacks the promotion on the product's own price. */
+function promotionAnnouncement(
+  promo: Parameters<typeof promotionDetails>[0],
+  product: VantaProduct,
+): ProductAnnouncement {
+  return {
+    kind: "promotion",
+    name: product.name,
+    currency: product.currency,
+    basePriceCents: product.basePriceCents,
+    discountPercent: product.discountPercent,
+    discountMessage: "",
+    discountEndsAt: null,
+    isSale: product.isSale,
+    isPublished: product.isPublished,
+    options: announcementOptions(product),
+    promotion: promotionDetails(promo),
+  };
 }
 
 const EMPTY_PROMOTION_FORM: PromotionForm = {
@@ -597,7 +636,9 @@ export default function AdminPage() {
         };
         const before = editingId ? products.find((p) => p.id === editingId) : undefined;
         const wasDiscounted = (before?.discountPercent ?? 0) > 0 || Boolean(before?.isSale);
-        const nowDiscounted = body.discountPercent > 0 || body.isSale;
+        // A discount whose end date has passed is over: the store shows full price, so it is not a sale.
+        const discountEnded = Boolean(body.discountExpiresAt) && Date.parse(String(body.discountExpiresAt)) <= Date.now();
+        const nowDiscounted = !discountEnded && (body.discountPercent > 0 || body.isSale);
         const deepened = body.discountPercent > (before?.discountPercent ?? 0);
         // A price drop is a marketing event: it goes to the in-app bell, Telegram
         // and the newsletter, but only when the product newly goes on sale or the
@@ -855,36 +896,41 @@ export default function AdminPage() {
         };
         // Saving never needs a photo; an announcement does (see product save).
         const promoCanAnnounce = Boolean(body.imageUrl);
+        const promoDraft = promotionAnnouncement(
+          { title: body.title, discountCode: body.discountCode, discountPercent: body.discountPercent, isActive: body.isActive, startDate: body.startDate, endDate: body.endDate },
+          attached,
+        );
+        const promoLiveNow = promoDraft.promotion ? promotionLive(promoDraft.promotion) : false;
         if (editingPromotionId) {
           await vantaApi.updatePromotion(editingPromotionId, body);
+          // Announce when a promotion turns on or its discount deepens, like a price drop.
+          const before = promotions.find((x) => x.id === editingPromotionId);
+          const wasLive = before ? promotionLive(promotionDetails(before)) : false;
+          const deepened = body.discountPercent > (before?.discountPercent ?? 0);
+          if (promoLiveNow && (!wasLive || deepened)) {
+            if (!promoCanAnnounce) {
+              toast.info("Promotion updated. Not announced.", "Add an image to announce it. Customers and the newsletter get the photo.");
+            } else if (!attached.isPublished) {
+              toast.info("Promotion updated. Not announced.", "The linked product is hidden.");
+            } else {
+              const note = await sendAnnouncement({ type: "promotion", imageUrl: body.imageUrl, product: promoDraft });
+              if (note.ok) toast.success("Promotion announced.", note.text);
+              else toast.error("Promotion saved, but it was not announced.", note.text);
+            }
+          }
         } else {
           await vantaApi.createPromotion(body);
           setPromotionSaveProgress((p) => (p ? { ...p, step: 1 } : p));
           if (!promoCanAnnounce) {
             toast.info("Promotion saved.", "No photo, so it was not announced. Add an image to announce it.");
+          } else if (!promoLiveNow) {
+            toast.info("Promotion saved, not announced.", "It is switched off, starts later, or has ended. Announcements go out only while a promotion is live.");
+          } else if (!attached.isPublished) {
+            toast.info("Promotion saved, not announced.", "The linked product is hidden.");
           } else {
-          if (!attached.isPublished) {
-            toast.info("Promotion saved.", "The linked product is hidden, so the promotion was not announced.");
-          } else {
-          const note = await sendAnnouncement({
-            type: "promotion",
-            imageUrl: body.imageUrl,
-            product: {
-              kind: "promotion",
-              name: attached.name,
-              currency: attached.currency,
-              basePriceCents: attached.basePriceCents,
-              discountPercent: body.discountPercent,
-              discountMessage: "",
-              discountEndsAt: body.endDate ?? null,
-              isSale: true,
-              isPublished: attached.isPublished,
-              options: announcementOptions(attached),
-            },
-          });
-          if (note.ok) toast.success("Promotion announced.", note.text);
-          else toast.error("Promotion saved, but it was not announced.", note.text);
-          }
+            const note = await sendAnnouncement({ type: "promotion", imageUrl: body.imageUrl, product: promoDraft });
+            if (note.ok) toast.success("Promotion announced.", note.text);
+            else toast.error("Promotion saved, but it was not announced.", note.text);
           }
         }
         setPromotionSaveProgress((p) => (p ? { ...p, step: editingPromotionId ? 1 : 2 } : p));

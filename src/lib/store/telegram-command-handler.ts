@@ -13,8 +13,10 @@ import {
   homeText,
   helpText,
   mainMenuKeyboard,
+  ACCOUNT_VIEWS,
   notLinkedButton,
   notLinkedText,
+  privateOnlyText,
   notificationsKeyboard,
   notificationsText,
   ordersText,
@@ -43,9 +45,21 @@ async function linkedCustomerId(telegramUserId: string): Promise<number | null> 
   return linked ? linked.customer.id : null;
 }
 
-/** The screen for one button target or command. Account screens check the link first. */
-export async function renderScreen(view: View, telegramUserId: string, origin: string): Promise<BotScreen> {
+/**
+ * The screen for one button target or command. Account screens never render
+ * outside a private chat, and they check the link first.
+ */
+export async function renderScreen(
+  view: View,
+  telegramUserId: string,
+  origin: string,
+  isPrivate = true,
+): Promise<BotScreen> {
   const links = storeLinks(origin);
+
+  if (ACCOUNT_VIEWS.has(view) && !isPrivate) {
+    return { text: privateOnlyText(), keyboard: plainBackKeyboard() };
+  }
 
   if (view === "home") {
     return { text: homeText(origin), keyboard: mainMenuKeyboard(origin) };
@@ -131,7 +145,13 @@ export async function renderScreen(view: View, telegramUserId: string, origin: s
  * Turn order updates on or off for the linked customer, then return the
  * notifications screen showing the new state. Other customers are never touched.
  */
-export async function setOrderUpdates(telegramUserId: string, enabled: boolean, origin: string): Promise<BotScreen> {
+export async function setOrderUpdates(
+  telegramUserId: string,
+  enabled: boolean,
+  origin: string,
+  isPrivate = true,
+): Promise<BotScreen> {
+  if (!isPrivate) return { text: privateOnlyText(), keyboard: plainBackKeyboard() };
   const customerId = await linkedCustomerId(telegramUserId);
   if (customerId === null) {
     return { text: notLinkedText(origin), keyboard: notLinkedButton(origin) };
@@ -141,7 +161,7 @@ export async function setOrderUpdates(telegramUserId: string, enabled: boolean, 
     sql: `UPDATE vanta_customers SET notifications_enabled = ?, updated_at = ? WHERE id = ?`,
     args: [enabled ? 1 : 0, new Date().toISOString(), customerId],
   });
-  return renderScreen("notif", telegramUserId, origin);
+  return renderScreen("notif", telegramUserId, origin, isPrivate);
 }
 
 /** Reply text for a command the bot does not answer. */

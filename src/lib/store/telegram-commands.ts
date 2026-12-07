@@ -140,6 +140,29 @@ export function plainBackKeyboard(): Keyboard {
   return [BACK_ROW];
 }
 
+/**
+ * Telegram rejects the whole message when one link button is not a valid
+ * http(s) URL (for example localhost when the site URL is not configured).
+ * Drop those buttons, and any row left empty, so the reply still arrives.
+ */
+export function sanitizeKeyboard(kb: Keyboard): Keyboard {
+  return kb
+    .map((row) => row.filter((b) => !("url" in b) || /^https:\/\/[^\s]+$/.test(b.url)))
+    .filter((row) => row.length > 0);
+}
+
+/** Account screens only show in a private chat, so other people in a group cannot see them. */
+export const ACCOUNT_VIEWS: ReadonlySet<View> = new Set<View>(["orders", "wallet", "notif"]);
+
+export function privateOnlyText(): string {
+  return `For your account, message me privately. Your orders, wallet and notifications are only shown in a private chat.`;
+}
+
+/** Shown when a screen fails. Never includes the internal error. */
+export function genericErrorText(): string {
+  return `Something went wrong. Please try again in a moment.`;
+}
+
 // ---------------------------------------------------------------------------
 // Reply text (HTML). Short lines, because the screens are read on phones.
 // ---------------------------------------------------------------------------

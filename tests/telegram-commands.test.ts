@@ -20,6 +20,10 @@ import {
   ordersText,
   parseBotCommand,
   parseMenuPress,
+  sanitizeKeyboard,
+  ACCOUNT_VIEWS,
+  privateOnlyText,
+  genericErrorText,
   shopKeyboard,
   shopText,
   storeLinks,
@@ -273,5 +277,72 @@ describe("webhook wiring", () => {
     assert.ok(fn.includes("linkedCustomerId(telegramUserId)"));
     assert.ok(fn.includes("UPDATE vanta_customers SET notifications_enabled = ?"));
     assert.ok(fn.indexOf("if (customerId === null)") < fn.indexOf("UPDATE vanta_customers"));
+  });
+});
+
+describe("edge cases: links, groups, failures", () => {
+  it("drops link buttons Telegram would reject, and any row left empty", () => {
+    const kb: Keyboard = [
+      [{ text: "Local", url: "http://localhost:3000/store" }],
+      [{ text: "Good", url: "https://shop.example/store" }],
+      [{ text: "Bad scheme", url: "javascript:alert(1)" }, { text: "Plain", callback_data: "m:home" }],
+      [{ text: "Empty", url: "" }],
+    ];
+    const clean = sanitizeKeyboard(kb);
+    assert.deepEqual(clean, [
+      [{ text: "Good", url: "https://shop.example/store" }],
+      [{ text: "Plain", callback_data: "m:home" }],
+    ]);
+  });
+
+  it("the account screens are exactly orders, wallet and notifications", () => {
+    assert.deepEqual([...ACCOUNT_VIEWS].sort(), ["notif", "orders", "wallet"]);
+  });
+
+  it("the group message names no account data", () => {
+    const text = privateOnlyText();
+    assert.ok(text.includes("message me privately"));
+    assert.ok(!/R \d/.test(text), "no money in the group reply");
+  });
+
+  it("the error reply never includes the internal error", () => {
+    assert.equal(genericErrorText(), "Something went wrong. Please try again in a moment.");
+    assert.ok(!/error|stack|sql|ECONN|ETIMEDOUT/i.test(genericErrorText()));
+  });
+
+  it("the webhook checks the chat type before any account screen, for buttons and commands", () => {
+    const route = read("src/app/api/telegram/webhook/route.ts");
+    assert.ok(route.includes('const isPrivate = textMessage.chat.type === "private";'), "commands fail closed");
+    assert.ok(route.includes('callbackMessage.chat?.type === "private"'), "buttons fail closed");
+    const handler = read("src/lib/store/telegram-command-handler.ts");
+    const guard = handler.indexOf("if (ACCOUNT_VIEWS.has(view) && !isPrivate)");
+    const lookup = handler.indexOf("linkedCustomerId(telegramUserId)", handler.indexOf("export async function renderScreen"));
+    assert.ok(guard > 0 && guard < lookup, "the group guard runs before any account lookup");
+  });
+
+  it("'message is not modified' counts as success, not as a reason to send a copy", () => {
+    const route = read("src/app/api/telegram/webhook/route.ts");
+    assert.ok(route.includes('includes("message is not modified")'));
+  });
+
+  it("a refused message is retried as text only, so the user still gets an answer", () => {
+    const route = read("src/app/api/telegram/webhook/route.ts");
+    assert.ok(route.includes("await post(null)"));
+  });
+
+  it("failures send the plain error text and return 200, so Telegram does not resend the update", () => {
+    const route = read("src/app/api/telegram/webhook/route.ts");
+    assert.ok(route.includes("Bot menu screen failed:"));
+    assert.ok(route.includes("Bot command failed:"));
+    assert.ok(route.split("genericErrorText()").length - 1 >= 2);
+  });
+
+  it("every button and link the bot sends is a valid https link or callback", () => {
+    const kb = mainMenuKeyboard("https://shop.example");
+    for (const row of kb) {
+      for (const b of row) {
+        if ("url" in b) assert.match(b.url, /^https:\/\//);
+      }
+    }
   });
 });

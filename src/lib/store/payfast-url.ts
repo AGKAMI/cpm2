@@ -7,7 +7,10 @@ const PAYFAST_SANDBOX_ORIGIN = "https://sandbox.payfast.co.za";
  *  the bare origin or the full `/eng/process` checkout URL; both must work or
  *  retries build nonsense like `/eng/process/eng/query_transactions`. */
 export function getPayFastBaseUrl(): string {
-  const configured = process.env.PAYFAST_BASE_URL?.trim();
+  // trim() kills real trailing whitespace; a literal two-char "\n"/"\r" pasted
+  // into the env var survives it and breaks the /eng/process strip below, so
+  // those tails are removed explicitly (see getPayFastCheckoutUrl callers).
+  const configured = process.env.PAYFAST_BASE_URL?.trim().replace(/\\[nr]+$/, "");
   if (!configured) return PAYFAST_SANDBOX_ORIGIN;
   return configured.replace(/\/eng\/process\/?$/, "").replace(/\/+$/, "") || PAYFAST_SANDBOX_ORIGIN;
 }

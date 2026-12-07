@@ -20,6 +20,9 @@ import { notifyCustomer } from "@/lib/store/notifications";
 import { getCustomerTelegramId } from "@/lib/store/notifications";
 import { answerPreCheckoutQuery, starsForCents } from "@/lib/store/stars";
 import { getPendingTopup, creditWallet, completePendingTxn } from "@/lib/store/wallet";
+import { parseBotCommand } from "@/lib/store/telegram-commands";
+import { replyToBotCommand } from "@/lib/store/telegram-command-handler";
+import { siteUrl } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
@@ -364,6 +367,16 @@ export async function POST(request: NextRequest) {
         );
       }
       return NextResponse.json({ ok: true });
+    }
+
+    // --- Text commands (/start, /help, /shop, /orders, ...) ---
+    // Payments and button presses returned above. Text that is not a command
+    // is ignored.
+    const textMessage = body.message as { text?: string; chat?: { id: number }; from?: { id: number } } | undefined;
+    const command = textMessage?.text ? parseBotCommand(textMessage.text) : null;
+    if (textMessage?.chat && command !== null) {
+      const reply = await replyToBotCommand(command, String(textMessage.from?.id ?? ""), siteUrl());
+      await sendFollowup(token, textMessage.chat.id, reply);
     }
 
     return NextResponse.json({ ok: true });

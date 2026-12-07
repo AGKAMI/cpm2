@@ -8,12 +8,19 @@ import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  CONTACT,
   TELEGRAM_CAPTION_LIMIT,
   buildAnnouncementCaption,
   buildGeneralText,
   buildNewsletterText,
+  buildProductTelegramCaption,
+  buildProductWhatsAppText,
+  deriveProductAnnouncement,
   escapeHtml,
+  formatMoney,
   isMarketingNotice,
+  telegramContactButtons,
+  type ProductAnnouncement,
 } from "../src/lib/store/announcement-format.ts";
 import { resolveAnnouncementImage } from "../src/lib/store/announcements.ts";
 
@@ -88,7 +95,8 @@ describe("announcement wiring", () => {
     const route = read("src/app/api/store/admin/notifications/route.ts");
     assert.ok(route.includes("IMAGE_REQUIRED"), "a marketing notice without an image must be refused");
     assert.ok(route.includes("sendTelegramAnnouncement"), "marketing DMs must be sent as photos");
-    assert.ok(route.includes("broadcastToWhatsAppBot(buildNewsletterText"), "the newsletter must post the image");
+    assert.ok(route.includes("broadcastToWhatsAppBot(newsletterText, image)"), "the newsletter must post the image");
+    assert.ok(route.includes("NOT_PUBLISHED"), "unpublished products must not be announced");
     assert.ok(!route.includes("maxDuration"), "vercel.json caps API functions at 30s; a route-level maxDuration conflicts with it");
     assert.ok(route.includes("notReached"), "telegram sends must stop at the time budget and report the rest");
   });
@@ -108,5 +116,110 @@ describe("announcement wiring", () => {
     assert.ok(page.includes("handleAnnounceProduct"), "admins must be able to announce an existing product");
     assert.ok(page.includes('aria-label={`Announce ${p.name}`}'), "the announce control must be on the product row");
     assert.ok(!page.includes("Add the promotion image first"), "saving must not require an image");
+  });
+});
+
+const product: ProductAnnouncement = {
+  kind: "new_product",
+  name: "Example Product",
+  currency: "ZAR",
+  basePriceCents: 25000,
+  discountPercent: 20,
+  discountMessage: "Launch week special",
+  discountEndsAt: "2026-12-05T10:00:00Z",
+  isSale: true,
+  isPublished: true,
+  options: ["Air suspension", "Unlocked bodykits"],
+};
+
+describe("product announcement layout", () => {
+  it("prices come from the base price, the discount and the currency", () => {
+    assert.equal(formatMoney(20000, "ZAR"), "R 200.00");
+    assert.equal(formatMoney(20000, "USD"), "USD 200.00");
+    const caption = buildProductTelegramCaption(product);
+    assert.ok(caption.includes("at the very cheap price of <b>R 200.00</b>"));
+    assert.ok(caption.includes("was <s>R 250.00</s>"));
+  });
+
+  it("the Telegram caption uses HTML and shows the sale, the custom message and the end date", () => {
+    const caption = buildProductTelegramCaption(product);
+    assert.ok(caption.startsWith("<b>VANTA GARAGE — NEW IN THE GARAGE</b>"));
+    assert.ok(caption.includes("🔥 <b>SALE</b> · Launch week special · ends 5 Dec"));
+    assert.ok(caption.includes("✔ Air suspension   ✔ Unlocked bodykits"));
+    assert.ok(!caption.includes("*"), "no WhatsApp markers in the Telegram caption");
+  });
+
+  it("the WhatsApp post uses WhatsApp formatting and includes the DM line", () => {
+    const text = buildProductWhatsAppText(product);
+    assert.ok(text.startsWith("*VANTA GARAGE — NEW IN THE GARAGE*"));
+    assert.ok(text.includes("✦ *Example Product* ✦"));
+    assert.ok(text.includes("was ~R 250.00~"));
+    assert.ok(text.includes("🔥 *SALE* · Launch week special · ends 5 Dec"));
+    assert.ok(text.includes("💬 DM me on WhatsApp: 084 082 0712"));
+    assert.ok(text.includes("https://wa.me/27840820712"));
+    assert.ok(!/<\/?[a-z]+>/.test(text), "no HTML tags in WhatsApp text");
+  });
+
+  it("with no discount there is no 'was' line and no sale line", () => {
+    const plain = { ...product, discountPercent: 0, discountMessage: "", discountEndsAt: null, isSale: false, options: [] };
+    const caption = buildProductTelegramCaption(plain);
+    assert.ok(caption.includes("at the very cheap price of <b>R 250.00</b>"));
+    assert.ok(!caption.includes("was"));
+    assert.ok(!caption.includes("SALE"));
+  });
+
+  it("a sale with no custom message shows the percentage", () => {
+    const caption = buildProductTelegramCaption({ ...product, discountMessage: "", discountEndsAt: null });
+    assert.ok(caption.includes("🔥 <b>SALE</b> · 20% off"));
+  });
+
+  it("user text is escaped for Telegram and cleaned for WhatsApp", () => {
+    const hostile = { ...product, name: "Mk <4> & *GT*", discountMessage: "<b>x</b>" };
+    assert.ok(buildProductTelegramCaption(hostile).includes("Mk &lt;4&gt; &amp; *GT*"));
+    const wa = buildProductWhatsAppText(hostile);
+    assert.ok(wa.includes("✦ *Mk <4> & GT* ✦"), "WhatsApp markers are stripped from names");
+  });
+
+  it("price drops use the price-drop heading and the promotion type", () => {
+    const drop = deriveProductAnnouncement({ ...product, kind: "price_drop" });
+    assert.equal(drop.type, "promotion");
+    assert.ok(drop.caption.startsWith("<b>VANTA GARAGE — PRICE DROP</b>"));
+    assert.equal(drop.title, "Price drop: Example Product");
+  });
+
+  it("the Telegram buttons open the owner's DM and the WhatsApp chat", () => {
+    const { inline_keyboard } = telegramContactButtons();
+    const urls = inline_keyboard.flat().map((b) => b.url);
+    assert.ok(urls.includes(`tg://user?id=${CONTACT.telegramUserId}`));
+    assert.ok(urls.includes("https://wa.me/27840820712"));
+  });
+
+  it("the derived announcement carries the caption, the post and the buttons together", () => {
+    const d = deriveProductAnnouncement(product);
+    assert.equal(d.type, "new_product");
+    assert.equal(d.caption, buildProductTelegramCaption(product));
+    assert.equal(d.newsletterText, buildProductWhatsAppText(product));
+    assert.equal(d.buttons.inline_keyboard.length, 2);
+  });
+
+  it("the Telegram caption fits the photo caption limit", () => {
+    const long = { ...product, name: "N".repeat(200), discountMessage: "M".repeat(80), options: ["Air suspension", "Unlocked bodykits", "HD logo"] };
+    assert.ok(buildProductTelegramCaption(long).length <= TELEGRAM_CAPTION_LIMIT);
+  });
+
+  it("the sale date is shown in store time", () => {
+    // 2026-12-04T23:30Z is 5 Dec in Johannesburg (UTC+2).
+    const caption = buildProductTelegramCaption({ ...product, discountEndsAt: "2026-12-04T23:30:00Z" });
+    assert.ok(caption.includes("ends 5 Dec"));
+  });
+});
+
+describe("product announcement wiring", () => {
+  it("the admin page sends product payloads and skips hidden products", () => {
+    const page = read("src/app/store/admin/page.tsx");
+    assert.ok(page.includes('kind: "price_drop"'), "price drops send the product payload");
+    assert.ok(page.includes('kind: "new_product"'), "new products send the product payload");
+    assert.ok(page.includes("Hidden products are not announced"), "hidden products are not announced");
+    assert.ok(page.includes('htmlFor="discount-message"'), "the discount message field is on the product form");
   });
 });

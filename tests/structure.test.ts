@@ -590,7 +590,7 @@ describe("mobile layout, eyebrow retirement and store gating", () => {
     const route = read("app/api/store/admin/notifications/route.ts");
     assert.ok(route.includes("WHERE c.notifications_enabled = 1"), "broadcasts must only target opted-in customers");
     const admin = read("app/store/admin/page.tsx");
-    assert.ok(admin.includes("Price drop:"), "putting a product on sale must notify like a new product");
+    assert.ok(admin.includes('kind: "price_drop"'), "putting a product on sale must notify like a new product");
   });
 
   it("profile security policies open in a modal, not a new page", () => {

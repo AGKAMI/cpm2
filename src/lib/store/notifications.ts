@@ -9,6 +9,7 @@ import { telegramBotToken } from "@/lib/telegram";
 import { getOrder } from "@/lib/store/checkout";
 import { siteUrl } from "@/lib/site";
 import { escapeHtml } from "@/lib/store/announcement-format";
+import type { TelegramButtons } from "@/lib/store/announcement-format";
 
 export type OrderEvent =
   | "payment_verified"
@@ -158,8 +159,17 @@ export async function sendTelegramAnnouncement(
   chatId: number,
   imageUrl: string,
   caption: string,
+  buttons?: TelegramButtons,
 ): Promise<AnnouncementDelivery> {
-  if (await callTelegram("sendPhoto", { chat_id: chatId, photo: imageUrl, caption, parse_mode: "HTML" })) {
+  if (
+    await callTelegram("sendPhoto", {
+      chat_id: chatId,
+      photo: imageUrl,
+      caption,
+      parse_mode: "HTML",
+      reply_markup: buttons,
+    })
+  ) {
     return "photo";
   }
   const fallback = `${caption}\n\n${escapeHtml(imageUrl)}`;
@@ -168,6 +178,7 @@ export async function sendTelegramAnnouncement(
     text: fallback,
     parse_mode: "HTML",
     disable_web_page_preview: false,
+    reply_markup: buttons,
   });
   return sent ? "text-fallback" : "failed";
 }

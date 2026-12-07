@@ -179,4 +179,6 @@ export const TELEGRAM_COVERS = {
   } as Record<GameKey, Partial<Record<"accounts" | "cars" | "services", string>>>,
   /** Support screen. */
   support: "/covers/support.jpg",
+  /** Home screen (/start, /menu): the welcome banner, with the welcome text as its caption. */
+  welcome: "/covers/telegram/welcome-banner.jpg",
 };

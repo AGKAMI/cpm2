@@ -80,6 +80,7 @@ export function parseMenuPress(data: string): MenuPress | null {
 export function storeLinks(origin: string) {
   const base = origin.replace(/\/+$/, "");
   return {
+    base,
     shop: `${base}/store`,
     orders: `${base}/store/orders`,
     wallet: `${base}/store/wallet`,
@@ -95,7 +96,10 @@ export function storeLinks(origin: string) {
 // link buttons. Two per row keeps them easy to tap on a phone.
 // ---------------------------------------------------------------------------
 
-export type ButtonSpec = { text: string; callback_data: string } | { text: string; url: string };
+export type ButtonSpec =
+  | { text: string; callback_data: string }
+  | { text: string; url: string }
+  | { text: string; web_app: { url: string } };
 export type Keyboard = ButtonSpec[][];
 
 const cb = (text: string, view: View, action?: "on" | "off"): ButtonSpec => ({
@@ -122,7 +126,10 @@ export function shopKeyboard(
   origin: string,
 ): Keyboard {
   const links = storeLinks(origin);
-  const rows: Keyboard = items.map((p) => [link(truncate(p.name, 40), links.product(p.id))]);
+  // Each product opens its card in the chat (quantity, buy). The card links to the store page.
+  const rows: Keyboard = items.map((p) => [
+    { text: truncate(p.name, 40), callback_data: `p:${p.id}:1` },
+  ]);
   rows.push([link("🛍 Browse everything", links.shop)]);
   rows.push(BACK_ROW);
   return rows;
@@ -140,14 +147,63 @@ export function plainBackKeyboard(): Keyboard {
   return [BACK_ROW];
 }
 
+/** A product-card press: "p:<productId>:<quantity>". Null for anything else. */
+export type ProductPress = { productId: number; quantity: number };
+
+export function parseProductPress(data: string): ProductPress | null {
+  const match = /^p:(\d{1,10}):(\d{1,2})$/.exec(data);
+  if (!match) return null;
+  const productId = Number(match[1]);
+  const quantity = Number(match[2]);
+  if (!Number.isSafeInteger(productId) || productId < 1 || quantity < 1) return null;
+  return { productId, quantity };
+}
+
+/** Product card buttons: − qty +, buy, the store page, and the way back. */
+export function productCardKeyboard(
+  productId: number,
+  quantity: number,
+  maxQty: number,
+  origin: string,
+  inStock: boolean,
+): Keyboard {
+  const links = storeLinks(origin);
+  const rows: Keyboard = [];
+  if (inStock) {
+    const fewer = Math.max(1, quantity - 1);
+    const more = Math.min(maxQty, quantity + 1);
+    rows.push([
+      { text: "➖", callback_data: `p:${productId}:${fewer}` },
+      { text: `${quantity}`, callback_data: `p:${productId}:${quantity}` },
+      { text: "➕", callback_data: `p:${productId}:${more}` },
+    ]);
+    rows.push([
+      {
+        text: quantity > 1 ? `🛒 Buy ${quantity} now` : "🛒 Buy now",
+        web_app: { url: `${links.base}/store/checkout/${productId}?qty=${quantity}` },
+      },
+    ]);
+  }
+  rows.push([{ text: "🔎 View in store", url: links.product(productId) }]);
+  rows.push([cb("⬅ Shop", "shop"), cb("⬅ Menu", "home")]);
+  return rows;
+}
+
 /**
  * Telegram rejects the whole message when one link button is not a valid
  * http(s) URL (for example localhost when the site URL is not configured).
  * Drop those buttons, and any row left empty, so the reply still arrives.
  */
 export function sanitizeKeyboard(kb: Keyboard): Keyboard {
+  const httpsOk = (u: string) => /^https:\/\/[^\s]+$/.test(u);
   return kb
-    .map((row) => row.filter((b) => !("url" in b) || /^https:\/\/[^\s]+$/.test(b.url)))
+    .map((row) =>
+      row.filter((b) => {
+        if ("url" in b) return httpsOk(b.url);
+        if ("web_app" in b) return httpsOk(b.web_app.url);
+        return true;
+      }),
+    )
     .filter((row) => row.length > 0);
 }
 
@@ -256,6 +312,29 @@ export function shopText(items: ShopItem[]): string {
     return `• ${escapeHtml(truncate(p.name, 60))} — ${escapeHtml(formatMoney(p.priceCents, "ZAR"))}${tag}`;
   });
   return `<b>Shop</b>\n\nTap a product to see it in the store.\n\n${lines.join("\n")}`;
+}
+
+/** Caption for a product card. Photo captions are capped at 1024 characters, so keep it short. */
+export function productCardText(p: {
+  name: string;
+  description: string;
+  unitCents: number;
+  baseCents: number;
+  onSale: boolean;
+  stock: number;
+  quantity: number;
+}): string {
+  const money = (cents: number) => escapeHtml(formatMoney(cents, "ZAR"));
+  const desc = p.description.trim() ? `\n${escapeHtml(truncate(p.description.trim(), 180))}\n` : "\n";
+  const price = p.onSale ? `${money(p.unitCents)} <s>${money(p.baseCents)}</s>` : money(p.unitCents);
+  const stockLine = p.stock > 0 ? `In stock: ${p.stock}` : `Out of stock`;
+  const total = p.stock > 0 ? `\nTotal: <b>${money(p.unitCents * p.quantity)}</b>` : "";
+  const qtyLine = p.stock > 0 ? `\nQuantity: ${p.quantity}` : "";
+  return `<b>${escapeHtml(truncate(p.name, 60))}</b>${desc}\nPrice: ${price}\n${stockLine}${qtyLine}${total}`;
+}
+
+export function productUnavailableText(): string {
+  return `That product is not available right now.`;
 }
 
 export function supportText(): string {

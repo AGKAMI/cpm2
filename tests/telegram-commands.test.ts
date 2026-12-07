@@ -20,6 +20,9 @@ import {
   ordersText,
   parseBotCommand,
   parseMenuPress,
+  parseProductPress,
+  productCardKeyboard,
+  productCardText,
   sanitizeKeyboard,
   ACCOUNT_VIEWS,
   privateOnlyText,
@@ -99,7 +102,7 @@ describe("keyboards", () => {
     for (const kb of keyboards) {
       for (const data of callbacks(kb)) {
         assert.ok(Buffer.byteLength(data, "utf8") <= 64, `callback too long: ${data}`);
-        assert.ok(parseMenuPress(data), `the bot does not accept its own button: ${data}`);
+        assert.ok(parseMenuPress(data) || parseProductPress(data), `the bot does not accept its own button: ${data}`);
       }
     }
   });
@@ -123,11 +126,10 @@ describe("keyboards", () => {
     assert.ok(callbacks(notificationsKeyboard(false)).includes("m:notif:on"));
   });
 
-  it("the shop lists each product as a link to its store page, with a browse button", () => {
+  it("the shop opens each product as a card in the chat, with a browse button", () => {
     const kb = shopKeyboard([{ id: 7, name: "Golf GTI" }, { id: 9, name: "Polo" }], ORIGIN);
+    assert.deepEqual(callbacks(kb).filter((d) => d.startsWith("p:")), ["p:7:1", "p:9:1"]);
     const urls = allButtons(kb).flatMap((b) => ("url" in b ? [b.url] : []));
-    assert.ok(urls.includes("https://shop.example/store/products/7"));
-    assert.ok(urls.includes("https://shop.example/store/products/9"));
     assert.ok(urls.includes("https://shop.example/store"));
   });
 
@@ -253,9 +255,9 @@ describe("webhook wiring", () => {
 
   it("menu presses are answered and edit the message in place, falling back to a new message", () => {
     const route = read("src/app/api/telegram/webhook/route.ts");
-    assert.ok(route.includes("editScreen(token, chatId, messageId, screen)"));
-    assert.ok(route.includes("if (!edited) await sendScreen(token, chatId, screen)"));
-    assert.ok(route.includes('if (data && data.startsWith("m:"))'));
+    assert.ok(route.includes("await showScreen(token, chatId, callbackMessage, screen)"));
+    assert.ok(route.includes("if (messageId !== undefined && sameKind && (await editScreen(token, chatId, messageId, screen))) return;"));
+    assert.ok(route.includes('if (data && (data.startsWith("m:") || data.startsWith("p:")))'));
   });
 
   it("the old yes/no/confirm buttons still reach their own handlers", () => {
@@ -281,6 +283,14 @@ describe("webhook wiring", () => {
 });
 
 describe("edge cases: links, groups, failures", () => {
+  it("keeps web_app buttons only when their link is https", () => {
+    const kb: Keyboard = [
+      [{ text: "Buy", web_app: { url: "http://localhost:3000/store/checkout/1?qty=2" } }],
+      [{ text: "Buy", web_app: { url: "https://shop.example/store/checkout/1?qty=2" } }],
+    ];
+    assert.deepEqual(sanitizeKeyboard(kb), [[{ text: "Buy", web_app: { url: "https://shop.example/store/checkout/1?qty=2" } }]]);
+  });
+
   it("drops link buttons Telegram would reject, and any row left empty", () => {
     const kb: Keyboard = [
       [{ text: "Local", url: "http://localhost:3000/store" }],
@@ -327,7 +337,7 @@ describe("edge cases: links, groups, failures", () => {
 
   it("a refused message is retried as text only, so the user still gets an answer", () => {
     const route = read("src/app/api/telegram/webhook/route.ts");
-    assert.ok(route.includes("await post(null)"));
+    assert.ok(route.includes("await postText(false)"));
   });
 
   it("failures send the plain error text and return 200, so Telegram does not resend the update", () => {
@@ -344,5 +354,174 @@ describe("edge cases: links, groups, failures", () => {
         if ("url" in b) assert.match(b.url, /^https:\/\//);
       }
     }
+  });
+});
+
+describe("product card", () => {
+  it("parses only well-formed product presses", () => {
+    assert.deepEqual(parseProductPress("p:42:3"), { productId: 42, quantity: 3 });
+    assert.equal(parseProductPress("p:0:1"), null);
+    assert.equal(parseProductPress("p:42:0"), null);
+    assert.equal(parseProductPress("p:42:100"), null);
+    assert.equal(parseProductPress("p:abc:1"), null);
+    assert.equal(parseProductPress("p:42"), null);
+    assert.equal(parseProductPress("m:shop"), null);
+  });
+
+  it("the − and + buttons stay within 1 and the cap", () => {
+    const kb = productCardKeyboard(5, 1, 10, ORIGIN, true);
+    const stepper = kb[0];
+    assert.deepEqual(stepper.map((b) => ("callback_data" in b ? b.callback_data : "")), ["p:5:1", "p:5:1", "p:5:2"]);
+    const top = productCardKeyboard(5, 10, 10, ORIGIN, true)[0];
+    assert.deepEqual(top.map((b) => ("callback_data" in b ? b.callback_data : "")), ["p:5:9", "p:5:10", "p:5:10"]);
+  });
+
+  it("Buy opens checkout in the Mini App with the chosen quantity", () => {
+    const kb = productCardKeyboard(5, 3, 10, ORIGIN, true);
+    const buy = allButtons(kb).find((b) => "web_app" in b);
+    assert.ok(buy && "web_app" in buy);
+    assert.equal(buy.web_app.url, "https://shop.example/store/checkout/5?qty=3");
+    assert.ok(buy.text.includes("3"), "the button names the quantity");
+  });
+
+  it("an out-of-stock card has no stepper and no buy button", () => {
+    const kb = productCardKeyboard(5, 1, 10, ORIGIN, false);
+    assert.ok(!allButtons(kb).some((b) => "web_app" in b), "no buy button");
+    assert.ok(!callbacks(kb).some((d) => d.startsWith("p:5:")), "no stepper");
+    assert.ok(callbacks(kb).includes("m:shop"), "still a way back to the shop");
+  });
+
+  it("the card always links to the store page and offers the way back", () => {
+    const kb = productCardKeyboard(5, 1, 10, ORIGIN, true);
+    assert.ok(allButtons(kb).some((b) => "url" in b && b.url === "https://shop.example/store/products/5"));
+    assert.ok(callbacks(kb).includes("m:shop") && callbacks(kb).includes("m:home"));
+  });
+
+  it("the caption shows the unit price, stock, quantity and total, and escapes the name", () => {
+    const text = productCardText({
+      name: "Golf <GTI>",
+      description: "Fast & fun",
+      unitCents: 9000,
+      baseCents: 10000,
+      onSale: true,
+      stock: 362,
+      quantity: 3,
+    });
+    assert.ok(text.includes("<b>Golf &lt;GTI&gt;</b>"));
+    assert.ok(text.includes("Fast &amp; fun"));
+    assert.ok(text.includes("R 90.00 <s>R 100.00</s>"));
+    assert.ok(text.includes("In stock: 362"));
+    assert.ok(text.includes("Quantity: 3"));
+    assert.ok(text.includes("Total: <b>R 270.00</b>"));
+  });
+
+  it("a long caption stays under Telegram's 1024-character photo caption limit", () => {
+    const text = productCardText({
+      name: "N".repeat(300),
+      description: "D".repeat(5000),
+      unitCents: 100,
+      baseCents: 100,
+      onSale: false,
+      stock: 5,
+      quantity: 1,
+    });
+    assert.ok(text.length <= 1024, `caption is ${text.length} characters`);
+  });
+
+  it("an out-of-stock caption says so and shows no total", () => {
+    const text = productCardText({
+      name: "Polo",
+      description: "",
+      unitCents: 9000,
+      baseCents: 9000,
+      onSale: false,
+      stock: 0,
+      quantity: 1,
+    });
+    assert.ok(text.includes("Out of stock"));
+    assert.ok(!text.includes("Total"));
+  });
+});
+
+describe("quantity rules (storefront and bot)", () => {
+  // The rule is in src/lib/store/quantity.ts; import it directly.
+  it("caps at 10 and at the stock on hand", async () => {
+    const { clampQuantity, maxQuantity, MAX_CHECKOUT_QUANTITY } = await import("../src/lib/store/quantity.ts");
+    assert.equal(MAX_CHECKOUT_QUANTITY, 10);
+    assert.equal(maxQuantity(362), 10);
+    assert.equal(maxQuantity(3), 3);
+    assert.equal(maxQuantity(0), 1);
+    assert.equal(clampQuantity(50, 362), 10);
+    assert.equal(clampQuantity(5, 2), 2);
+    assert.equal(clampQuantity("3", 10), 3);
+  });
+
+  it("anything that is not a whole number from 1 becomes 1", async () => {
+    const { clampQuantity } = await import("../src/lib/store/quantity.ts");
+    assert.equal(clampQuantity(undefined, 10), 1);
+    assert.equal(clampQuantity("abc", 10), 1);
+    assert.equal(clampQuantity(-4, 10), 1);
+    assert.equal(clampQuantity(0, 10), 1);
+    assert.equal(clampQuantity(2.9, 10), 2);
+    assert.equal(clampQuantity(NaN, 10), 1);
+  });
+});
+
+describe("checkout buys the chosen quantity", () => {
+  it("the checkout page reads ?qty=, clamps it, and sends the quantity to the API", () => {
+    const page = read("src/components/CheckoutClient.tsx");
+    assert.ok(page.includes('get("qty")'), "reads ?qty=");
+    assert.ok(page.includes("clampQuantity(raw ?? 1, product.stockQuantity)"), "clamps to stock");
+    assert.ok(/productId: product\.id,\s*quantity,/.test(page), "sends the quantity, not a fixed 1");
+    assert.ok(!/quantity: 1,/.test(page), "no hard-coded quantity of 1 remains");
+  });
+
+  it("the page reads ?qty= only once, so a buyer's own choice is not overwritten", () => {
+    const page = read("src/components/CheckoutClient.tsx");
+    assert.ok(page.includes("qtyFromUrlApplied.current"));
+  });
+
+  it("the totals multiply the unit price by the quantity", () => {
+    const page = read("src/components/CheckoutClient.tsx");
+    assert.ok(page.includes("effectiveUnitPriceCents(product, product.promo) * quantity"));
+    assert.ok(page.includes("(product.basePriceCents ?? 0) * quantity") || page.includes("(product?.basePriceCents ?? 0) * quantity"));
+  });
+
+  it("the server prices and reserves stock by the quantity it receives", () => {
+    const route = read("src/app/api/store/checkout/route.ts");
+    assert.ok(route.includes("const amountCents = unitCents * body.quantity;"));
+    const lib = read("src/lib/store/checkout.ts");
+    assert.ok(lib.includes("reserveStock(input.productId, input.quantity)"));
+    assert.ok(lib.includes("amountCents = row.priceCents * input.quantity;"));
+  });
+});
+
+describe("product card wiring in the webhook", () => {
+  it("a product press is handled in the callback branch, before the old yes/no buttons", () => {
+    const route = read("src/app/api/telegram/webhook/route.ts");
+    const press = route.indexOf("parseProductPress(data)");
+    const yes = route.indexOf("const yesPrefix");
+    assert.ok(press > route.indexOf("if (body.callback_query) {") && press < yes);
+  });
+
+  it("switching between a photo card and a text screen replaces the message", () => {
+    const route = read("src/app/api/telegram/webhook/route.ts");
+    assert.ok(route.includes("const sameKind = Boolean(current?.photo) === Boolean(screen.photoUrl);"));
+    assert.ok(route.includes("await deleteMessage(token, chatId, messageId)"));
+  });
+
+  it("quantity changes edit the card's caption in place", () => {
+    const route = read("src/app/api/telegram/webhook/route.ts");
+    assert.ok(route.includes('screen.photoUrl ? "editMessageCaption" : "editMessageText"'));
+  });
+
+  it("a photo that Telegram refuses falls back to the card as text", () => {
+    const route = read("src/app/api/telegram/webhook/route.ts");
+    assert.ok(route.includes("Product photo refused; sending the card as text."));
+  });
+
+  it("a product that is hidden or from another game is not shown", () => {
+    const handler = read("src/lib/store/telegram-command-handler.ts");
+    assert.ok(handler.includes("!product.isPublished || product.game !== \"cpm2\""));
   });
 });

@@ -25,11 +25,17 @@ import {
   genericErrorText,
   parseBotCommand,
   parseMenuPress,
+  parseProductPress,
   plainBackKeyboard,
   sanitizeKeyboard,
-  type Keyboard,
 } from "@/lib/store/telegram-commands";
-import { renderScreen, setOrderUpdates, unknownCommandScreen, type BotScreen } from "@/lib/store/telegram-command-handler";
+import {
+  renderProduct,
+  renderScreen,
+  setOrderUpdates,
+  unknownCommandScreen,
+  type BotScreen,
+} from "@/lib/store/telegram-command-handler";
 import { siteUrl } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
@@ -76,19 +82,21 @@ async function editMessageText(
 }
 
 /**
- * Replace a message's text and buttons in place (the menu screens). Returns
- * false when Telegram refuses the edit (e.g. the message is too old), so the
- * caller can send the screen as a new message instead.
+ * Update a screen in place. Text screens edit the message text; product cards
+ * (photo messages) edit the caption. Returns false when Telegram refuses the
+ * edit, so the caller can send the screen as a new message instead.
  */
 async function editScreen(token: string, chatId: number | string, messageId: number, screen: BotScreen): Promise<boolean> {
   try {
-    const res = await fetch(`https://api.telegram.org/bot${token}/editMessageText`, {
+    const method = screen.photoUrl ? "editMessageCaption" : "editMessageText";
+    const textField = screen.photoUrl ? "caption" : "text";
+    const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         chat_id: chatId,
         message_id: messageId,
-        text: screen.text,
+        [textField]: screen.text,
         parse_mode: "HTML",
         disable_web_page_preview: true,
         reply_markup: { inline_keyboard: sanitizeKeyboard(screen.keyboard) },
@@ -105,13 +113,46 @@ async function editScreen(token: string, chatId: number | string, messageId: num
   }
 }
 
+/** Delete a message the bot sent earlier (the screen it has replaced). Best effort. */
+async function deleteMessage(token: string, chatId: number | string, messageId: number): Promise<void> {
+  try {
+    await fetch(`https://api.telegram.org/bot${token}/deleteMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chat_id: chatId, message_id: messageId }),
+    });
+  } catch {
+    // Old messages may already be gone; that is fine.
+  }
+}
+
 /**
- * Send a screen as a new message with its buttons. If Telegram refuses the
- * message (a button it cannot accept, for example), send the text alone so the
- * user still gets an answer.
+ * Show a screen in reply to a button. Same kind of message (text to text,
+ * photo to photo) is edited in place. Switching kind (a text list to a product
+ * card, or back) sends the new screen and removes the old one.
+ */
+async function showScreen(
+  token: string,
+  chatId: number | string,
+  current: { message_id?: number; photo?: unknown } | undefined,
+  screen: BotScreen,
+): Promise<void> {
+  const messageId = current?.message_id;
+  const sameKind = Boolean(current?.photo) === Boolean(screen.photoUrl);
+  if (messageId !== undefined && sameKind && (await editScreen(token, chatId, messageId, screen))) return;
+  await sendScreen(token, chatId, screen);
+  if (messageId !== undefined) await deleteMessage(token, chatId, messageId);
+}
+
+/**
+ * Send a screen as a new message with its buttons. A product card goes as a
+ * photo. If Telegram refuses a message (a button or photo it cannot accept),
+ * send the text alone so the user still gets an answer.
  */
 async function sendScreen(token: string, chatId: number | string, screen: BotScreen): Promise<void> {
-  const post = async (keyboard: Keyboard | null) => {
+  const keyboard = sanitizeKeyboard(screen.keyboard);
+  const markup = keyboard.length > 0 ? { inline_keyboard: keyboard } : undefined;
+  const postText = async (withMarkup: boolean) => {
     const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -120,16 +161,30 @@ async function sendScreen(token: string, chatId: number | string, screen: BotScr
         text: screen.text,
         parse_mode: "HTML",
         disable_web_page_preview: true,
-        ...(keyboard ? { reply_markup: { inline_keyboard: keyboard } } : {}),
+        ...(withMarkup && markup ? { reply_markup: markup } : {}),
       }),
     });
     return res.ok;
   };
   try {
-    const keyboard = sanitizeKeyboard(screen.keyboard);
-    if (await post(keyboard.length > 0 ? keyboard : null)) return;
+    if (screen.photoUrl) {
+      const res = await fetch(`https://api.telegram.org/bot${token}/sendPhoto`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          chat_id: chatId,
+          photo: screen.photoUrl,
+          caption: screen.text,
+          parse_mode: "HTML",
+          ...(markup ? { reply_markup: markup } : {}),
+        }),
+      });
+      if (res.ok) return;
+      console.error("Product photo refused; sending the card as text.");
+    }
+    if (await postText(true)) return;
     console.error("Bot screen refused with buttons; sending text only.");
-    await post(null);
+    await postText(false);
   } catch (err) {
     console.error("Bot screen send failed:", err);
   }
@@ -185,26 +240,35 @@ export async function POST(request: NextRequest) {
 
       await answerCallbackQuery(token, callbackQueryId);
 
-      // --- Main menu and in-chat screens (m:<view>, m:notif:on|off) ---
+      // --- Main menu, in-chat screens (m:<view>, m:notif:on|off), product cards (p:<id>:<qty>) ---
       const press = data ? parseMenuPress(data) : null;
-      if (data && data.startsWith("m:")) {
+      const productPress = data ? parseProductPress(data) : null;
+      if (data && (data.startsWith("m:") || data.startsWith("p:"))) {
+        const callbackMessage = (body.callback_query as {
+          message?: { message_id?: number; chat?: { type?: string }; photo?: unknown };
+        }).message;
+        const userId = String(from.id);
+        const origin = siteUrl();
+        if (productPress) {
+          try {
+            const screen = await renderProduct(productPress.productId, productPress.quantity, origin);
+            await showScreen(token, chatId, callbackMessage, screen);
+          } catch (err) {
+            console.error("Bot product card failed:", err);
+            await sendScreen(token, chatId, { text: genericErrorText(), keyboard: plainBackKeyboard() });
+          }
+          return NextResponse.json({ ok: true });
+        }
         if (!press) {
           return NextResponse.json({ ok: true });
         }
-        const callbackMessage = (body.callback_query as {
-          message?: { message_id?: number; chat?: { type?: string } };
-        }).message;
         // With no message attached, the button's chat is the user's own private chat.
         const isPrivate = callbackMessage ? callbackMessage.chat?.type === "private" : true;
-        const userId = String(from.id);
-        const origin = siteUrl();
         try {
           const screen = press.action
             ? await setOrderUpdates(userId, press.action === "on", origin, isPrivate)
             : await renderScreen(press.view, userId, origin, isPrivate);
-          const messageId = callbackMessage?.message_id;
-          const edited = messageId !== undefined ? await editScreen(token, chatId, messageId, screen) : false;
-          if (!edited) await sendScreen(token, chatId, screen);
+          await showScreen(token, chatId, callbackMessage, screen);
         } catch (err) {
           // Log the detail; the user gets a plain message, and Telegram is
           // answered with 200 so it does not resend the tap.

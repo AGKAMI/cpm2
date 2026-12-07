@@ -151,3 +151,32 @@ export const GAME_COVER_PANELS: Record<GameKey, CoverPanel[]> = {
   ],
   cpm2: [CPM2_ACCOUNT_OPTIONS[0].image, "/covers/cpm2-cars.jpg"],
 };
+
+/**
+ * Covers the Telegram bot sends as photos, each the same picture the app's
+ * tile shows for that option. Game homes and the shop are collages built once
+ * by scripts/build-telegram-covers.mjs; single options reuse the app's files.
+ */
+export const TELEGRAM_COVERS = {
+  /** Shop screen: every option of both games. */
+  store: "/covers/telegram/store.jpg",
+  /** A game's categories screen: that game's home tile. */
+  game: {
+    cpm1: "/covers/telegram/cpm1-home.jpg",
+    cpm2: "/covers/telegram/cpm2-home.jpg",
+  } as Record<GameKey, string>,
+  /** A category's products: the cover of the section the category sits in. */
+  section: {
+    cpm1: {
+      accounts: "/covers/telegram/cpm1-accounts.jpg",
+      cars: "/covers/cpm1-cars.jpg",
+      services: "/covers/cpm1-services.jpg",
+    },
+    cpm2: {
+      accounts: "/covers/cpm2-accounts-full-50m-20-24k.jpg",
+      cars: "/covers/cpm2-cars.jpg",
+    },
+  } as Record<GameKey, Partial<Record<"accounts" | "cars" | "services", string>>>,
+  /** Support screen. */
+  support: "/covers/support.jpg",
+};

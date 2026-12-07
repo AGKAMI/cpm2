@@ -12,6 +12,8 @@ import { ApiError } from "@/lib/api";
 import { getProduct, listCategories, listProducts, enrichProductsWithCovers } from "@/lib/store/products";
 import { startCheckoutOrder } from "@/lib/store/checkout-start";
 import { starsForCents } from "@/lib/store/stars";
+import { sectionForKind, type StoreSection } from "@/lib/store/catalogue";
+import { TELEGRAM_COVERS } from "@/lib/store/covers";
 import { escapeHtml, formatMoney } from "@/lib/store/announcement-format";
 import { clampQuantity, maxQuantity } from "@/lib/store/quantity";
 import {
@@ -98,10 +100,11 @@ export async function renderScreen(
     return {
       text: supportText(),
       keyboard: accountKeyboard("🎧 Open support", links.support),
+      photoUrl: coverUrl(origin, TELEGRAM_COVERS.support),
     };
   }
   if (view === "shop") {
-    return { text: gamesText(), keyboard: gamesKeyboard(origin) };
+    return { text: gamesText(), keyboard: gamesKeyboard(origin), photoUrl: coverUrl(origin, TELEGRAM_COVERS.store) };
   }
 
   // Account screens: orders, wallet, notifications.
@@ -154,13 +157,40 @@ export async function renderScreen(
   };
 }
 
+/**
+ * An absolute cover URL Telegram can fetch. Telegram only accepts https photo
+ * URLs, so a local development origin gets no photo and the screen stays text.
+ */
+function coverUrl(origin: string, path: string): string | null {
+  return origin.startsWith("https://") ? `${origin.replace(/\/+$/, "")}${path}` : null;
+}
+
 /** A game's categories, like the app's home page for that game. */
 export async function renderCategories(game: "cpm1" | "cpm2", origin: string): Promise<BotScreen> {
   const categories = await listCategories(game);
   return {
     text: categoriesText(game, categories.length > 0),
     keyboard: categoriesKeyboard(game, categories.map((c) => ({ id: c.id, name: c.name })), origin),
+    photoUrl: coverUrl(origin, TELEGRAM_COVERS.game[game]),
   };
+}
+
+/**
+ * The app's section cover for a category's products: the section that holds
+ * most of them. Null when that section has no cover of its own.
+ */
+function sectionCoverFor(
+  game: "cpm1" | "cpm2",
+  products: { kind?: string | null }[],
+): string | null {
+  const counts = new Map<StoreSection, number>();
+  for (const p of products) {
+    const section = sectionForKind(p.kind);
+    counts.set(section, (counts.get(section) ?? 0) + 1);
+  }
+  const best = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
+  if (!best) return null;
+  return TELEGRAM_COVERS.section[game][best[0] as "accounts" | "cars" | "services"] ?? null;
 }
 
 /** One page of a category's products (categoryId 0 = every product in the game). */
@@ -172,10 +202,15 @@ export async function renderCategoryProducts(
 ): Promise<BotScreen> {
   const all = await listProducts({ onlyPublished: true, game });
   const matching = categoryId === 0 ? all : all.filter((p) => p.categoryId === categoryId);
+  // A category shows the cover of the section its products sit in (the app's
+  // Cars, Services or Accounts tile); "all" shows the game's home cover.
+  const sectionCover = categoryId === 0 ? null : sectionCoverFor(game, matching);
+  const photoUrl = coverUrl(origin, sectionCover ?? TELEGRAM_COVERS.game[game]);
   if (matching.length === 0) {
     return {
       text: `<b>${game.toUpperCase()}</b>\n\nNothing is listed here yet.`,
       keyboard: productPageKeyboard(game, categoryId, 1, 1, []),
+      photoUrl,
     };
   }
   const pageCount = Math.max(1, Math.ceil(matching.length / PAGE_SIZE));
@@ -193,6 +228,7 @@ export async function renderCategoryProducts(
       pageCount,
       items.map((i) => ({ id: i.id, name: i.name })),
     ),
+    photoUrl,
   };
 }
 

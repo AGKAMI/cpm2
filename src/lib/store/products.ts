@@ -56,7 +56,8 @@ function rowToProduct(row: Record<string, unknown>): Product {
     exclusivity: (row.exclusivity ?? "standard") as Exclusivity,
     isFeatured: Number(row.is_featured ?? 0) === 1,
     isNew: Number(row.is_new ?? 0) === 1,
-    isSale: discountLive ? Number(row.is_sale ?? 0) === 1 : false,
+    // The Sale tag follows the discount: on while a live discount is set.
+    isSale: discountLive && Number(row.discount_percent ?? 0) > 0,
     isPublished: Number(row.is_published ?? 0) === 1,
     version: Number(row.version ?? 1),
     airSuspension: Number(row.air_suspension ?? 0) === 1,
@@ -219,7 +220,7 @@ export async function createProduct(input: ProductInput): Promise<Product> {
       input.exclusivity ?? "standard",
       input.isFeatured ? 1 : 0,
       input.isNew ? 1 : 0,
-      input.isSale ? 1 : 0,
+      (input.discountPercent ?? 0) > 0 ? 1 : 0,
       input.isPublished ? 1 : 0,
       input.airSuspension ? 1 : 0,
       input.unlockedBodykits ? 1 : 0,
@@ -545,7 +546,8 @@ export async function updateProduct(
   if (input.specDrive !== undefined) set("spec_drive", input.specDrive);
   if (input.isFeatured !== undefined) set("is_featured", input.isFeatured ? 1 : 0);
   if (input.isNew !== undefined) set("is_new", input.isNew ? 1 : 0);
-  if (input.isSale !== undefined) set("is_sale", input.isSale ? 1 : 0);
+  // The Sale tag is not set by hand: it is on whenever the product has a discount.
+  if (input.discountPercent !== undefined) set("is_sale", input.discountPercent > 0 ? 1 : 0);
   if (input.isPublished !== undefined) set("is_published", input.isPublished ? 1 : 0);
   if (input.airSuspension !== undefined) set("air_suspension", input.airSuspension ? 1 : 0);
   if (input.unlockedBodykits !== undefined) set("unlocked_bodykits", input.unlockedBodykits ? 1 : 0);

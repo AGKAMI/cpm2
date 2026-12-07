@@ -361,3 +361,17 @@ describe("promotion and discount wiring", () => {
     assert.ok(page.includes("const discountEnded = Boolean(body.discountExpiresAt)"), "an ended product discount is not a price drop");
   });
 });
+
+describe("sale tag follows the discount", () => {
+  it("the product form has no Sale checkbox", () => {
+    const page = read("src/app/store/admin/page.tsx");
+    assert.ok(!page.includes("Sale badge"), "the Sale tick must be gone from the product form");
+    assert.ok(!page.includes("handleChange(\"isSale\""), "nothing sets the Sale flag by hand");
+  });
+
+  it("the store derives the Sale tag from a live discount", () => {
+    const products = read("src/lib/store/products.ts");
+    assert.ok(products.includes("isSale: discountLive && Number(row.discount_percent ?? 0) > 0"), "isSale is read from the discount");
+    assert.ok(products.includes("(input.discountPercent ?? 0) > 0 ? 1 : 0"), "creation sets the flag from the discount");
+  });
+});

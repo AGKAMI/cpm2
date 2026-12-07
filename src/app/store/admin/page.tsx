@@ -112,7 +112,6 @@ type ProductForm = {
   hdLogo: boolean;
   isFeatured: boolean;
   isNew: boolean;
-  isSale: boolean;
   isPublished: boolean;
   categoryId: string;
 };
@@ -134,7 +133,6 @@ const EMPTY_FORM: ProductForm = {
   hdLogo: false,
   isFeatured: false,
   isNew: false,
-  isSale: false,
   isPublished: true,
   categoryId: "",
 };
@@ -550,7 +548,6 @@ export default function AdminPage() {
         hdLogo: false,
         isFeatured: p.isFeatured,
         isNew: p.isNew,
-        isSale: p.isSale,
         isPublished: p.isPublished,
         categoryId: String(p.categoryId ?? ""),
       });
@@ -630,7 +627,6 @@ export default function AdminPage() {
           discountPercent: v.discountPercent ? parseInt(v.discountPercent, 10) : 0,
           // Empty field = no expiry (explicit null clears one set earlier).
           discountExpiresAt: fromLocalInputValue(form.discountExpiresAt),
-          isSale: form.isSale,
           isPublished: form.isPublished,
           categoryId: v.categoryId ? Number(v.categoryId) : undefined,
         };
@@ -638,7 +634,7 @@ export default function AdminPage() {
         const wasDiscounted = (before?.discountPercent ?? 0) > 0 || Boolean(before?.isSale);
         // A discount whose end date has passed is over: the store shows full price, so it is not a sale.
         const discountEnded = Boolean(body.discountExpiresAt) && Date.parse(String(body.discountExpiresAt)) <= Date.now();
-        const nowDiscounted = !discountEnded && (body.discountPercent > 0 || body.isSale);
+        const nowDiscounted = !discountEnded && body.discountPercent > 0;
         const deepened = body.discountPercent > (before?.discountPercent ?? 0);
         // A price drop is a marketing event: it goes to the in-app bell, Telegram
         // and the newsletter, but only when the product newly goes on sale or the
@@ -663,7 +659,7 @@ export default function AdminPage() {
                 discountPercent: body.discountPercent,
                 discountMessage: form.discountMessage,
                 discountEndsAt: body.discountExpiresAt ?? null,
-                isSale: form.isSale,
+                isSale: body.discountPercent > 0,
                 isPublished: body.isPublished,
                 options: announcementOptions(form),
               },
@@ -692,7 +688,7 @@ export default function AdminPage() {
               discountPercent: body.discountPercent,
               discountMessage: form.discountMessage,
               discountEndsAt: body.discountExpiresAt ?? null,
-              isSale: form.isSale,
+              isSale: body.discountPercent > 0,
               isPublished: body.isPublished,
               options: announcementOptions(form),
             },
@@ -2136,17 +2132,6 @@ export default function AdminPage() {
               />
               <div className="checkmark"></div>
               <span className="text-base font-bold text-foreground">Featured on home page</span>
-            </label>
-          </Field>
-          <Field label="Sale">
-            <label className="custom-checkbox">
-              <input
-                type="checkbox"
-                checked={form.isSale}
-                onChange={(e) => handleChange("isSale", e.target.checked)}
-              />
-              <div className="checkmark"></div>
-              <span className="text-base font-bold text-foreground">Sale badge</span>
             </label>
           </Field>
           <Field label="Published">

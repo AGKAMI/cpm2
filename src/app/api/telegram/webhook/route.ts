@@ -20,6 +20,17 @@ import { notifyCustomer } from "@/lib/store/notifications";
 import { getCustomerTelegramId } from "@/lib/store/notifications";
 import { answerPreCheckoutQuery, starsForCents } from "@/lib/store/stars";
 import { getPendingTopup, creditWallet, completePendingTxn } from "@/lib/store/wallet";
+import {
+  commandToView,
+  genericErrorText,
+  parseBotCommand,
+  parseMenuPress,
+  plainBackKeyboard,
+  sanitizeKeyboard,
+  type Keyboard,
+} from "@/lib/store/telegram-commands";
+import { renderScreen, setOrderUpdates, unknownCommandScreen, type BotScreen } from "@/lib/store/telegram-command-handler";
+import { siteUrl } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
@@ -61,6 +72,66 @@ async function editMessageText(
     });
   } catch {
     // Non-fatal
+  }
+}
+
+/**
+ * Replace a message's text and buttons in place (the menu screens). Returns
+ * false when Telegram refuses the edit (e.g. the message is too old), so the
+ * caller can send the screen as a new message instead.
+ */
+async function editScreen(token: string, chatId: number | string, messageId: number, screen: BotScreen): Promise<boolean> {
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${token}/editMessageText`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        chat_id: chatId,
+        message_id: messageId,
+        text: screen.text,
+        parse_mode: "HTML",
+        disable_web_page_preview: true,
+        reply_markup: { inline_keyboard: sanitizeKeyboard(screen.keyboard) },
+      }),
+    });
+    if (res.ok) return true;
+    // Tapping a button that changes nothing (e.g. "Turn on" when already on)
+    // makes Telegram refuse with "message is not modified". The screen is
+    // already right, so that is success, not a reason to send a copy.
+    const payload = (await res.json().catch(() => null)) as { description?: string } | null;
+    return (payload?.description ?? "").includes("message is not modified");
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Send a screen as a new message with its buttons. If Telegram refuses the
+ * message (a button it cannot accept, for example), send the text alone so the
+ * user still gets an answer.
+ */
+async function sendScreen(token: string, chatId: number | string, screen: BotScreen): Promise<void> {
+  const post = async (keyboard: Keyboard | null) => {
+    const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        chat_id: chatId,
+        text: screen.text,
+        parse_mode: "HTML",
+        disable_web_page_preview: true,
+        ...(keyboard ? { reply_markup: { inline_keyboard: keyboard } } : {}),
+      }),
+    });
+    return res.ok;
+  };
+  try {
+    const keyboard = sanitizeKeyboard(screen.keyboard);
+    if (await post(keyboard.length > 0 ? keyboard : null)) return;
+    console.error("Bot screen refused with buttons; sending text only.");
+    await post(null);
+  } catch (err) {
+    console.error("Bot screen send failed:", err);
   }
 }
 
@@ -113,6 +184,35 @@ export async function POST(request: NextRequest) {
       const chatId = message?.chat?.id ?? from.id;
 
       await answerCallbackQuery(token, callbackQueryId);
+
+      // --- Main menu and in-chat screens (m:<view>, m:notif:on|off) ---
+      const press = data ? parseMenuPress(data) : null;
+      if (data && data.startsWith("m:")) {
+        if (!press) {
+          return NextResponse.json({ ok: true });
+        }
+        const callbackMessage = (body.callback_query as {
+          message?: { message_id?: number; chat?: { type?: string } };
+        }).message;
+        // With no message attached, the button's chat is the user's own private chat.
+        const isPrivate = callbackMessage ? callbackMessage.chat?.type === "private" : true;
+        const userId = String(from.id);
+        const origin = siteUrl();
+        try {
+          const screen = press.action
+            ? await setOrderUpdates(userId, press.action === "on", origin, isPrivate)
+            : await renderScreen(press.view, userId, origin, isPrivate);
+          const messageId = callbackMessage?.message_id;
+          const edited = messageId !== undefined ? await editScreen(token, chatId, messageId, screen) : false;
+          if (!edited) await sendScreen(token, chatId, screen);
+        } catch (err) {
+          // Log the detail; the user gets a plain message, and Telegram is
+          // answered with 200 so it does not resend the tap.
+          console.error("Bot menu screen failed:", err);
+          await sendScreen(token, chatId, { text: genericErrorText(), keyboard: plainBackKeyboard() });
+        }
+        return NextResponse.json({ ok: true });
+      }
 
       const yesPrefix = "tg_verify_yes_";
       const noPrefix = "tg_verify_no_";
@@ -364,6 +464,28 @@ export async function POST(request: NextRequest) {
         );
       }
       return NextResponse.json({ ok: true });
+    }
+
+    // --- Text commands (/start, /help, /shop, /orders, ...) ---
+    // Payments and button presses returned above. Text that is not a command
+    // is ignored.
+    const textMessage = body.message as { text?: string; chat?: { id: number; type?: string }; from?: { id: number } } | undefined;
+    const command = textMessage?.text ? parseBotCommand(textMessage.text) : null;
+    if (textMessage?.chat && command !== null) {
+      const origin = siteUrl();
+      // Account screens only in a private chat. Anything else (group, channel,
+      // or an unknown type) counts as shared, so the account data stays hidden.
+      const isPrivate = textMessage.chat.type === "private";
+      const view = commandToView(command);
+      try {
+        const screen: BotScreen = view
+          ? await renderScreen(view, String(textMessage.from?.id ?? ""), origin, isPrivate)
+          : unknownCommandScreen(origin);
+        await sendScreen(token, textMessage.chat.id, screen);
+      } catch (err) {
+        console.error("Bot command failed:", err);
+        await sendScreen(token, textMessage.chat.id, { text: genericErrorText(), keyboard: plainBackKeyboard() });
+      }
     }
 
     return NextResponse.json({ ok: true });

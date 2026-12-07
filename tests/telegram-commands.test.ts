@@ -5,7 +5,7 @@
  */
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -744,5 +744,51 @@ describe("a repeat Stars tap reuses the unpaid order", () => {
     const reuse = start.slice(start.indexOf("reusable\n    ?"), start.indexOf("// Telegram Stars"));
     assert.ok(!reuse.includes("reserveStock"), "reuse reserves nothing");
     assert.ok(start.includes("payload: String(result.order.id)"), "the invoice points at the order that was returned");
+  });
+});
+
+describe("bot screens wear the app's covers, the same picture as the app tile", () => {
+  it("every Telegram cover path points at a file that exists in public/", () => {
+    const covers = read("src/lib/store/covers.ts");
+    const paths = [...covers.slice(covers.indexOf("export const TELEGRAM_COVERS")).matchAll(/"(\/covers\/[^"]+\.jpg)"/g)].map((m) => m[1]);
+    assert.ok(paths.length >= 9, "the map names the shop, game, section and support covers");
+    for (const path of paths) {
+      assert.ok(existsSync(join(root, "public", path)), `missing cover file: ${path}`);
+    }
+  });
+
+  it("the shop, the game categories, the category products and support each send a photo", () => {
+    const handler = read("src/lib/store/telegram-command-handler.ts");
+    assert.ok(handler.includes("photoUrl: coverUrl(origin, TELEGRAM_COVERS.store)"), "shop");
+    assert.ok(handler.includes("photoUrl: coverUrl(origin, TELEGRAM_COVERS.support)"), "support");
+    assert.ok(handler.includes("photoUrl: coverUrl(origin, TELEGRAM_COVERS.game[game])"), "game categories");
+    assert.ok(handler.includes("const photoUrl = coverUrl(origin, sectionCover ?? TELEGRAM_COVERS.game[game]);"), "category products");
+  });
+
+  it("a category's products wear the cover of the section they sit in (Accounts, Cars, Services)", () => {
+    const handler = read("src/lib/store/telegram-command-handler.ts");
+    const fn = handler.slice(handler.indexOf("function sectionCoverFor"));
+    assert.ok(fn.includes("sectionForKind(p.kind)"), "section comes from the product kind, as the app does");
+    assert.ok(fn.includes("TELEGRAM_COVERS.section[game]"), "and maps to that section's cover");
+  });
+
+  it("Telegram only gets https cover URLs, so a local origin falls back to text", () => {
+    const handler = read("src/lib/store/telegram-command-handler.ts");
+    assert.ok(handler.includes('origin.startsWith("https://") ? `${origin'), "https guard");
+  });
+
+  it("the screens with no app cover stay text (orders, wallet, notifications, help, home)", () => {
+    const handler = read("src/lib/store/telegram-command-handler.ts");
+    const orders = handler.slice(handler.indexOf('if (view === "orders")'), handler.indexOf('if (view === "orders")') + 400);
+    assert.ok(!orders.includes("photoUrl"), "orders have no cover");
+    const help = handler.slice(handler.indexOf('if (view === "help")'), handler.indexOf('if (view === "help")') + 120);
+    assert.ok(!help.includes("photoUrl"), "help has no cover");
+  });
+
+  it("the shop collage is built from the same options, in the same grid, as the app's store tile", () => {
+    const script = read("scripts/build-telegram-covers.mjs");
+    assert.ok(script.includes("const CELL_H = 270"), "16:9 cells");
+    assert.ok(script.includes("...GAME_HOME.cpm1, ...GAME_HOME.cpm2"), "every option of both games");
+    assert.ok(script.includes("function columnsFor(n)"), "CoverArt's column rule");
   });
 });

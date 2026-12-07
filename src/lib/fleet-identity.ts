@@ -21,7 +21,7 @@
  * identity stable, so the gate compares against the right user.
  */
 
-import { assertTelegramAuth } from "@/lib/telegram";
+import { assertTelegramAuth, TELEGRAM_INIT_DATA_HEADER } from "@/lib/telegram";
 import { currentUserId } from "@/lib/auth";
 import { getUserByTelegramId } from "@/lib/service-turso";
 
@@ -48,15 +48,18 @@ export type FleetIdentity = {
 export async function resolveFleetUser(request: Request): Promise<FleetIdentity | null> {
   // 1. Telegram — the stable identity inside the mini app.
   let telegramUserId: number | null = null;
-  try {
-    telegramUserId = await assertTelegramAuth(request);
-  } catch {
-    // A bad signature must not be treated as "no identity": refuse.
-    throw new Error("Telegram signature did not verify — reopen the app from Telegram.");
-  }
-  if (telegramUserId !== null) {
-    const user = await getUserByTelegramId(telegramUserId);
-    if (user) return { userId: Number(user.id), source: "telegram" };
+  const initData = request.headers.get(TELEGRAM_INIT_DATA_HEADER);
+  if (initData) {
+    try {
+      telegramUserId = await assertTelegramAuth(request);
+    } catch {
+      // A bad signature must not be treated as "no identity": refuse.
+      throw new Error("Telegram signature did not verify — reopen the app from Telegram.");
+    }
+    if (telegramUserId !== null) {
+      const user = await getUserByTelegramId(telegramUserId);
+      if (user) return { userId: Number(user.id), source: "telegram" };
+    }
   }
 
   // 2. The console session (email login).

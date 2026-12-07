@@ -863,14 +863,28 @@ export default function AdminPage() {
           if (!promoCanAnnounce) {
             toast.info("Promotion saved.", "No photo, so it was not announced. Add an image to announce it.");
           } else {
+          if (!attached.isPublished) {
+            toast.info("Promotion saved.", "The linked product is hidden, so the promotion was not announced.");
+          } else {
           const note = await sendAnnouncement({
-            title: "New Promotion",
-            message: `New promotion: ${body.title}. ${body.description || ""}`,
             type: "promotion",
             imageUrl: body.imageUrl,
+            product: {
+              kind: "promotion",
+              name: attached.name,
+              currency: attached.currency,
+              basePriceCents: attached.basePriceCents,
+              discountPercent: body.discountPercent,
+              discountMessage: "",
+              discountEndsAt: body.endDate ?? null,
+              isSale: true,
+              isPublished: attached.isPublished,
+              options: announcementOptions(attached),
+            },
           });
           if (note.ok) toast.success("Promotion announced.", note.text);
           else toast.error("Promotion saved, but it was not announced.", note.text);
+          }
           }
         }
         setPromotionSaveProgress((p) => (p ? { ...p, step: editingPromotionId ? 1 : 2 } : p));

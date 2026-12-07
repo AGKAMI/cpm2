@@ -6,12 +6,14 @@
 /** Telegram caption limit for photos (characters). */
 export const TELEGRAM_CAPTION_LIMIT = 1024;
 
-/** Where customers reach the owner. Shown on the WhatsApp post and as Telegram buttons. */
+/** Where customers reach the owner. Shown on the WhatsApp post and in the Telegram buttons. */
 export const CONTACT = {
-  telegramUserId: 7036681178,
   whatsappDisplay: "084 082 0712",
-  whatsappLink: "https://wa.me/27840820712",
+  whatsappNumber: "27840820712",
 } as const;
+
+/** Longest product name used in an announcement; longer names are cut. */
+const MAX_NAME_LENGTH = 120;
 
 /** Telegram HTML parse mode treats <, > and & as markup, so user text is escaped. */
 export function escapeHtml(value: string): string {
@@ -73,7 +75,7 @@ export function buildGeneralText(input: { title: string; message: string }): str
 // Product announcements (new product and price drop)
 // ---------------------------------------------------------------------------
 
-export type ProductAnnouncementKind = "new_product" | "price_drop";
+export type ProductAnnouncementKind = "new_product" | "price_drop" | "promotion";
 
 /** What the admin form ticked, as sent with an announcement. */
 export type ProductAnnouncement = {
@@ -98,7 +100,13 @@ export type TelegramButtons = {
 const PRODUCT_HEADINGS: Record<ProductAnnouncementKind, string> = {
   new_product: "NEW IN THE GARAGE",
   price_drop: "PRICE DROP",
+  promotion: "NEW PROMOTION",
 };
+
+/** One line, no markup characters, capped. Used for names and the prefilled message. */
+function displayName(name: string): string {
+  return name.replace(/\s+/g, " ").trim().slice(0, MAX_NAME_LENGTH);
+}
 
 const STORE_TIMEZONE = "Africa/Johannesburg";
 
@@ -177,7 +185,7 @@ function renderProduct(p: ProductAnnouncement, f: Formatter, footer: string | nu
   const { now, was } = priceLines(p);
   const blocks: string[] = [];
   blocks.push(f.bold(`VANTA GARAGE — ${PRODUCT_HEADINGS[p.kind]}`));
-  blocks.push(`✦ ${f.bold(p.name.trim())} ✦`);
+  blocks.push(`✦ ${f.bold(displayName(p.name))} ✦`);
   const priceBlock = [`💰 at the very cheap price of ${f.bold(now)}`];
   if (was) priceBlock.push(`was ${f.strike(was)}`);
   blocks.push(priceBlock.join("\n"));
@@ -198,18 +206,39 @@ export function buildProductTelegramCaption(p: ProductAnnouncement): string {
   return renderProduct(p, TELEGRAM_FORMAT, null);
 }
 
-/** WhatsApp newsletter post for a product announcement, with the DM line. */
+/**
+ * The message a customer sends when they tap a button. It is written for them;
+ * they can edit it before sending. Uses the price they pay now.
+ */
+export function buildPrefilledMessage(p: ProductAnnouncement): string {
+  const { now } = priceLines(p);
+  const name = clean(displayName(p.name));
+  return `Hi, I'm interested in buying the ${name} for ${now}.`;
+}
+
+/** WhatsApp link that opens your chat with the message already written. */
+export function whatsappPrefilledLink(message: string): string {
+  return `https://wa.me/${CONTACT.whatsappNumber}?text=${encodeURIComponent(message)}`;
+}
+
+/** Telegram share screen with the message written in. The customer picks your chat and sends it. */
+export function telegramSharePrefilledLink(message: string): string {
+  return `https://t.me/share/url?text=${encodeURIComponent(message)}`;
+}
+
+/** WhatsApp newsletter post: the number and the prefilled link, with the DM line. */
 export function buildProductWhatsAppText(p: ProductAnnouncement): string {
-  const footer = `💬 DM me on WhatsApp: ${CONTACT.whatsappDisplay}\n${CONTACT.whatsappLink}`;
+  const link = whatsappPrefilledLink(buildPrefilledMessage(p));
+  const footer = `💬 DM me on WhatsApp: ${CONTACT.whatsappDisplay}\n${link}`;
   return renderProduct(p, WHATSAPP_FORMAT, footer);
 }
 
-/** Two buttons under the Telegram photo: a DM to the owner and a WhatsApp chat. */
-export function telegramContactButtons(): TelegramButtons {
+/** Two buttons under the Telegram photo, both carrying the prefilled message. */
+export function telegramAnnouncementButtons(message: string): TelegramButtons {
   return {
     inline_keyboard: [
-      [{ text: "💬 DM me on Telegram", url: `tg://user?id=${CONTACT.telegramUserId}` }],
-      [{ text: "📱 Chat on WhatsApp", url: CONTACT.whatsappLink }],
+      [{ text: "📤 Send me a message", url: telegramSharePrefilledLink(message) }],
+      [{ text: "💬 DM on WhatsApp", url: whatsappPrefilledLink(message) }],
     ],
   };
 }
@@ -217,13 +246,19 @@ export function telegramContactButtons(): TelegramButtons {
 /** Everything a product announcement needs, built from the one product payload. */
 export function deriveProductAnnouncement(p: ProductAnnouncement) {
   const { now } = priceLines(p);
+  const name = displayName(p.name);
   const sale = isOnSale(p) ? ` On sale: ${saleDetail(p) || "limited time"}.` : "";
+  const titles: Record<ProductAnnouncementKind, string> = {
+    new_product: `New in the garage: ${name}`,
+    price_drop: `Price drop: ${name}`,
+    promotion: `New promotion: ${name}`,
+  };
   return {
-    type: p.kind === "price_drop" ? "promotion" : "new_product",
-    title: p.kind === "price_drop" ? `Price drop: ${p.name.trim()}` : `New in the garage: ${p.name.trim()}`,
-    message: `${p.name.trim()} at the very cheap price of ${now}.${sale}`,
+    type: p.kind === "new_product" ? "new_product" : "promotion",
+    title: titles[p.kind],
+    message: `${name} at the very cheap price of ${now}.${sale}`,
     caption: buildProductTelegramCaption(p),
     newsletterText: buildProductWhatsAppText(p),
-    buttons: telegramContactButtons(),
+    buttons: telegramAnnouncementButtons(buildPrefilledMessage(p)),
   };
 }

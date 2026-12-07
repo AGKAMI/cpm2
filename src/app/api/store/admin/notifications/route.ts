@@ -35,7 +35,7 @@ import { z } from "zod";
 export const dynamic = "force-dynamic";
 
 const productSchema = z.object({
-  kind: z.enum(["new_product", "price_drop"]),
+  kind: z.enum(["new_product", "price_drop", "promotion"]),
   name: z.string().trim().min(1).max(200),
   currency: z.string().trim().max(10).default("ZAR"),
   basePriceCents: z.coerce.number().int().min(0).max(100_000_000),

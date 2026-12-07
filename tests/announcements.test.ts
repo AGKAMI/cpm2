@@ -8,7 +8,6 @@ import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  CONTACT,
   TELEGRAM_CAPTION_LIMIT,
   buildAnnouncementCaption,
   buildGeneralText,
@@ -19,7 +18,10 @@ import {
   escapeHtml,
   formatMoney,
   isMarketingNotice,
-  telegramContactButtons,
+  buildPrefilledMessage,
+  telegramAnnouncementButtons,
+  telegramSharePrefilledLink,
+  whatsappPrefilledLink,
   type ProductAnnouncement,
 } from "../src/lib/store/announcement-format.ts";
 import { resolveAnnouncementImage } from "../src/lib/store/announcements.ts";
@@ -187,11 +189,54 @@ describe("product announcement layout", () => {
     assert.equal(drop.title, "Price drop: Example Product");
   });
 
-  it("the Telegram buttons open the owner's DM and the WhatsApp chat", () => {
-    const { inline_keyboard } = telegramContactButtons();
+  it("the Telegram buttons both carry the prefilled message", () => {
+    const message = buildPrefilledMessage(product);
+    const { inline_keyboard } = telegramAnnouncementButtons(message);
     const urls = inline_keyboard.flat().map((b) => b.url);
-    assert.ok(urls.includes(`tg://user?id=${CONTACT.telegramUserId}`));
-    assert.ok(urls.includes("https://wa.me/27840820712"));
+    assert.equal(urls.length, 2);
+    assert.ok(urls.includes(telegramSharePrefilledLink(message)));
+    assert.ok(urls.includes(whatsappPrefilledLink(message)));
+    assert.ok(!urls.some((u) => u.startsWith("tg://user")), "no plain DM button any more");
+  });
+
+  it("the prefilled message names the product and the price the customer pays now", () => {
+    assert.equal(buildPrefilledMessage(product), "Hi, I'm interested in buying the Example Product for R 200.00.");
+    assert.equal(buildPrefilledMessage({ ...product, discountPercent: 0, isSale: false }), "Hi, I'm interested in buying the Example Product for R 250.00.");
+  });
+
+  it("the WhatsApp link encodes the message so spaces, & and emoji survive", () => {
+    const message = "Hi, I'm interested in buying the Mk & GT 🔥 for R 200.00.";
+    const link = whatsappPrefilledLink(message);
+    assert.ok(link.startsWith("https://wa.me/27840820712?text="));
+    const decoded = new URL(link).searchParams.get("text");
+    assert.equal(decoded, message);
+  });
+
+  it("the Telegram share link carries the same message", () => {
+    const message = "Hi, I'm interested in buying the X for R 1.00.";
+    assert.equal(new URL(telegramSharePrefilledLink(message)).searchParams.get("text"), message);
+  });
+
+  it("long or messy names are cleaned before they reach the message", () => {
+    const messy = { ...product, name: "  Line one\n  *Bold* ~x~   " + "Z".repeat(300) };
+    const message = buildPrefilledMessage(messy);
+    assert.ok(!message.includes("\n"));
+    assert.ok(!message.includes("*") && !message.includes("~"));
+    assert.ok(message.length < 200, `message is ${message.length} chars`);
+  });
+
+  it("the WhatsApp channel post shows the number and the prefilled link", () => {
+    const text = buildProductWhatsAppText(product);
+    assert.ok(text.includes("💬 DM me on WhatsApp: 084 082 0712"));
+    assert.ok(text.includes(whatsappPrefilledLink(buildPrefilledMessage(product))));
+  });
+
+  it("a promotion uses the promotion heading and type", () => {
+    const promo = deriveProductAnnouncement({ ...product, kind: "promotion" });
+    assert.equal(promo.type, "promotion");
+    assert.ok(promo.caption.startsWith("<b>VANTA GARAGE — NEW PROMOTION</b>"));
+    assert.equal(promo.title, "New promotion: Example Product");
+    assert.equal(promo.buttons.inline_keyboard.length, 2);
   });
 
   it("the derived announcement carries the caption, the post and the buttons together", () => {

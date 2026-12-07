@@ -91,7 +91,11 @@ export async function renderScreen(
   }
 
   if (view === "home") {
-    return { text: homeText(origin), keyboard: mainMenuKeyboard(origin) };
+    return {
+      text: homeText(origin),
+      keyboard: mainMenuKeyboard(origin),
+      photoUrl: coverUrl(origin, TELEGRAM_COVERS.welcome),
+    };
   }
   if (view === "help") {
     return { text: helpText(), keyboard: plainBackKeyboard() };

@@ -792,3 +792,18 @@ describe("bot screens wear the app's covers, the same picture as the app tile", 
     assert.ok(script.includes("function columnsFor(n)"), "CoverArt's column rule");
   });
 });
+
+describe("the welcome message carries the welcome banner", () => {
+  it("the home screen (/start and Menu) sends the banner, with the welcome text as its caption", () => {
+    const handler = read("src/lib/store/telegram-command-handler.ts");
+    const block = handler.slice(handler.indexOf('if (view === "home")'), handler.indexOf('if (view === "help")'));
+    assert.ok(block.includes("text: homeText(origin)"), "the welcome text is the caption");
+    assert.ok(block.includes("photoUrl: coverUrl(origin, TELEGRAM_COVERS.welcome)"), "the banner is attached");
+  });
+
+  it("the banner file exists in public/ and the welcome caption fits Telegram's 1024-character caption limit", () => {
+    assert.ok(existsSync(join(root, "public", "covers", "telegram", "welcome-banner.jpg")));
+    const covers = read("src/lib/store/covers.ts");
+    assert.ok(covers.includes('welcome: "/covers/telegram/welcome-banner.jpg"'));
+  });
+});

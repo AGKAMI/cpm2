@@ -193,6 +193,33 @@ export async function getOrder(id: string): Promise<Order | null> {
   return rowToOrder(result.rows[0]);
 }
 
+/**
+ * An unpaid Telegram Stars order that a repeat tap can reuse: same customer,
+ * product, quantity and price, still awaiting payment, and inside its
+ * reservation window. Its stock is already reserved, so reusing it reserves
+ * nothing new and leaves no extra unpaid order behind.
+ */
+export async function findReusableStarsOrder(input: {
+  customerId: number;
+  productId: number;
+  quantity: number;
+  amountCents: number;
+}): Promise<Order | null> {
+  const db = await getStoreDb();
+  const result = await db.execute({
+    sql: `SELECT * FROM vanta_orders
+          WHERE customer_id = ? AND product_id = ? AND quantity = ?
+            AND amount_cents = ? AND payment_method = 'stars'
+            AND payment_state = 'pending'
+            AND order_state NOT IN ('cancelled', 'refunded')
+            AND reserved_until > ?
+          ORDER BY created_at DESC LIMIT 1`,
+    args: [input.customerId, input.productId, input.quantity, input.amountCents, nowIso()],
+  });
+  if (result.rows.length === 0) return null;
+  return rowToOrder(result.rows[0]);
+}
+
 export async function getOrderByIdempotencyKey(key: string): Promise<Order | null> {
   const db = await getStoreDb();
   const result = await db.execute({

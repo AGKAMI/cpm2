@@ -17,10 +17,8 @@ import {
 } from "@/lib/store/customers";
 import { confirmPayment, createOrder, expireReservation } from "@/lib/store/checkout";
 import { creditWallet, debitWallet } from "@/lib/store/wallet";
-import { getProduct, productPromotionMap } from "@/lib/store/products";
-import { buildPayFastCheckoutUrl, isPayFastConfigured } from "@/lib/store/payfast";
-import { createStarsInvoiceLink, starsForCents } from "@/lib/store/stars";
-import { effectiveUnitPriceCents } from "@/lib/store/pricing";
+import { buildPayFastCheckoutUrl } from "@/lib/store/payfast";
+import { startCheckoutOrder } from "@/lib/store/checkout-start";
 import { siteUrl } from "@/lib/site";
 import type { Customer } from "@/lib/store-types";
 
@@ -84,66 +82,22 @@ export async function POST(request: Request) {
       body.paymentMethod,
     );
 
-    const product = await getProduct(body.productId);
-    if (!product) {
-      throw new ApiError(404, "product_not_found", "That vehicle isn't in the catalogue.");
-    }
-    if (!product.isPublished) {
-      throw new ApiError(400, "product_unpublished", "That vehicle isn't available for purchase.");
-    }
-    // PayFast settles in ZAR, Telegram Stars price from a ZAR-per-star rate,
-    // and the wallet holds ZAR cents. Letting a USD/GBP product through one
-    // of those gateways would charge its ZAR-denominated amount while
-    // labelling the order in the foreign currency. EFT is a manual transfer
-    // the reviewer verifies, so it may settle in the buyer's currency.
-    if (
-      body.paymentMethod !== "eft" &&
-      (product.currency || "ZAR").toUpperCase() !== "ZAR"
-    ) {
-      throw new ApiError(
-        400,
-        "UNSUPPORTED_GATEWAY_CURRENCY",
-        "Card, Stars and wallet payments are available in ZAR only. Choose EFT for this item.",
-      );
-    }
-
-    // Refuse before the order exists: without PayFast credentials there is no
-    // payment URL, and the buyer would land on an unpaid order with no way to pay.
-    if (body.paymentMethod === "payfast" && !isPayFastConfigured()) {
-      throw new ApiError(503, "payfast_unconfigured", "Card payments are not available right now.");
-    }
-
-    // Charge the price the storefront advertised: product sale first, then a
-    // live product promotion attached to this product. Display and checkout
-    // share effectiveUnitPriceCents so the buyer is never charged more than
-    // the price they were shown.
-    const promos = await productPromotionMap(product.game);
-    const unitCents = effectiveUnitPriceCents(product, promos.get(product.id));
-    const amountCents = unitCents * body.quantity;
-
-    const result = await createOrder({
-      customerId: customer.id,
+    // Product checks, price, order and (for Stars) the invoice: shared with the
+    // Telegram bot, so both charge the same amount.
+    const started = await startCheckoutOrder({
+      customer,
       productId: body.productId,
       quantity: body.quantity,
-      amountCents,
-      // Gateway methods settle in the product's base currency (gated to ZAR
-      // above): createOrder only re-prices when the target currency differs,
-      // and the wallet/PayFast/Stars amounts must match the debit/charge
-      // exactly. EFT may settle in the buyer's currency pref — createOrder
-      // resolves a configured per-currency price when one exists.
-      currency: body.paymentMethod === "eft" ? customer.currencyPref || product.currency : product.currency,
       paymentMethod: body.paymentMethod,
       playerId: normalizedPlayerId,
       inGameName: body.inGameName.trim(),
-      // Namespace the client key with the RESOLVED customer. A raw client key
-      // (e.g. "checkout_12_<timestamp>") is guessable/replayable; without the
-      // namespace, replaying someone else's key returned their order — plus a
-      // signed capability for it — from the idempotency early-exit.
-      idempotencyKey: `customer_${customer.id}:${body.idempotencyKey}`,
+      idempotencyKey: body.idempotencyKey,
     });
+    const product = started.product;
+    const result = started.result;
+    const starsInvoiceUrl = started.starsInvoiceUrl;
 
     let payfastUrl: string | null = null;
-    let starsInvoiceUrl: string | null = null;
     const origin = siteUrl();
     if (body.paymentMethod === "payfast") {
       // Use the FINAL order amount — createOrder() may replace the base price
@@ -159,16 +113,6 @@ export async function POST(request: Request) {
       if (pf.configured) {
         payfastUrl = pf.url;
       }
-    }
-
-    // Telegram Stars — native invoice the mini app opens with openInvoice().
-    if (body.paymentMethod === "stars") {
-      starsInvoiceUrl = await createStarsInvoiceLink({
-        title: `VANTA GARAGE — ${product.name}`.slice(0, 32),
-        description: `In-game delivery to ${body.inGameName.trim()} (${normalizedPlayerId})`.slice(0, 255),
-        payload: String(result.order.id),
-        starAmount: starsForCents(result.order.amountCents),
-      });
     }
 
     // ---- Wallet: pay with in-app credits -----------------------------------

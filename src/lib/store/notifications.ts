@@ -359,11 +359,16 @@ export async function notifyCustomer(
   // can open or confirm their order straight from the notification.
   const message = formatMessage(event, { ...order, productName });
   const showConfirm = !!order.id && (deliveryState === "scheduled" || deliveryState === "in_progress");
+  // This DM is a private chat, so "View Order" opens the Mini App and the
+  // customer stays in Telegram. Telegram rejects non-https buttons, so the
+  // button is left out when the site URL is not https (local development).
+  const orderUrl = `${SITE_ORIGIN}/store/orders/${order.id}`;
+  const viewOrder = orderUrl.startsWith("https://") ? [{ text: "View Order", web_app: { url: orderUrl } }] : [];
   const replyMarkup =
     order.id
       ? {
           inline_keyboard: [
-            [{ text: "View Order", url: `${SITE_ORIGIN}/store/orders/${order.id}` }],
+            ...(viewOrder.length ? [viewOrder] : []),
             ...(showConfirm ? [[{ text: "Confirm Delivery", callback_data: `tg_delivery_confirm_${order.id}` }]] : []),
           ],
         }

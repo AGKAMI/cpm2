@@ -108,8 +108,12 @@ export function CheckoutClient({ productId }: { productId: number }) {
   useEffect(() => {
     if (!product || qtyFromUrlApplied.current || typeof window === "undefined") return;
     qtyFromUrlApplied.current = true;
-    const raw = new URLSearchParams(window.location.search).get("qty");
+    const params = new URLSearchParams(window.location.search);
+    const raw = params.get("qty");
     setQuantity(clampQuantity(raw ?? 1, product.stockQuantity));
+    // ?pay=eft or ?pay=payfast from the Telegram product card: open on that method.
+    const pay = params.get("pay");
+    if (pay === "eft" || pay === "payfast") setPaymentMethod(pay);
   }, [product]);
 
   // Prefill the buyer's CPM2 ID / in-game name from their profile so they

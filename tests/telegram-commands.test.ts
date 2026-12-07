@@ -29,7 +29,12 @@ import {
   ACCOUNT_VIEWS,
   privateOnlyText,
   genericErrorText,
-  shopKeyboard,
+  productPageKeyboard,
+  categoriesKeyboard,
+  gamesKeyboard,
+  parseGamePress,
+  parseCategoryPress,
+  parseStarsPress,
   shopText,
   storeLinks,
   walletText,
@@ -97,14 +102,22 @@ describe("keyboards", () => {
   it("every callback button sends data the bot accepts and that fits Telegram's 64-byte limit", () => {
     const keyboards: Keyboard[] = [
       mainMenuKeyboard(ORIGIN),
-      shopKeyboard([{ id: 1, name: "A" }], ORIGIN),
+      productPageKeyboard("cpm2", 0, 1, 1, [{ id: 1, name: "A" }]),
+      gamesKeyboard(ORIGIN),
+      categoriesKeyboard("cpm2", [{ id: 4, name: "Coupes" }], ORIGIN),
       notificationsKeyboard(true),
       notificationsKeyboard(false),
     ];
     for (const kb of keyboards) {
       for (const data of callbacks(kb)) {
         assert.ok(Buffer.byteLength(data, "utf8") <= 64, `callback too long: ${data}`);
-        assert.ok(parseMenuPress(data) || parseProductPress(data), `the bot does not accept its own button: ${data}`);
+        const accepted =
+          parseMenuPress(data) ||
+          parseProductPress(data) ||
+          parseGamePress(data) ||
+          parseCategoryPress(data) ||
+          parseStarsPress(data);
+        assert.ok(accepted, `the bot does not accept its own button: ${data}`);
       }
     }
   });
@@ -118,7 +131,7 @@ describe("keyboards", () => {
   });
 
   it("each sub-screen ends with a Menu button", () => {
-    for (const kb of [shopKeyboard([], ORIGIN), notificationsKeyboard(true), notificationsKeyboard(false)]) {
+    for (const kb of [productPageKeyboard("cpm2", 0, 1, 1, []), categoriesKeyboard("cpm2", [], ORIGIN), notificationsKeyboard(true), notificationsKeyboard(false)]) {
       assert.ok(callbacks(kb).includes("m:home"), "missing ⬅ Menu");
     }
   });
@@ -128,15 +141,13 @@ describe("keyboards", () => {
     assert.ok(callbacks(notificationsKeyboard(false)).includes("m:notif:on"));
   });
 
-  it("the shop opens each product as a card in the chat, with a browse button", () => {
-    const kb = shopKeyboard([{ id: 7, name: "Golf GTI" }, { id: 9, name: "Polo" }], ORIGIN);
+  it("a category page opens each product as a card in the chat", () => {
+    const kb = productPageKeyboard("cpm2", 4, 1, 1, [{ id: 7, name: "Golf GTI" }, { id: 9, name: "Polo" }]);
     assert.deepEqual(callbacks(kb).filter((d) => d.startsWith("p:")), ["p:7:1", "p:9:1"]);
-    const miniApps = allButtons(kb).flatMap((b) => ("web_app" in b ? [b.web_app.url] : []));
-    assert.ok(miniApps.includes("https://shop.example/store"));
   });
 
   it("long product names are shortened on their buttons", () => {
-    const kb = shopKeyboard([{ id: 1, name: "X".repeat(200) }], ORIGIN);
+    const kb = productPageKeyboard("cpm2", 0, 1, 1, [{ id: 1, name: "X".repeat(200) }]);
     const first = allButtons(kb)[0];
     assert.ok(first.text.length <= 40, `button text too long: ${first.text.length}`);
     assert.ok(first.text.endsWith("…"));
@@ -259,7 +270,7 @@ describe("webhook wiring", () => {
     const route = read("src/app/api/telegram/webhook/route.ts");
     assert.ok(route.includes("await showScreen(token, chatId, callbackMessage, screen, isPrivate)"));
     assert.ok(route.includes("if (messageId !== undefined && sameKind && (await editScreen(token, chatId, messageId, screen, privateChat))) return;"));
-    assert.ok(route.includes('if (data && (data.startsWith("m:") || data.startsWith("p:")))'));
+    assert.ok(route.includes("if (data && /^(m|p|g|c|s):/.test(data))"));
   });
 
   it("the old yes/no/confirm buttons still reach their own handlers", () => {
@@ -378,17 +389,23 @@ describe("product card", () => {
     assert.deepEqual(top.map((b) => ("callback_data" in b ? b.callback_data : "")), ["p:5:9", "p:5:10", "p:5:10"]);
   });
 
-  it("Buy opens checkout in the Mini App with the chosen quantity", () => {
+  it("EFT and PayFast open the checkout page in the Mini App, on that product, with that quantity and method", () => {
     const kb = productCardKeyboard(5, 3, 10, ORIGIN, true);
-    const buy = allButtons(kb).find((b) => "web_app" in b);
-    assert.ok(buy && "web_app" in buy);
-    assert.equal(buy.web_app.url, "https://shop.example/store/checkout/5?qty=3");
-    assert.ok(buy.text.includes("3"), "the button names the quantity");
+    const miniApps = allButtons(kb).flatMap((b) => ("web_app" in b ? [b.web_app.url] : []));
+    assert.ok(miniApps.includes("https://shop.example/store/checkout/5?qty=3&pay=eft"));
+    assert.ok(miniApps.includes("https://shop.example/store/checkout/5?qty=3&pay=payfast"));
+  });
+
+  it("the Stars button pays in the chat for the chosen quantity, and names it", () => {
+    const kb = productCardKeyboard(5, 3, 10, ORIGIN, true);
+    const stars = allButtons(kb).find((b) => "callback_data" in b && b.callback_data === "s:5:3");
+    assert.ok(stars, "a Stars pay button for this product and quantity");
+    assert.ok(stars && stars.text.includes("3"), "the button names the quantity");
   });
 
   it("an out-of-stock card has no stepper and no buy button", () => {
     const kb = productCardKeyboard(5, 1, 10, ORIGIN, false);
-    assert.ok(!allButtons(kb).some((b) => b.text.startsWith("🛒")), "no buy button");
+    assert.ok(!allButtons(kb).some((b) => b.text.includes("Stars") || b.text.includes("EFT") || b.text.includes("PayFast")), "no pay buttons");
     assert.ok(!callbacks(kb).some((d) => d.startsWith("p:5:")), "no stepper");
     assert.ok(callbacks(kb).includes("m:shop"), "still a way back to the shop");
   });
@@ -490,8 +507,8 @@ describe("checkout buys the chosen quantity", () => {
   });
 
   it("the server prices and reserves stock by the quantity it receives", () => {
-    const route = read("src/app/api/store/checkout/route.ts");
-    assert.ok(route.includes("const amountCents = unitCents * body.quantity;"));
+    const start = read("src/lib/store/checkout-start.ts");
+    assert.ok(start.includes("const amountCents = unitCents * input.quantity;"));
     const lib = read("src/lib/store/checkout.ts");
     assert.ok(lib.includes("reserveStock(input.productId, input.quantity)"));
     assert.ok(lib.includes("amountCents = row.priceCents * input.quantity;"));
@@ -531,7 +548,9 @@ describe("product card wiring in the webhook", () => {
 describe("store buttons open the Mini App, not the website", () => {
   const ALL_STORE_SCREENS = [
     mainMenuKeyboard(ORIGIN),
-    shopKeyboard([{ id: 3, name: "Golf" }], ORIGIN),
+    productPageKeyboard("cpm2", 0, 1, 1, [{ id: 3, name: "Golf" }]),
+    gamesKeyboard(ORIGIN),
+    categoriesKeyboard("cpm2", [{ id: 4, name: "Coupes" }], ORIGIN),
     accountKeyboard("📦 All orders", "https://shop.example/store/orders"),
     productCardKeyboard(3, 2, 10, ORIGIN, true),
     productCardKeyboard(3, 2, 10, ORIGIN, false),
@@ -554,7 +573,7 @@ describe("store buttons open the Mini App, not the website", () => {
   it("the product card's buy and store buttons open the Mini App", () => {
     const kb = productCardKeyboard(3, 2, 10, ORIGIN, true);
     const miniApps = allButtons(kb).flatMap((b) => ("web_app" in b ? [b.web_app.url] : []));
-    assert.ok(miniApps.includes("https://shop.example/store/checkout/3?qty=2"));
+    assert.ok(miniApps.includes("https://shop.example/store/checkout/3?qty=2&pay=eft"));
     assert.ok(miniApps.includes("https://shop.example/store/products/3"));
   });
 
@@ -575,5 +594,155 @@ describe("store buttons open the Mini App, not the website", () => {
     assert.ok(route.includes("await sendScreen(token, textMessage.chat.id, screen, isPrivate);"));
     assert.ok(route.includes("await showScreen(token, chatId, callbackMessage, screen, isPrivate);"));
     assert.ok(route.includes("sanitizeKeyboard(screen.keyboard, privateChat)"));
+  });
+});
+
+describe("shop navigation: games, categories, pages (like the app's home)", () => {
+  it("parses game, category and Stars presses, and rejects anything else", () => {
+    assert.equal(parseGamePress("g:cpm2"), "cpm2");
+    assert.equal(parseGamePress("g:cpm9"), null);
+    assert.deepEqual(parseCategoryPress("c:cpm2:4:2"), { game: "cpm2", categoryId: 4, page: 2 });
+    assert.deepEqual(parseCategoryPress("c:cpm1:0:1"), { game: "cpm1", categoryId: 0, page: 1 });
+    assert.equal(parseCategoryPress("c:cpm2:4:0"), null);
+    assert.equal(parseCategoryPress("c:xyz:4:1"), null);
+    assert.deepEqual(parseStarsPress("s:5:2"), { productId: 5, quantity: 2 });
+    assert.equal(parseStarsPress("s:5:0"), null);
+    assert.equal(parseStarsPress("p:5:2"), null);
+  });
+
+  it("the first screen offers CPM 2 and CPM 1, the store, and a way back", () => {
+    const cbs = callbacks(gamesKeyboard(ORIGIN));
+    assert.ok(cbs.includes("g:cpm2") && cbs.includes("g:cpm1"));
+    assert.ok(cbs.includes("m:home"));
+  });
+
+  it("a game's categories are two per row, with 'all' and the store link", () => {
+    const kb = categoriesKeyboard(
+      "cpm2",
+      [{ id: 1, name: "A" }, { id: 2, name: "B" }, { id: 3, name: "C" }],
+      ORIGIN,
+    );
+    assert.equal(kb[0].length, 2);
+    assert.equal(kb[1].length, 1);
+    assert.ok(callbacks(kb).includes("c:cpm2:1:1") && callbacks(kb).includes("c:cpm2:0:1"));
+    const store = allButtons(kb).find((b) => "web_app" in b && b.web_app.url.endsWith("/store/cpm2"));
+    assert.ok(store, "the game's store page opens in the Mini App");
+  });
+
+  it("product pages step back and forth, and never go past the first or last page", () => {
+    const first = productPageKeyboard("cpm2", 4, 1, 3, [{ id: 1, name: "A" }]);
+    assert.ok(!callbacks(first).some((d) => d.startsWith("c:cpm2:4:0")), "no previous on page 1");
+    assert.ok(callbacks(first).includes("c:cpm2:4:2"), "next on page 1");
+    const last = productPageKeyboard("cpm2", 4, 3, 3, [{ id: 1, name: "A" }]);
+    assert.ok(callbacks(last).includes("c:cpm2:4:2"), "previous on the last page");
+    assert.ok(!callbacks(last).includes("c:cpm2:4:4"), "no next past the last page");
+  });
+
+  it("the Stars payment is only offered for products in stock", () => {
+    const kb = productCardKeyboard(5, 1, 10, ORIGIN, true);
+    assert.ok(callbacks(kb).includes("s:5:1"));
+  });
+});
+
+describe("checkout is shared by the web and the bot", () => {
+  it("the checkout route calls the shared start, and no longer builds the Stars invoice itself", () => {
+    const route = read("src/app/api/store/checkout/route.ts");
+    assert.ok(route.includes("await startCheckoutOrder({"), "the route uses the shared start");
+    assert.ok(!route.includes("createStarsInvoiceLink({"), "the Stars invoice is built in the shared module");
+  });
+
+  it("the shared start keeps the checks in the same order: product, publish, currency, PayFast, price, order", () => {
+    const start = read("src/lib/store/checkout-start.ts");
+    const at = (needle: string) => start.indexOf(needle);
+    assert.ok(at("in the catalogue") > 0);
+    assert.ok(at("available for purchase") > at("in the catalogue"));
+    assert.ok(at("UNSUPPORTED_GATEWAY_CURRENCY") > at("available for purchase"));
+    assert.ok(at("payfast_unconfigured") > at("UNSUPPORTED_GATEWAY_CURRENCY"));
+    assert.ok(at("effectiveUnitPriceCents(product") > at("payfast_unconfigured"));
+    assert.ok(at("await createOrder({") > at("effectiveUnitPriceCents(product"));
+    assert.ok(at("createStarsInvoiceLink({") > at("await createOrder({"));
+  });
+
+  it("the order's client key is namespaced by the customer", () => {
+    const start = read("src/lib/store/checkout-start.ts");
+    assert.ok(start.includes("idempotencyKey: `customer_${customer.id}:${input.idempotencyKey}`"));
+  });
+
+  it("the bot's Stars payment uses a fresh key per tap, and only in a private chat", () => {
+    const handler = read("src/lib/store/telegram-command-handler.ts");
+    const fn = handler.slice(handler.indexOf("export async function startStarsPayment"));
+    assert.ok(fn.includes("idempotencyKey: randomUUID()"));
+    assert.ok(fn.indexOf("if (!isPrivate)") < fn.indexOf("startCheckoutOrder({"));
+    assert.ok(fn.indexOf("if (!linked)") < fn.indexOf("startCheckoutOrder({"));
+    assert.ok(fn.indexOf("!customer.playerId") < fn.indexOf("startCheckoutOrder({"));
+  });
+
+  it("the Stars button's link is the Telegram invoice link, and it is a Pay button", () => {
+    const handler = read("src/lib/store/telegram-command-handler.ts");
+    assert.ok(handler.includes("url: invoice"));
+    assert.ok(handler.includes("`⭐ Pay ${stars} Stars`"));
+  });
+
+  it("the checkout page opens on the method the card asked for (?pay=eft or ?pay=payfast)", () => {
+    const page = read("src/components/CheckoutClient.tsx");
+    assert.ok(page.includes('params.get("pay")'));
+    assert.ok(page.includes('if (pay === "eft" || pay === "payfast") setPaymentMethod(pay);'));
+  });
+
+  it("the webhook sends the Stars Pay screen as a new message, so the card stays in the chat", () => {
+    const route = read("src/app/api/telegram/webhook/route.ts");
+    const block = route.slice(route.indexOf("if (starsPress) {"), route.indexOf("if (productPress) {"));
+    assert.ok(block.includes("await sendScreen(token, chatId, screen, isPrivate);"));
+    assert.ok(!block.includes("showScreen("), "the card is not replaced");
+  });
+});
+
+describe("no bot message sends the customer to the website", () => {
+  it("the order DM's View Order button is a Mini App button, not a website link", () => {
+    const src = read("src/lib/store/notifications.ts");
+    assert.ok(src.includes('{ text: "View Order", web_app: { url: orderUrl } }'));
+    assert.ok(!/url: `\$\{SITE_ORIGIN\}/.test(src), "no website link on the order DM");
+  });
+
+  it("the order DM drops View Order when the site URL is not https, so Telegram does not reject the message", () => {
+    const src = read("src/lib/store/notifications.ts");
+    assert.ok(src.includes('orderUrl.startsWith("https://")'));
+  });
+
+  it("the bot's only plain url buttons are the group fallback and the Stars pay link", () => {
+    const sources = [
+      read("src/lib/store/telegram-commands.ts"),
+      read("src/lib/store/telegram-command-handler.ts"),
+      read("src/app/api/telegram/webhook/route.ts"),
+    ];
+    const plain = sources.flatMap((text) => text.split("\n").filter((line) => /\burl: /.test(line) && !/: string/.test(line)));
+    assert.equal(plain.length, 2, `unexpected plain url buttons:\n${plain.join("\n")}`);
+    assert.ok(plain.some((l) => l.includes("url: b.web_app.url")), "group fallback only");
+    assert.ok(plain.some((l) => l.includes("url: invoice")), "Stars pay link only");
+  });
+});
+
+describe("a repeat Stars tap reuses the unpaid order", () => {
+  it("looks for an unpaid Stars order for the same customer, product, quantity and price, inside its reservation", () => {
+    const db = read("src/lib/store/checkout.ts");
+    const fn = db.slice(db.indexOf("export async function findReusableStarsOrder"));
+    const body = fn.slice(0, fn.indexOf("\n}\n"));
+    for (const needle of ["customer_id = ?", "product_id = ?", "quantity = ?", "amount_cents = ?", "payment_method = 'stars'", "payment_state = 'pending'", "order_state NOT IN ('cancelled', 'refunded')", "reserved_until > ?"]) {
+      assert.ok(body.includes(needle), `the lookup checks: ${needle}`);
+    }
+  });
+
+  it("the shared start reuses it for Stars only, and creates a new order otherwise", () => {
+    const start = read("src/lib/store/checkout-start.ts");
+    assert.ok(start.includes('paymentMethod === "stars"\n      ? await findReusableStarsOrder('));
+    assert.ok(start.includes("reusable\n    ? { order: reusable"));
+    assert.ok(start.indexOf("findReusableStarsOrder(") < start.indexOf("createOrder({"));
+  });
+
+  it("a reused order gets a fresh invoice link, and no new stock is reserved for it", () => {
+    const start = read("src/lib/store/checkout-start.ts");
+    const reuse = start.slice(start.indexOf("reusable\n    ?"), start.indexOf("// Telegram Stars"));
+    assert.ok(!reuse.includes("reserveStock"), "reuse reserves nothing");
+    assert.ok(start.includes("payload: String(result.order.id)"), "the invoice points at the order that was returned");
   });
 });

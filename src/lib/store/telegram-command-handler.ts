@@ -7,7 +7,12 @@ import { getStoreDb } from "@/lib/store-db";
 import { getCustomerByPlatformIdentity } from "@/lib/store/customers";
 import { listOrders } from "@/lib/store/checkout";
 import { getWalletBalance } from "@/lib/store/wallet";
-import { getProduct, listProducts, enrichProductsWithCovers } from "@/lib/store/products";
+import { randomUUID } from "node:crypto";
+import { ApiError } from "@/lib/api";
+import { getProduct, listCategories, listProducts, enrichProductsWithCovers } from "@/lib/store/products";
+import { startCheckoutOrder } from "@/lib/store/checkout-start";
+import { starsForCents } from "@/lib/store/stars";
+import { escapeHtml, formatMoney } from "@/lib/store/announcement-format";
 import { clampQuantity, maxQuantity } from "@/lib/store/quantity";
 import {
   accountKeyboard,
@@ -24,8 +29,15 @@ import {
   productCardKeyboard,
   productCardText,
   productUnavailableText,
+  genericErrorText,
+  truncate,
+  categoriesText,
+  gamesText,
   plainBackKeyboard,
-  shopKeyboard,
+  BACK_ROW,
+  categoriesKeyboard,
+  gamesKeyboard,
+  productPageKeyboard,
   shopText,
   storeLinks,
   supportText,
@@ -39,8 +51,19 @@ import {
 /** A screen ready to send: HTML text plus its buttons, and a photo for product cards. */
 export type BotScreen = { text: string; keyboard: Keyboard; photoUrl?: string | null };
 
-/** How many products the in-chat shop lists. Each is a button to its store page. */
-const SHOP_LIMIT = 6;
+/** Products per page in the chat shop. */
+const PAGE_SIZE = 6;
+
+/** The price a customer pays per unit: product sale first, then a live promotion. */
+function unitPriceOf(p: { basePriceCents?: number; discountPercent?: number; promoPriceCents?: number | null }): {
+  priceCents: number;
+  onSale: boolean;
+} {
+  const base = p.basePriceCents ?? 0;
+  const discount = p.discountPercent ?? 0;
+  const afterDiscount = discount > 0 ? Math.round((base * (100 - discount)) / 100) : base;
+  return { priceCents: p.promoPriceCents ?? afterDiscount, onSale: discount > 0 || p.promoPriceCents != null };
+}
 
 /** The customer linked to this Telegram account, or null. */
 async function linkedCustomerId(telegramUserId: string): Promise<number | null> {
@@ -78,21 +101,7 @@ export async function renderScreen(
     };
   }
   if (view === "shop") {
-    const products = await listProducts({ onlyPublished: true, game: "cpm2" });
-    const enriched = await enrichProductsWithCovers(products.slice(0, SHOP_LIMIT), origin);
-    const items: ShopItem[] = enriched.map((p) => {
-      const base = p.basePriceCents ?? 0;
-      const discount = p.discountPercent ?? 0;
-      const afterDiscount = discount > 0 ? Math.round((base * (100 - discount)) / 100) : base;
-      const priceCents = p.promoPriceCents ?? afterDiscount;
-      return {
-        id: p.id,
-        name: p.name,
-        priceCents,
-        onSale: discount > 0 || p.promo != null,
-      };
-    });
-    return { text: shopText(items), keyboard: shopKeyboard(items, origin) };
+    return { text: gamesText(), keyboard: gamesKeyboard(origin) };
   }
 
   // Account screens: orders, wallet, notifications.
@@ -143,6 +152,106 @@ export async function renderScreen(
     text: notificationsText(enabled, unread, items),
     keyboard: notificationsKeyboard(enabled),
   };
+}
+
+/** A game's categories, like the app's home page for that game. */
+export async function renderCategories(game: "cpm1" | "cpm2", origin: string): Promise<BotScreen> {
+  const categories = await listCategories(game);
+  return {
+    text: categoriesText(game, categories.length > 0),
+    keyboard: categoriesKeyboard(game, categories.map((c) => ({ id: c.id, name: c.name })), origin),
+  };
+}
+
+/** One page of a category's products (categoryId 0 = every product in the game). */
+export async function renderCategoryProducts(
+  game: "cpm1" | "cpm2",
+  categoryId: number,
+  page: number,
+  origin: string,
+): Promise<BotScreen> {
+  const all = await listProducts({ onlyPublished: true, game });
+  const matching = categoryId === 0 ? all : all.filter((p) => p.categoryId === categoryId);
+  if (matching.length === 0) {
+    return {
+      text: `<b>${game.toUpperCase()}</b>\n\nNothing is listed here yet.`,
+      keyboard: productPageKeyboard(game, categoryId, 1, 1, []),
+    };
+  }
+  const pageCount = Math.max(1, Math.ceil(matching.length / PAGE_SIZE));
+  const current = Math.min(Math.max(1, page), pageCount);
+  const slice = matching.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
+  const enriched = await enrichProductsWithCovers(slice, origin);
+  const items: ShopItem[] = enriched.map((p) => ({ id: p.id, name: p.name, ...unitPriceOf(p) }));
+  const pageLine = pageCount > 1 ? `\n\nPage ${current} of ${pageCount}` : "";
+  return {
+    text: shopText(items) + pageLine,
+    keyboard: productPageKeyboard(
+      game,
+      categoryId,
+      current,
+      pageCount,
+      items.map((i) => ({ id: i.id, name: i.name })),
+    ),
+  };
+}
+
+/**
+ * Buy with Telegram Stars in the chat: creates the order (the same checks and
+ * price as the web checkout), then gives a Pay button that opens Telegram's
+ * payment sheet. Private chats only, since it shows an order.
+ */
+export async function startStarsPayment(
+  telegramUserId: string,
+  productId: number,
+  quantity: number,
+  origin: string,
+  isPrivate: boolean,
+): Promise<BotScreen> {
+  const back = plainBackKeyboard();
+  if (!isPrivate) {
+    return { text: `To pay, message me privately. Orders are only shown in a private chat.`, keyboard: back };
+  }
+  const linked = telegramUserId ? await getCustomerByPlatformIdentity("telegram", telegramUserId) : null;
+  if (!linked) return { text: notLinkedText(origin), keyboard: notLinkedButton(origin) };
+  const customer = linked.customer;
+  if (!customer.playerId?.trim() || !customer.inGameName?.trim()) {
+    return {
+      text: `Before you pay, add your CPM2 Player ID and in-game name in your profile. Then tap Pay again.`,
+      keyboard: accountKeyboard("👤 Open my profile", storeLinks(origin).profile),
+    };
+  }
+  const product = await getProduct(productId);
+  if (!product) return { text: productUnavailableText(), keyboard: back };
+  const qty = clampQuantity(quantity, product.stockQuantity);
+  try {
+    const started = await startCheckoutOrder({
+      customer,
+      productId,
+      quantity: qty,
+      paymentMethod: "stars",
+      playerId: customer.playerId.trim().toUpperCase(),
+      inGameName: customer.inGameName.trim(),
+      // A fresh key per tap: each tap is its own order, so a repeat tap cannot pay a paid order again.
+      idempotencyKey: randomUUID(),
+    });
+    const order = started.result.order;
+    const stars = starsForCents(order.amountCents);
+    const invoice = started.starsInvoiceUrl;
+    if (!invoice) return { text: genericErrorText(), keyboard: back };
+    return {
+      text:
+        `<b>Pay with Telegram Stars</b>\n\n` +
+        `${escapeHtml(truncate(product.name, 60))} × ${qty}\n` +
+        `Total: ${escapeHtml(formatMoney(order.amountCents, "ZAR"))} (≈ ${stars} ⭐)\n\n` +
+        `Tap Pay to finish. Order <code>${escapeHtml(String(order.id))}</code> will be delivered to ${escapeHtml(customer.inGameName)}.`,
+      keyboard: [[{ text: `⭐ Pay ${stars} Stars`, url: invoice }], BACK_ROW],
+    };
+  } catch (err) {
+    // Stock, product or currency problems come with a message written for the customer.
+    if (err instanceof ApiError) return { text: escapeHtml(err.message), keyboard: back };
+    throw err;
+  }
 }
 
 /**

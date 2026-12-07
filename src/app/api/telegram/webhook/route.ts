@@ -25,14 +25,20 @@ import {
   genericErrorText,
   parseBotCommand,
   parseMenuPress,
+  parseCategoryPress,
+  parseGamePress,
   parseProductPress,
+  parseStarsPress,
   plainBackKeyboard,
   sanitizeKeyboard,
 } from "@/lib/store/telegram-commands";
 import {
+  renderCategories,
+  renderCategoryProducts,
   renderProduct,
   renderScreen,
   setOrderUpdates,
+  startStarsPayment,
   unknownCommandScreen,
   type BotScreen,
 } from "@/lib/store/telegram-command-handler";
@@ -255,7 +261,7 @@ export async function POST(request: NextRequest) {
       // --- Main menu, in-chat screens (m:<view>, m:notif:on|off), product cards (p:<id>:<qty>) ---
       const press = data ? parseMenuPress(data) : null;
       const productPress = data ? parseProductPress(data) : null;
-      if (data && (data.startsWith("m:") || data.startsWith("p:"))) {
+      if (data && /^(m|p|g|c|s):/.test(data)) {
         const callbackMessage = (body.callback_query as {
           message?: { message_id?: number; chat?: { type?: string }; photo?: unknown };
         }).message;
@@ -263,6 +269,33 @@ export async function POST(request: NextRequest) {
         const origin = siteUrl();
         // With no message attached, the button's chat is the user's own private chat.
         const isPrivate = callbackMessage ? callbackMessage.chat?.type === "private" : true;
+        const gamePress = data ? parseGamePress(data) : null;
+        const categoryPress = data ? parseCategoryPress(data) : null;
+        const starsPress = data ? parseStarsPress(data) : null;
+        if (gamePress || categoryPress) {
+          // Shop navigation: a game's categories, or one page of a category's products.
+          try {
+            const screen = gamePress
+              ? await renderCategories(gamePress, origin)
+              : await renderCategoryProducts(categoryPress!.game, categoryPress!.categoryId, categoryPress!.page, origin);
+            await showScreen(token, chatId, callbackMessage, screen, isPrivate);
+          } catch (err) {
+            console.error("Bot shop screen failed:", err);
+            await sendScreen(token, chatId, { text: genericErrorText(), keyboard: plainBackKeyboard() }, isPrivate);
+          }
+          return NextResponse.json({ ok: true });
+        }
+        if (starsPress) {
+          // Pay with Stars: a new message with the Pay button, so the product card stays in the chat.
+          try {
+            const screen = await startStarsPayment(userId, starsPress.productId, starsPress.quantity, origin, isPrivate);
+            await sendScreen(token, chatId, screen, isPrivate);
+          } catch (err) {
+            console.error("Bot Stars payment failed:", err);
+            await sendScreen(token, chatId, { text: genericErrorText(), keyboard: plainBackKeyboard() }, isPrivate);
+          }
+          return NextResponse.json({ ok: true });
+        }
         if (productPress) {
           try {
             const screen = await renderProduct(productPress.productId, productPress.quantity, origin);

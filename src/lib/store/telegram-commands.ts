@@ -106,7 +106,12 @@ const cb = (text: string, view: View, action?: "on" | "off"): ButtonSpec => ({
   text,
   callback_data: action ? `m:${view}:${action}` : `m:${view}`,
 });
-const link = (text: string, url: string): ButtonSpec => ({ text, url });
+/**
+ * A store button that opens the Mini App, so the customer stays in Telegram and
+ * is signed in with their Telegram account. Telegram only allows Mini App buttons
+ * in private chats; sanitizeKeyboard turns them into links elsewhere.
+ */
+const miniApp = (text: string, url: string): ButtonSpec => ({ text, web_app: { url } });
 
 /** The "⬅ Menu" button every sub-screen ends with. */
 export const BACK_ROW: ButtonSpec[] = [cb("⬅ Menu", "home")];
@@ -117,26 +122,62 @@ export function mainMenuKeyboard(origin: string): Keyboard {
     [cb("🛍 Shop", "shop"), cb("📦 My orders", "orders")],
     [cb("💰 My wallet", "wallet"), cb("🔔 Notifications", "notif")],
     [cb("🎧 Support", "support"), cb("❓ Help", "help")],
-    [link("🌐 Open the store", links.shop)],
+    [miniApp("🌐 Open the store", links.shop)],
   ];
 }
 
-export function shopKeyboard(
-  items: { id: number; name: string }[],
+/** The shop's first screen, like the app's home: pick CPM 2 or CPM 1. */
+export function gamesKeyboard(origin: string): Keyboard {
+  const links = storeLinks(origin);
+  return [
+    [{ text: "🚗 CPM 2 cars & accounts", callback_data: "g:cpm2" }],
+    [{ text: "🚙 CPM 1", callback_data: "g:cpm1" }],
+    [miniApp("🛍 Browse everything", links.shop)],
+    BACK_ROW,
+  ];
+}
+
+/** A game's categories, two per row, then "all" and the store link. */
+export function categoriesKeyboard(
+  game: "cpm1" | "cpm2",
+  categories: { id: number; name: string }[],
   origin: string,
 ): Keyboard {
   const links = storeLinks(origin);
-  // Each product opens its card in the chat (quantity, buy). The card links to the store page.
-  const rows: Keyboard = items.map((p) => [
-    { text: truncate(p.name, 40), callback_data: `p:${p.id}:1` },
-  ]);
-  rows.push([link("🛍 Browse everything", links.shop)]);
-  rows.push(BACK_ROW);
+  const rows: Keyboard = [];
+  for (let i = 0; i < categories.length; i += 2) {
+    rows.push(
+      categories.slice(i, i + 2).map((c) => ({
+        text: truncate(c.name, 28),
+        callback_data: `c:${game}:${c.id}:1`,
+      })),
+    );
+  }
+  rows.push([{ text: `🛒 All ${game.toUpperCase()}`, callback_data: `c:${game}:0:1` }]);
+  rows.push([miniApp(`🌐 Open ${game.toUpperCase()} in the store`, `${links.base}/store/${game}`)]);
+  rows.push([{ text: "⬅ Games", callback_data: "m:shop" }, { text: "⬅ Menu", callback_data: "m:home" }]);
+  return rows;
+}
+
+/** One page of products in a category, with previous and next. */
+export function productPageKeyboard(
+  game: "cpm1" | "cpm2",
+  categoryId: number,
+  page: number,
+  pageCount: number,
+  items: { id: number; name: string }[],
+): Keyboard {
+  const rows: Keyboard = items.map((p) => [{ text: truncate(p.name, 40), callback_data: `p:${p.id}:1` }]);
+  const nav: ButtonSpec[] = [];
+  if (page > 1) nav.push({ text: "◀ Previous", callback_data: `c:${game}:${categoryId}:${page - 1}` });
+  if (page < pageCount) nav.push({ text: "Next ▶", callback_data: `c:${game}:${categoryId}:${page + 1}` });
+  if (nav.length > 0) rows.push(nav);
+  rows.push([{ text: "⬅ Categories", callback_data: `g:${game}` }, { text: "⬅ Menu", callback_data: "m:home" }]);
   return rows;
 }
 
 export function accountKeyboard(linkText: string, url: string): Keyboard {
-  return [[link(linkText, url)], BACK_ROW];
+  return [[miniApp(linkText, url)], BACK_ROW];
 }
 
 export function notificationsKeyboard(enabled: boolean): Keyboard {
@@ -159,7 +200,36 @@ export function parseProductPress(data: string): ProductPress | null {
   return { productId, quantity };
 }
 
+/** A game press: "g:cpm1" or "g:cpm2". */
+export function parseGamePress(data: string): "cpm1" | "cpm2" | null {
+  const match = /^g:(cpm1|cpm2)$/.exec(data);
+  return match ? (match[1] as "cpm1" | "cpm2") : null;
+}
+
+/** A category page press: "c:<game>:<categoryId or 0 for all>:<page>". */
+export type CategoryPress = { game: "cpm1" | "cpm2"; categoryId: number; page: number };
+
+export function parseCategoryPress(data: string): CategoryPress | null {
+  const match = /^c:(cpm1|cpm2):(\d{1,10}):(\d{1,3})$/.exec(data);
+  if (!match) return null;
+  const categoryId = Number(match[2]);
+  const page = Number(match[3]);
+  if (!Number.isSafeInteger(categoryId) || page < 1) return null;
+  return { game: match[1] as "cpm1" | "cpm2", categoryId, page };
+}
+
+/** A Stars payment press: "s:<productId>:<quantity>". */
+export function parseStarsPress(data: string): ProductPress | null {
+  const match = /^s:(\d{1,10}):(\d{1,2})$/.exec(data);
+  if (!match) return null;
+  const productId = Number(match[1]);
+  const quantity = Number(match[2]);
+  if (!Number.isSafeInteger(productId) || productId < 1 || quantity < 1) return null;
+  return { productId, quantity };
+}
+
 /** Product card buttons: − qty +, buy, the store page, and the way back. */
+/** Product card buttons: − qty +, pay (Stars here; EFT and PayFast in the Mini App), the store page, and the way back. */
 export function productCardKeyboard(
   productId: number,
   quantity: number,
@@ -177,15 +247,15 @@ export function productCardKeyboard(
       { text: `${quantity}`, callback_data: `p:${productId}:${quantity}` },
       { text: "➕", callback_data: `p:${productId}:${more}` },
     ]);
+    // Stars pays in the chat. EFT and PayFast open the checkout page in the Mini App, on this product.
+    rows.push([{ text: quantity > 1 ? `⭐ Pay ${quantity} with Stars` : "⭐ Pay with Stars", callback_data: `s:${productId}:${quantity}` }]);
     rows.push([
-      {
-        text: quantity > 1 ? `🛒 Buy ${quantity} now` : "🛒 Buy now",
-        web_app: { url: `${links.base}/store/checkout/${productId}?qty=${quantity}` },
-      },
+      miniApp("🏦 EFT", `${links.base}/store/checkout/${productId}?qty=${quantity}&pay=eft`),
+      miniApp("💳 PayFast", `${links.base}/store/checkout/${productId}?qty=${quantity}&pay=payfast`),
     ]);
   }
-  rows.push([{ text: "🔎 View in store", url: links.product(productId) }]);
-  rows.push([cb("⬅ Shop", "shop"), cb("⬅ Menu", "home")]);
+  rows.push([miniApp("🔎 View in store", links.product(productId))]);
+  rows.push([{ text: "⬅ Games", callback_data: "m:shop" }, { text: "⬅ Menu", callback_data: "m:home" }]);
   return rows;
 }
 
@@ -194,14 +264,18 @@ export function productCardKeyboard(
  * http(s) URL (for example localhost when the site URL is not configured).
  * Drop those buttons, and any row left empty, so the reply still arrives.
  */
-export function sanitizeKeyboard(kb: Keyboard): Keyboard {
+export function sanitizeKeyboard(kb: Keyboard, privateChat = true): Keyboard {
   const httpsOk = (u: string) => /^https:\/\/[^\s]+$/.test(u);
   return kb
     .map((row) =>
-      row.filter((b) => {
-        if ("url" in b) return httpsOk(b.url);
-        if ("web_app" in b) return httpsOk(b.web_app.url);
-        return true;
+      row.flatMap((b): ButtonSpec[] => {
+        if ("url" in b) return httpsOk(b.url) ? [b] : [];
+        if ("web_app" in b) {
+          if (!httpsOk(b.web_app.url)) return [];
+          // Mini App buttons only work in private chats. Elsewhere, a plain link to the same page.
+          return privateChat ? [b] : [{ text: b.text, url: b.web_app.url }];
+        }
+        return [b];
       }),
     )
     .filter((row) => row.length > 0);
@@ -238,16 +312,14 @@ export function homeText(origin: string): string {
   return (
     `<b>Welcome to VANTA GARAGE.</b>\n\n` +
     `Browse products, check your orders and wallet, and get order updates, all from this chat.\n\n` +
-    `Tap a button below. Send /help for the list of commands.\n\n` +
-    `<a href="${escapeHtml(links.shop)}">Open the store</a>`
+    `Tap a button below. Send /help for the list of commands.`
   );
 }
 
 export function notLinkedText(origin: string): string {
   const links = storeLinks(origin);
   return (
-    `To see this, link your Telegram account first. Open your profile in the store and link Telegram:\n\n` +
-    `<a href="${escapeHtml(links.profile)}">Open your profile</a>`
+    `To see this, link your Telegram account first. Tap the button below to open your profile in the store and link Telegram.`
   );
 }
 
@@ -303,6 +375,17 @@ export function notificationsText(enabled: boolean, unread: number, items: Notif
 
 export type ShopItem = { id: number; name: string; priceCents: number; onSale: boolean };
 
+export function gamesText(): string {
+  return `<b>Shop</b>\n\nChoose a game to browse.`;
+}
+
+export function categoriesText(game: "cpm1" | "cpm2", hasCategories: boolean): string {
+  const title = game.toUpperCase();
+  return hasCategories
+    ? `<b>${title}</b>\n\nChoose a category.`
+    : `<b>${title}</b>\n\nNothing is listed here yet.`;
+}
+
 export function shopText(items: ShopItem[]): string {
   if (items.length === 0) {
     return `<b>Shop</b>\n\nNothing is listed right now. Check back soon.`;
@@ -311,7 +394,7 @@ export function shopText(items: ShopItem[]): string {
     const tag = p.onSale ? " 🏷" : "";
     return `• ${escapeHtml(truncate(p.name, 60))} — ${escapeHtml(formatMoney(p.priceCents, "ZAR"))}${tag}`;
   });
-  return `<b>Shop</b>\n\nTap a product to see it in the store.\n\n${lines.join("\n")}`;
+  return `<b>Products</b>\n\nTap a product to see it and buy.\n\n${lines.join("\n")}`;
 }
 
 /** Caption for a product card. Photo captions are capped at 1024 characters, so keep it short. */

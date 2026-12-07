@@ -439,7 +439,8 @@ describe("mobile layout, eyebrow retirement and store gating", () => {
     assert.ok(checkout.includes('value="payfast"'), "checkout must offer a PayFast radio");
     assert.ok(checkout.includes("payfastAvailable &&"), "the PayFast option must be gated on ZAR products");
     assert.ok(checkout.includes('paymentMethod === "payfast") {'), "a PayFast order with no URL must not fall through to the order page");
-    const route = read("app/api/store/checkout/route.ts");
+    // The checks live in the shared start (used by the web route and the bot).
+    const route = read("app/api/store/checkout/route.ts") + read("lib/store/checkout-start.ts");
     assert.ok(route.includes("isPayFastConfigured()"), "checkout must check PayFast configuration before creating the order");
     assert.ok(route.includes("payfast_unconfigured"), "an unconfigured PayFast checkout must return a clear error");
   });

@@ -19,12 +19,13 @@ const repo = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const envPath = path.join(repo, ".env.local");
 
 const COMMANDS = [
-  { command: "start", description: "Welcome and how to use the bot" },
+  { command: "start", description: "Welcome and the main menu" },
+  { command: "menu", description: "Open the main menu" },
   { command: "help", description: "List the bot commands" },
-  { command: "shop", description: "Open the store" },
+  { command: "shop", description: "Browse products" },
   { command: "orders", description: "Your recent orders" },
   { command: "wallet", description: "Your wallet balance" },
-  { command: "notifications", description: "Your recent notifications" },
+  { command: "notifications", description: "Turn order updates on or off" },
   { command: "support", description: "Get help from the store" },
 ];
 

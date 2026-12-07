@@ -1,7 +1,8 @@
 /**
- * VANTA GARAGE — Telegram bot commands: names, parsing and reply text.
+ * VANTA GARAGE — Telegram bot: commands, buttons, and reply text.
  * Pure (no DB or network) so the tests can exercise it. The account-backed
- * replies (orders, wallet, notifications) are in telegram-command-handler.ts.
+ * views (orders, wallet, notifications, shop) are assembled in
+ * telegram-command-handler.ts.
  */
 
 import { escapeHtml, formatMoney } from "./announcement-format.ts";
@@ -10,17 +11,45 @@ export type BotCommand = { command: string; description: string };
 
 /** The commands the store bot answers. Registered with Telegram by scripts/telegram-commands.mjs. */
 export const BOT_COMMANDS: BotCommand[] = [
-  { command: "start", description: "Welcome and how to use the bot" },
+  { command: "start", description: "Welcome and the main menu" },
+  { command: "menu", description: "Open the main menu" },
   { command: "help", description: "List the bot commands" },
-  { command: "shop", description: "Open the store" },
+  { command: "shop", description: "Browse products" },
   { command: "orders", description: "Your recent orders" },
   { command: "wallet", description: "Your wallet balance" },
-  { command: "notifications", description: "Your recent notifications" },
+  { command: "notifications", description: "Turn order updates on or off" },
   { command: "support", description: "Get help from the store" },
 ];
 
 /** Commands that need a linked store account. */
 export const ACCOUNT_COMMANDS = new Set(["orders", "wallet", "notifications"]);
+
+/** The screens the bot can show. Each one is a button target ("m:<view>"). */
+export const VIEWS = ["home", "shop", "orders", "wallet", "notif", "support", "help"] as const;
+export type View = (typeof VIEWS)[number];
+
+/** Which screen a command opens. Null for commands the bot does not answer. */
+export function commandToView(command: string): View | null {
+  switch (command) {
+    case "start":
+    case "menu":
+      return "home";
+    case "help":
+      return "help";
+    case "shop":
+      return "shop";
+    case "orders":
+      return "orders";
+    case "wallet":
+      return "wallet";
+    case "notifications":
+      return "notif";
+    case "support":
+      return "support";
+    default:
+      return null;
+  }
+}
 
 /**
  * The command name from a message such as "/orders", "/Orders extra" or
@@ -29,6 +58,22 @@ export const ACCOUNT_COMMANDS = new Set(["orders", "wallet", "notifications"]);
 export function parseBotCommand(text: string): string | null {
   const match = /^\/([A-Za-z0-9_]+)(?:@\S+)?(?:\s|$)/.exec(text.trim());
   return match ? match[1].toLowerCase() : null;
+}
+
+/**
+ * A button press. Data is "m:<view>" or "m:notif:on" / "m:notif:off".
+ * Anything else (including the old yes/no/confirm prefixes) is not ours.
+ */
+export type MenuPress = { view: View; action: "on" | "off" | null };
+
+export function parseMenuPress(data: string): MenuPress | null {
+  const match = /^m:(home|shop|orders|wallet|notif|support|help)(?::(on|off))?$/.exec(data);
+  if (!match) return null;
+  const view = match[1] as View;
+  const action = (match[2] as "on" | "off" | undefined) ?? null;
+  // Only the notifications screen has an on/off action.
+  if (action && view !== "notif") return null;
+  return { view, action };
 }
 
 /** Store links from the site origin. */
@@ -41,7 +86,67 @@ export function storeLinks(origin: string) {
     notifications: `${base}/store/notifications`,
     support: `${base}/store/support`,
     profile: `${base}/store/profile`,
+    product: (id: number) => `${base}/store/products/${id}`,
   };
+}
+
+// ---------------------------------------------------------------------------
+// Keyboards. Telegram inline buttons: callback buttons (data ≤ 64 bytes) and
+// link buttons. Two per row keeps them easy to tap on a phone.
+// ---------------------------------------------------------------------------
+
+export type ButtonSpec = { text: string; callback_data: string } | { text: string; url: string };
+export type Keyboard = ButtonSpec[][];
+
+const cb = (text: string, view: View, action?: "on" | "off"): ButtonSpec => ({
+  text,
+  callback_data: action ? `m:${view}:${action}` : `m:${view}`,
+});
+const link = (text: string, url: string): ButtonSpec => ({ text, url });
+
+/** The "⬅ Menu" button every sub-screen ends with. */
+export const BACK_ROW: ButtonSpec[] = [cb("⬅ Menu", "home")];
+
+export function mainMenuKeyboard(origin: string): Keyboard {
+  const links = storeLinks(origin);
+  return [
+    [cb("🛍 Shop", "shop"), cb("📦 My orders", "orders")],
+    [cb("💰 My wallet", "wallet"), cb("🔔 Notifications", "notif")],
+    [cb("🎧 Support", "support"), cb("❓ Help", "help")],
+    [link("🌐 Open the store", links.shop)],
+  ];
+}
+
+export function shopKeyboard(
+  items: { id: number; name: string }[],
+  origin: string,
+): Keyboard {
+  const links = storeLinks(origin);
+  const rows: Keyboard = items.map((p) => [link(truncate(p.name, 40), links.product(p.id))]);
+  rows.push([link("🛍 Browse everything", links.shop)]);
+  rows.push(BACK_ROW);
+  return rows;
+}
+
+export function accountKeyboard(linkText: string, url: string): Keyboard {
+  return [[link(linkText, url)], BACK_ROW];
+}
+
+export function notificationsKeyboard(enabled: boolean): Keyboard {
+  return [[enabled ? cb("🔕 Turn off", "notif", "off") : cb("🔔 Turn on", "notif", "on")], BACK_ROW];
+}
+
+export function plainBackKeyboard(): Keyboard {
+  return [BACK_ROW];
+}
+
+// ---------------------------------------------------------------------------
+// Reply text (HTML). Short lines, because the screens are read on phones.
+// ---------------------------------------------------------------------------
+
+export function truncate(value: string, max: number): string {
+  const chars = Array.from(value);
+  return chars.length > max ? chars.slice(0, max - 1).join("") + "…" : value;
 }
 
 export function helpText(): string {
@@ -49,18 +154,14 @@ export function helpText(): string {
   return `<b>VANTA GARAGE bot</b>\n\n${lines.join("\n")}`;
 }
 
-export function startText(origin: string): string {
+export function homeText(origin: string): string {
   const links = storeLinks(origin);
   return (
     `<b>Welcome to VANTA GARAGE.</b>\n\n` +
-    `Send /help to see the commands. To see your orders, wallet and notifications here, ` +
-    `link your Telegram account from your profile.\n\n` +
+    `Browse products, check your orders and wallet, and get order updates, all from this chat.\n\n` +
+    `Tap a button below. Send /help for the list of commands.\n\n` +
     `<a href="${escapeHtml(links.shop)}">Open the store</a>`
   );
-}
-
-export function unknownCommandText(): string {
-  return "I don't know that command. Send /help to see the list.";
 }
 
 export function notLinkedText(origin: string): string {
@@ -69,6 +170,10 @@ export function notLinkedText(origin: string): string {
     `To see this, link your Telegram account first. Open your profile in the store and link Telegram:\n\n` +
     `<a href="${escapeHtml(links.profile)}">Open your profile</a>`
   );
+}
+
+export function notLinkedButton(origin: string): Keyboard {
+  return accountKeyboard("👤 Link my account", storeLinks(origin).profile);
 }
 
 /** "awaiting_payment" -> "Awaiting payment". */
@@ -91,36 +196,45 @@ export function orderLine(order: OrderSummary): string {
   );
 }
 
-export function ordersText(orders: OrderSummary[], origin: string): string {
-  const links = storeLinks(origin);
+export function ordersText(orders: OrderSummary[]): string {
   if (orders.length === 0) {
-    return `You have no orders yet.\n\n<a href="${escapeHtml(links.shop)}">Browse the store</a>`;
+    return `You have no orders yet.`;
   }
   const lines = orders.slice(0, 5).map(orderLine);
-  return `<b>Your recent orders</b>\n\n${lines.join("\n")}\n\n<a href="${escapeHtml(links.orders)}">All orders</a>`;
+  return `<b>Your recent orders</b>\n\n${lines.join("\n")}`;
 }
 
-export function walletText(balanceCents: number, origin: string): string {
-  const links = storeLinks(origin);
-  return (
-    `<b>Your wallet</b>\n\nBalance: ${escapeHtml(formatMoney(balanceCents, "ZAR"))}\n\n` +
-    `<a href="${escapeHtml(links.wallet)}">Open your wallet</a>`
-  );
+export function walletText(balanceCents: number): string {
+  return `<b>Your wallet</b>\n\nBalance: ${escapeHtml(formatMoney(balanceCents, "ZAR"))}`;
 }
 
 export type NotificationSummary = { title: string; isRead: boolean };
 
-export function notificationsText(unread: number, items: NotificationSummary[], origin: string): string {
-  const links = storeLinks(origin);
+export function notificationsText(enabled: boolean, unread: number, items: NotificationSummary[]): string {
+  const status = enabled
+    ? `<b>Order updates are on.</b> You'll get payment, delivery and order updates here.`
+    : `<b>Order updates are off.</b> You won't get updates here until you turn them on.`;
   if (items.length === 0) {
-    return `You have no notifications yet.`;
+    return `<b>Notifications</b>\n\n${status}\n\nYou have no notifications yet.`;
   }
-  const lines = items.slice(0, 5).map((n) => `${n.isRead ? "•" : "●"} ${escapeHtml(n.title)}`);
+  const lines = items.slice(0, 5).map((n) => `${n.isRead ? "•" : "●"} ${escapeHtml(truncate(n.title, 80))}`);
   const head = unread > 0 ? `<b>Notifications</b> (${unread} unread)` : `<b>Notifications</b>`;
-  return `${head}\n\n${lines.join("\n")}\n\n<a href="${escapeHtml(links.notifications)}">All notifications</a>`;
+  return `${head}\n\n${status}\n\n${lines.join("\n")}`;
 }
 
-export function supportText(origin: string): string {
-  const links = storeLinks(origin);
-  return `<b>Support</b>\n\nFor help with an order or your account, open the support page:\n\n<a href="${escapeHtml(links.support)}">Open support</a>`;
+export type ShopItem = { id: number; name: string; priceCents: number; onSale: boolean };
+
+export function shopText(items: ShopItem[]): string {
+  if (items.length === 0) {
+    return `<b>Shop</b>\n\nNothing is listed right now. Check back soon.`;
+  }
+  const lines = items.map((p) => {
+    const tag = p.onSale ? " 🏷" : "";
+    return `• ${escapeHtml(truncate(p.name, 60))} — ${escapeHtml(formatMoney(p.priceCents, "ZAR"))}${tag}`;
+  });
+  return `<b>Shop</b>\n\nTap a product to see it in the store.\n\n${lines.join("\n")}`;
+}
+
+export function supportText(): string {
+  return `<b>Support</b>\n\nFor help with an order or your account, open the support page:`;
 }

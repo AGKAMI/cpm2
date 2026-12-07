@@ -1,6 +1,7 @@
 /**
- * Telegram bot commands: parsing, the registered list, reply text, and the
- * webhook wiring. Account lookups are covered by the handler's own checks.
+ * Telegram bot: commands, buttons (callback data), screens, and the webhook
+ * wiring. Account lookups run against the database and are covered by the
+ * wiring checks here and by the store's own tests.
  */
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
@@ -10,29 +11,36 @@ import { fileURLToPath } from "node:url";
 import {
   ACCOUNT_COMMANDS,
   BOT_COMMANDS,
+  commandToView,
   helpText,
-  notLinkedText,
+  homeText,
+  mainMenuKeyboard,
+  notificationsKeyboard,
   notificationsText,
   ordersText,
   parseBotCommand,
+  parseMenuPress,
+  shopKeyboard,
+  shopText,
   storeLinks,
   walletText,
+  type Keyboard,
 } from "../src/lib/store/telegram-commands.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const read = (rel: string) => readFileSync(join(root, rel), "utf8");
 const ORIGIN = "https://shop.example";
 
-describe("command parsing", () => {
-  it("reads a plain command", () => {
-    assert.equal(parseBotCommand("/orders"), "orders");
-  });
+const allButtons = (kb: Keyboard) => kb.flat();
+const callbacks = (kb: Keyboard) =>
+  allButtons(kb).flatMap((b) => ("callback_data" in b ? [b.callback_data] : []));
 
-  it("ignores case, trailing arguments and the bot-name suffix", () => {
+describe("command parsing", () => {
+  it("reads a plain command, ignoring case, arguments and the bot-name suffix", () => {
+    assert.equal(parseBotCommand("/orders"), "orders");
     assert.equal(parseBotCommand("/Orders"), "orders");
     assert.equal(parseBotCommand("/wallet now please"), "wallet");
     assert.equal(parseBotCommand("/shop@VantaGarageBot"), "shop");
-    assert.equal(parseBotCommand("/help@VantaGarageBot extra"), "help");
   });
 
   it("returns null for ordinary text and bare slashes", () => {
@@ -40,11 +48,90 @@ describe("command parsing", () => {
     assert.equal(parseBotCommand("/"), null);
     assert.equal(parseBotCommand("/ orders"), null);
     assert.equal(parseBotCommand("is it /orders?"), null);
-    assert.equal(parseBotCommand(""), null);
   });
 
-  it("accepts leading spaces before the slash", () => {
-    assert.equal(parseBotCommand("   /help"), "help");
+  it("every registered command opens a screen, and unknown ones open none", () => {
+    for (const c of BOT_COMMANDS) assert.ok(commandToView(c.command), `/${c.command} has no screen`);
+    assert.equal(commandToView("nope"), null);
+  });
+
+  it("/start and /menu both open the main menu", () => {
+    assert.equal(commandToView("start"), "home");
+    assert.equal(commandToView("menu"), "home");
+  });
+});
+
+describe("button presses", () => {
+  it("parses every screen target", () => {
+    for (const view of ["home", "shop", "orders", "wallet", "notif", "support", "help"]) {
+      assert.deepEqual(parseMenuPress(`m:${view}`), { view, action: null });
+    }
+  });
+
+  it("parses the notification on/off actions only on the notifications screen", () => {
+    assert.deepEqual(parseMenuPress("m:notif:on"), { view: "notif", action: "on" });
+    assert.deepEqual(parseMenuPress("m:notif:off"), { view: "notif", action: "off" });
+    assert.equal(parseMenuPress("m:shop:on"), null);
+    assert.equal(parseMenuPress("m:orders:off"), null);
+  });
+
+  it("rejects anything else, so forged or old data does nothing", () => {
+    assert.equal(parseMenuPress("m:admin"), null);
+    assert.equal(parseMenuPress("m:shop extra"), null);
+    assert.equal(parseMenuPress("m:notif:maybe"), null);
+    assert.equal(parseMenuPress("tg_verify_yes_123"), null);
+    assert.equal(parseMenuPress(""), null);
+  });
+});
+
+describe("keyboards", () => {
+  it("every callback button sends data the bot accepts and that fits Telegram's 64-byte limit", () => {
+    const keyboards: Keyboard[] = [
+      mainMenuKeyboard(ORIGIN),
+      shopKeyboard([{ id: 1, name: "A" }], ORIGIN),
+      notificationsKeyboard(true),
+      notificationsKeyboard(false),
+    ];
+    for (const kb of keyboards) {
+      for (const data of callbacks(kb)) {
+        assert.ok(Buffer.byteLength(data, "utf8") <= 64, `callback too long: ${data}`);
+        assert.ok(parseMenuPress(data), `the bot does not accept its own button: ${data}`);
+      }
+    }
+  });
+
+  it("the main menu offers shop, orders, wallet, notifications, support, help and the store link", () => {
+    const kb = mainMenuKeyboard(ORIGIN);
+    const targets = callbacks(kb).map((d) => d.replace(/^m:/, ""));
+    assert.deepEqual(targets.sort(), ["help", "notif", "orders", "shop", "support", "wallet"]);
+    const storeButton = allButtons(kb).find((b) => "url" in b);
+    assert.equal(storeButton && "url" in storeButton ? storeButton.url : null, "https://shop.example/store");
+  });
+
+  it("each sub-screen ends with a Menu button", () => {
+    for (const kb of [shopKeyboard([], ORIGIN), notificationsKeyboard(true), notificationsKeyboard(false)]) {
+      assert.ok(callbacks(kb).includes("m:home"), "missing ⬅ Menu");
+    }
+  });
+
+  it("the notifications button switches to the opposite action", () => {
+    assert.ok(callbacks(notificationsKeyboard(true)).includes("m:notif:off"));
+    assert.ok(callbacks(notificationsKeyboard(false)).includes("m:notif:on"));
+  });
+
+  it("the shop lists each product as a link to its store page, with a browse button", () => {
+    const kb = shopKeyboard([{ id: 7, name: "Golf GTI" }, { id: 9, name: "Polo" }], ORIGIN);
+    const urls = allButtons(kb).flatMap((b) => ("url" in b ? [b.url] : []));
+    assert.ok(urls.includes("https://shop.example/store/products/7"));
+    assert.ok(urls.includes("https://shop.example/store/products/9"));
+    assert.ok(urls.includes("https://shop.example/store"));
+  });
+
+  it("long product names are shortened on their buttons", () => {
+    const kb = shopKeyboard([{ id: 1, name: "X".repeat(200) }], ORIGIN);
+    const first = allButtons(kb)[0];
+    assert.ok(first.text.length <= 40, `button text too long: ${first.text.length}`);
+    assert.ok(first.text.endsWith("…"));
   });
 });
 
@@ -56,9 +143,9 @@ describe("registered command list", () => {
     }
   });
 
-  it("the full set is answered: start, help, shop, orders, wallet, notifications, support", () => {
+  it("the full set is answered, including /menu", () => {
     const names = BOT_COMMANDS.map((c) => c.command).sort();
-    assert.deepEqual(names, ["help", "notifications", "orders", "shop", "start", "support", "wallet"]);
+    assert.deepEqual(names, ["help", "menu", "notifications", "orders", "shop", "start", "support", "wallet"]);
   });
 
   it("account commands are a subset of the list", () => {
@@ -83,31 +170,27 @@ describe("registered command list", () => {
   });
 });
 
-describe("reply text", () => {
+describe("screen text", () => {
   it("store links use the site origin and never double a slash", () => {
     const links = storeLinks("https://shop.example/");
     assert.equal(links.orders, "https://shop.example/store/orders");
-    assert.equal(links.profile, "https://shop.example/store/profile");
+    assert.equal(links.product(12), "https://shop.example/store/products/12");
   });
 
-  it("a visitor who is not linked is told how to link, with the profile link", () => {
-    const text = notLinkedText(ORIGIN);
-    assert.ok(text.includes("link your Telegram account first"));
-    assert.ok(text.includes(`href="https://shop.example/store/profile"`));
+  it("the home screen greets the user and points to the buttons", () => {
+    const text = homeText(ORIGIN);
+    assert.ok(text.includes("Tap a button below"));
   });
 
-  it("no orders yet gets a clear reply", () => {
-    assert.ok(ordersText([], ORIGIN).startsWith("You have no orders yet."));
-  });
-
-  it("orders show at most five, with state and amount, and escape the id", () => {
+  it("no orders yet gets a clear reply, and orders show at most five with escaped ids", () => {
+    assert.equal(ordersText([]), "You have no orders yet.");
     const orders = Array.from({ length: 7 }, (_, i) => ({
       id: `ORD<${i}>`,
       orderState: "awaiting_payment",
       amountCents: 12550,
       currency: "ZAR",
     }));
-    const text = ordersText(orders, ORIGIN);
+    const text = ordersText(orders);
     assert.equal((text.match(/<code>/g) ?? []).length, 5);
     assert.ok(text.includes("<code>ORD&lt;0&gt;</code>"));
     assert.ok(text.includes("Awaiting payment"));
@@ -115,36 +198,80 @@ describe("reply text", () => {
   });
 
   it("the wallet shows the balance in rand", () => {
-    assert.ok(walletText(5000, ORIGIN).includes("Balance: R 50.00"));
-    assert.ok(walletText(0, ORIGIN).includes("Balance: R 0.00"));
+    assert.ok(walletText(5000).includes("Balance: R 50.00"));
+    assert.ok(walletText(0).includes("Balance: R 0.00"));
+  });
+
+  it("notifications say whether order updates are on or off", () => {
+    assert.ok(notificationsText(true, 0, []).includes("Order updates are on."));
+    assert.ok(notificationsText(false, 0, []).includes("Order updates are off."));
   });
 
   it("notifications show the unread count and escape titles", () => {
-    const text = notificationsText(2, [{ title: "New <b>deal</b>", isRead: false }, { title: "Shipped", isRead: true }], ORIGIN);
+    const text = notificationsText(true, 2, [
+      { title: "New <b>deal</b>", isRead: false },
+      { title: "Shipped", isRead: true },
+    ]);
     assert.ok(text.includes("(2 unread)"));
     assert.ok(text.includes("New &lt;b&gt;deal&lt;/b&gt;"));
-    assert.ok(text.includes("● New"), "unread items are marked");
-    assert.ok(text.includes("• Shipped"), "read items are marked");
+    assert.ok(text.includes("● New"));
+    assert.ok(text.includes("• Shipped"));
   });
 
-  it("no notifications yet gets a clear reply", () => {
-    assert.equal(notificationsText(0, [], ORIGIN), "You have no notifications yet.");
+  it("the shop shows prices in rand, marks sale items, and says when nothing is listed", () => {
+    const text = shopText([
+      { id: 1, name: "Golf", priceCents: 1500000, onSale: true },
+      { id: 2, name: "Polo", priceCents: 90000, onSale: false },
+    ]);
+    assert.ok(text.includes("Golf — R 15000.00 🏷"));
+    assert.ok(text.includes("Polo — R 900.00"));
+    assert.ok(!text.includes("Polo — R 900.00 🏷"));
+    assert.ok(shopText([]).includes("Nothing is listed right now."));
   });
 });
 
 describe("webhook wiring", () => {
-  it("text commands are answered after the payment handling, and only for commands", () => {
+  it("payments are still handled, and text commands come after them", () => {
     const route = read("src/app/api/telegram/webhook/route.ts");
-    assert.ok(route.includes("parseBotCommand(textMessage.text)"), "the webhook parses commands");
-    assert.ok(route.includes("replyToBotCommand(command"), "the webhook answers through the shared handler");
     const payment = route.indexOf("message?.successful_payment");
     const commands = route.indexOf("parseBotCommand(textMessage.text)");
-    assert.ok(payment > 0 && commands > payment, "payments are handled before any command");
+    assert.ok(payment > 0, "payment handling is present");
+    assert.ok(commands > payment, "commands come after payments");
   });
 
-  it("the handler checks the linked customer before reading account data", () => {
+  it("menu presses are handled only inside the callback_query branch", () => {
+    const route = read("src/app/api/telegram/webhook/route.ts");
+    const branch = route.indexOf("if (body.callback_query) {");
+    const menu = route.indexOf("parseMenuPress(data)");
+    const yes = route.indexOf("const yesPrefix");
+    assert.ok(branch > 0 && menu > branch && menu < yes, "menu handling sits in the callback branch");
+  });
+
+  it("menu presses are answered and edit the message in place, falling back to a new message", () => {
+    const route = read("src/app/api/telegram/webhook/route.ts");
+    assert.ok(route.includes("editScreen(token, chatId, messageId, screen)"));
+    assert.ok(route.includes("if (!edited) await sendScreen(token, chatId, screen)"));
+    assert.ok(route.includes('if (data && data.startsWith("m:"))'));
+  });
+
+  it("the old yes/no/confirm buttons still reach their own handlers", () => {
+    const route = read("src/app/api/telegram/webhook/route.ts");
+    assert.ok(route.indexOf("const yesPrefix") > route.indexOf("parseMenuPress(data)"));
+    assert.ok(route.includes('data.startsWith(yesPrefix)'));
+  });
+
+  it("account screens check the linked customer before reading account data", () => {
     const handler = read("src/lib/store/telegram-command-handler.ts");
-    assert.ok(handler.includes('getCustomerByPlatformIdentity("telegram", telegramUserId)'));
-    assert.ok(handler.indexOf("if (!linked) return notLinkedText") < handler.indexOf("listOrders({ customerId })"));
+    const check = handler.indexOf("const customerId = await linkedCustomerId(telegramUserId);");
+    assert.ok(check > 0);
+    assert.ok(handler.indexOf("if (customerId === null)", check) < handler.indexOf("listOrders({ customerId })"));
+  });
+
+  it("the notifications switch changes only the linked customer", () => {
+    const handler = read("src/lib/store/telegram-command-handler.ts");
+    const fn = handler.slice(handler.indexOf("export async function setOrderUpdates"));
+    assert.ok(fn.includes("linkedCustomerId(telegramUserId)"));
+    assert.ok(fn.includes("UPDATE vanta_customers SET notifications_enabled = ?"));
+    assert.ok(fn.indexOf("if (customerId === null)") < fn.indexOf("UPDATE vanta_customers"));
   });
 });

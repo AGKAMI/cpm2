@@ -20,8 +20,13 @@ import { notifyCustomer } from "@/lib/store/notifications";
 import { getCustomerTelegramId } from "@/lib/store/notifications";
 import { answerPreCheckoutQuery, starsForCents } from "@/lib/store/stars";
 import { getPendingTopup, creditWallet, completePendingTxn } from "@/lib/store/wallet";
-import { parseBotCommand } from "@/lib/store/telegram-commands";
-import { replyToBotCommand } from "@/lib/store/telegram-command-handler";
+import {
+  commandToView,
+  parseBotCommand,
+  parseMenuPress,
+  type Keyboard,
+} from "@/lib/store/telegram-commands";
+import { renderScreen, setOrderUpdates, unknownCommandScreen, type BotScreen } from "@/lib/store/telegram-command-handler";
 import { siteUrl } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
@@ -64,6 +69,50 @@ async function editMessageText(
     });
   } catch {
     // Non-fatal
+  }
+}
+
+/**
+ * Replace a message's text and buttons in place (the menu screens). Returns
+ * false when Telegram refuses the edit (e.g. the message is too old), so the
+ * caller can send the screen as a new message instead.
+ */
+async function editScreen(token: string, chatId: number | string, messageId: number, screen: BotScreen): Promise<boolean> {
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${token}/editMessageText`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        chat_id: chatId,
+        message_id: messageId,
+        text: screen.text,
+        parse_mode: "HTML",
+        disable_web_page_preview: true,
+        reply_markup: { inline_keyboard: screen.keyboard },
+      }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+/** Send a screen as a new message with its buttons. */
+async function sendScreen(token: string, chatId: number | string, screen: BotScreen): Promise<void> {
+  try {
+    await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        chat_id: chatId,
+        text: screen.text,
+        parse_mode: "HTML",
+        disable_web_page_preview: true,
+        reply_markup: { inline_keyboard: screen.keyboard as Keyboard },
+      }),
+    });
+  } catch (err) {
+    console.error("Bot screen send failed:", err);
   }
 }
 
@@ -116,6 +165,23 @@ export async function POST(request: NextRequest) {
       const chatId = message?.chat?.id ?? from.id;
 
       await answerCallbackQuery(token, callbackQueryId);
+
+      // --- Main menu and in-chat screens (m:<view>, m:notif:on|off) ---
+      const press = data ? parseMenuPress(data) : null;
+      if (data && data.startsWith("m:")) {
+        if (!press) {
+          return NextResponse.json({ ok: true });
+        }
+        const userId = String(from.id);
+        const origin = siteUrl();
+        const screen = press.action
+          ? await setOrderUpdates(userId, press.action === "on", origin)
+          : await renderScreen(press.view, userId, origin);
+        const messageId = (body.callback_query as { message?: { message_id?: number } }).message?.message_id;
+        const edited = messageId !== undefined ? await editScreen(token, chatId, messageId, screen) : false;
+        if (!edited) await sendScreen(token, chatId, screen);
+        return NextResponse.json({ ok: true });
+      }
 
       const yesPrefix = "tg_verify_yes_";
       const noPrefix = "tg_verify_no_";
@@ -375,8 +441,12 @@ export async function POST(request: NextRequest) {
     const textMessage = body.message as { text?: string; chat?: { id: number }; from?: { id: number } } | undefined;
     const command = textMessage?.text ? parseBotCommand(textMessage.text) : null;
     if (textMessage?.chat && command !== null) {
-      const reply = await replyToBotCommand(command, String(textMessage.from?.id ?? ""), siteUrl());
-      await sendFollowup(token, textMessage.chat.id, reply);
+      const origin = siteUrl();
+      const view = commandToView(command);
+      const screen: BotScreen = view
+        ? await renderScreen(view, String(textMessage.from?.id ?? ""), origin)
+        : unknownCommandScreen(origin);
+      await sendScreen(token, textMessage.chat.id, screen);
     }
 
     return NextResponse.json({ ok: true });

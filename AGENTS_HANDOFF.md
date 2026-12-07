@@ -7,7 +7,7 @@
 **Status:** Build complete, deployed to production. All routes 200 verified live. PayFast keys pending.
 **Date:** 2026-11-13
 **Live URL:** `https://cpm2-bay.vercel.app` — `/` = app selection, `/store` = VANTA Garage, `/fleet/cpm2` = Fleet Ledger
-**Latest Deploy:** Account images feature deployed to production (cpm2-bay.vercel.app). Fleet Ledger account images live at `/fleet` routes.
+**Latest Deploy:** Account image crop fix + fleet identity fallback (commit `9539be0`). Account thumbnails now render at natural ratio (no `h-32 object-cover` box); `/api/accounts*` routes no longer 401 on a missing `X-Telegram-Init-Data` header. Fleet Ledger account images live at `/fleet` routes.
 **Deploy Hook:** `https://api.vercel.com/v1/integrations/deploy/prj_kgMwWJI3lOTBPVmVT0NXvmh6N0ZE/o6UHndNi6D`
 **Build Cache:** `VERCEL_FORCE_NO_BUILD_CACHE=1` env var in `vercel.json` permanently disables build cache. Do NOT add `generateBuildId` to `next.config.ts` — Vercel rejects dynamic build IDs (causes 500 error).
 

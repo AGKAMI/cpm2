@@ -1,9 +1,13 @@
 /**
  * VANTA GARAGE — admin creates a customer notification.
  * POST /api/store/admin/notifications
- * Body: { customerId?: number, title: string, message: string, type?: string, relatedProductId?: number, relatedOrderId?: string, imageUrl?: string }
+ * Body: { customerId?: number, title?: string, message?: string, type?: string, product?: ProductPayload, relatedProductId?: number, relatedOrderId?: string, imageUrl?: string }
  * If customerId is omitted, sends to all customers with notifications enabled.
  * Admin-gated via requireStoreAdmin.
+ *
+ * Product announcements send a `product` payload. The server builds the
+ * Telegram caption (HTML, with two contact buttons) and the WhatsApp post
+ * (WhatsApp formatting, with the DM line) from it, so both channels stay in step.
  *
  * Marketing notices (type "new_product" or "promotion") must carry an image.
  * The image goes out as a Telegram photo and is posted to the newsletter with
@@ -22,17 +26,45 @@ import {
   buildAnnouncementCaption,
   buildGeneralText,
   buildNewsletterText,
+  deriveProductAnnouncement,
   isMarketingNotice,
+  promotionLive,
 } from "@/lib/store/announcement-format";
+import type { TelegramButtons } from "@/lib/store/announcement-format";
 import { z } from "zod";
 
 export const dynamic = "force-dynamic";
 
+const productSchema = z.object({
+  kind: z.enum(["new_product", "price_drop", "promotion"]),
+  name: z.string().trim().min(1).max(200),
+  currency: z.string().trim().max(10).default("ZAR"),
+  basePriceCents: z.coerce.number().int().min(0).max(100_000_000),
+  discountPercent: z.coerce.number().int().min(0).max(90).default(0),
+  discountMessage: z.string().trim().max(80).default(""),
+  discountEndsAt: z.string().nullable().optional(),
+  isSale: z.boolean().default(false),
+  isPublished: z.boolean().default(true),
+  options: z.array(z.string().trim().min(1).max(60)).max(10).default([]),
+  promotion: z
+    .object({
+      title: z.string().trim().max(200).default(""),
+      code: z.string().trim().max(40).default(""),
+      percent: z.coerce.number().int().min(1).max(90),
+      isActive: z.boolean(),
+      startsAt: z.string().nullable().optional(),
+      endsAt: z.string().nullable().optional(),
+    })
+    .optional(),
+});
+
 const notificationSchema = z.object({
   customerId: z.coerce.number().int().positive().optional(),
-  title: z.string().min(1).max(200),
-  message: z.string().min(1).max(1000),
+  // Required for ordinary notices. Product announcements build their own title and message.
+  title: z.string().min(1).max(200).optional(),
+  message: z.string().min(1).max(1000).optional(),
   type: z.string().min(1).max(50).default("general"),
+  product: productSchema.optional(),
   relatedProductId: z.coerce.number().int().positive().optional(),
   relatedOrderId: z.string().optional(),
   // Any form the admin UI can hold: relative upload path, data: URL or absolute URL.
@@ -65,7 +97,69 @@ export async function POST(request: NextRequest) {
       return fail({ status: 400, body: { error: { code: "INVALID_JSON", message: "Request body must be valid JSON." } } });
     }
     const body = notificationSchema.parse(parsed);
-    const marketing = isMarketingNotice(body.type);
+
+    // A product announcement is built from its product payload. Unpublished
+    // products are never announced: customers could not open them.
+    if (body.product && !body.product.isPublished) {
+      return fail({
+        status: 422,
+        body: {
+          error: { code: "NOT_PUBLISHED", message: "Publish the product before announcing it. Hidden products are not announced." },
+        },
+      });
+    }
+    const at = Date.now();
+    if (body.product?.kind === "promotion") {
+      const promo = body.product.promotion;
+      if (!promo) {
+        return fail({ status: 400, body: { error: { code: "INVALID_BODY", message: "A promotion announcement needs its promotion details." } } });
+      }
+      // Same rule as the store: only an active promotion inside its window is shown.
+      const live = promotionLive(
+        { ...promo, title: promo.title ?? "", code: promo.code ?? "", startsAt: promo.startsAt ?? null, endsAt: promo.endsAt ?? null },
+        at,
+      );
+      if (!live) {
+        return fail({
+          status: 422,
+          body: {
+            error: {
+              code: "PROMOTION_NOT_LIVE",
+              message: "This promotion is not live right now (switched off, not started yet, or ended), so nothing was sent.",
+            },
+          },
+        });
+      }
+    }
+    const derived = body.product
+      ? deriveProductAnnouncement(
+          {
+            ...body.product,
+            discountEndsAt: body.product.discountEndsAt ?? null,
+            promotion: body.product.promotion
+              ? {
+                  title: body.product.promotion.title ?? "",
+                  code: body.product.promotion.code ?? "",
+                  percent: body.product.promotion.percent,
+                  isActive: body.product.promotion.isActive,
+                  startsAt: body.product.promotion.startsAt ?? null,
+                  endsAt: body.product.promotion.endsAt ?? null,
+                }
+              : null,
+          },
+          at,
+        )
+      : null;
+    if (!derived && (!body.title || !body.message)) {
+      return fail({
+        status: 400,
+        body: { error: { code: "INVALID_BODY", message: "A title and message are required." } },
+      });
+    }
+    const type = derived?.type ?? body.type;
+    const title = derived?.title ?? body.title ?? "";
+    const message = derived?.message ?? body.message ?? "";
+    const marketing = isMarketingNotice(type);
 
     // Resolve the image before anything is written or sent: a marketing notice
     // without a usable image goes nowhere instead of going out as bare text.
@@ -118,9 +212,9 @@ export async function POST(request: NextRequest) {
               VALUES (?, ?, ?, ?, 0, ?, ?, ?, ?)`,
         args: [
           customerId,
-          body.type,
-          body.title,
-          body.message,
+          type,
+          title,
+          message,
           body.relatedProductId ?? null,
           body.relatedOrderId ?? null,
           now,
@@ -137,9 +231,10 @@ export async function POST(request: NextRequest) {
       .filter((tgId): tgId is number => tgId !== null);
 
     const caption = marketing
-      ? buildAnnouncementCaption({ type: body.type, title: body.title, message: body.message })
+      ? (derived?.caption ?? buildAnnouncementCaption({ type, title, message }))
       : null;
-    const generalText = marketing ? null : buildGeneralText({ title: body.title, message: body.message });
+    const buttons: TelegramButtons | undefined = derived?.buttons;
+    const generalText = marketing ? null : buildGeneralText({ title, message });
 
     const telegram = { photo: 0, textFallback: 0, text: 0, failed: 0, notReached: 0 };
     const startedAt = Date.now();
@@ -159,7 +254,7 @@ export async function POST(request: NextRequest) {
       const outcomes = await Promise.all(
         batch.map(async (tgId): Promise<AnnouncementDelivery | "text" | "failed"> => {
           try {
-            if (caption && image) return await sendTelegramAnnouncement(tgId, image, caption);
+            if (caption && image) return await sendTelegramAnnouncement(tgId, image, caption, buttons);
             return (await sendNotification(tgId, generalText ?? "")) ? "text" : "failed";
           } catch {
             return "failed";
@@ -173,11 +268,13 @@ export async function POST(request: NextRequest) {
     // Newsletter: marketing notices only, always with the image.
     let newsletter: boolean | null = null;
     if (marketing && image) {
-      newsletter = await broadcastToWhatsAppBot(buildNewsletterText({ title: body.title, message: body.message }), image);
+      const newsletterText = derived?.newsletterText ?? buildNewsletterText({ title, message });
+      newsletter = await broadcastToWhatsAppBot(newsletterText, image);
     }
 
     return NextResponse.json({
       success: true,
+      type,
       created,
       sentTo: targetCustomerIds.length,
       imageAttached: Boolean(image),

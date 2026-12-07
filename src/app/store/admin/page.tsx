@@ -18,6 +18,7 @@ import { carByCode, type CarEntry } from "@/lib/car-catalog";
 import { coinToRand } from "@/lib/pricing";
 import { COIN_COSTS as COIN_COSTS_MAP } from "@/lib/coin-costs";
 import { vantaApi, formatPrice, type VantaProduct, type VantaCategory, type VantaPromotion } from "@/lib/store/client";
+import { promotionLive, type ProductAnnouncement, type PromotionDetails } from "@/lib/store/announcement-format";
 import { clientInitData } from "@/lib/client-initdata";
 import { StoreShell } from "@/components/StoreShell";
 import { PageHeading } from "@/components/PageHeading";
@@ -102,6 +103,8 @@ type ProductForm = {
   basePriceCents: string;
   discountPercent: string;
   discountExpiresAt: string;
+  /** Announcement-only wording for the discount. Not saved on the product. */
+  discountMessage: string;
   currency: string;
   stockQuantity: string;
   airSuspension: boolean;
@@ -109,7 +112,6 @@ type ProductForm = {
   hdLogo: boolean;
   isFeatured: boolean;
   isNew: boolean;
-  isSale: boolean;
   isPublished: boolean;
   categoryId: string;
 };
@@ -123,6 +125,7 @@ const EMPTY_FORM: ProductForm = {
   basePriceCents: "",
   discountPercent: "0",
   discountExpiresAt: "",
+  discountMessage: "",
   currency: "ZAR",
   stockQuantity: "1",
   airSuspension: false,
@@ -130,7 +133,6 @@ const EMPTY_FORM: ProductForm = {
   hdLogo: false,
   isFeatured: false,
   isNew: false,
-  isSale: false,
   isPublished: true,
   categoryId: "",
 };
@@ -186,10 +188,12 @@ type AnnouncementSummary = {
  * results separately, so a failure is shown instead of dropped silently.
  */
 async function sendAnnouncement(payload: {
-  title: string;
-  message: string;
   type: string;
   imageUrl?: string;
+  /** Product announcements: the server builds each channel's text from this. */
+  product?: ProductAnnouncement;
+  title?: string;
+  message?: string;
 }): Promise<{ ok: boolean; text: string }> {
   try {
     const res = await fetch("/api/store/admin/notifications", {
@@ -220,6 +224,54 @@ async function sendAnnouncement(payload: {
   } catch (err) {
     return { ok: false, text: err instanceof Error ? err.message : "Network error while announcing." };
   }
+}
+
+/** Feature labels for an announcement, from the ticked product options. */
+function announcementOptions(flags: { airSuspension?: boolean; unlockedBodykits?: boolean; hdLogo?: boolean }): string[] {
+  return [
+    flags.airSuspension ? "Air suspension" : null,
+    flags.unlockedBodykits ? "Unlocked bodykits" : null,
+    flags.hdLogo ? "HD logo" : null,
+  ].filter((o): o is string => o !== null);
+}
+
+/** Promotion details for the store's live-window rule, from a form or a saved promotion. */
+function promotionDetails(src: {
+  title: string;
+  discountCode?: string;
+  discountPercent: number;
+  isActive: boolean;
+  startDate?: string | null;
+  endDate?: string | null;
+}): PromotionDetails {
+  return {
+    title: src.title,
+    code: src.discountCode ?? "",
+    percent: src.discountPercent,
+    isActive: src.isActive,
+    startsAt: src.startDate ?? null,
+    endsAt: src.endDate ?? null,
+  };
+}
+
+/** Announcement payload for a promotion on a product. The store stacks the promotion on the product's own price. */
+function promotionAnnouncement(
+  promo: Parameters<typeof promotionDetails>[0],
+  product: VantaProduct,
+): ProductAnnouncement {
+  return {
+    kind: "promotion",
+    name: product.name,
+    currency: product.currency,
+    basePriceCents: product.basePriceCents,
+    discountPercent: product.discountPercent,
+    discountMessage: "",
+    discountEndsAt: null,
+    isSale: product.isSale,
+    isPublished: product.isPublished,
+    options: announcementOptions(product),
+    promotion: promotionDetails(promo),
+  };
 }
 
 const EMPTY_PROMOTION_FORM: PromotionForm = {
@@ -488,6 +540,7 @@ export default function AdminPage() {
         basePriceCents: String(p.basePriceCents / 100),
         discountPercent: String(p.discountPercent ?? 0),
         discountExpiresAt: toLocalInputValue(p.discountExpiresAt),
+        discountMessage: "",
         currency: p.currency,
         stockQuantity: String(p.stockQuantity),
         airSuspension: p.airSuspension,
@@ -495,7 +548,6 @@ export default function AdminPage() {
         hdLogo: false,
         isFeatured: p.isFeatured,
         isNew: p.isNew,
-        isSale: p.isSale,
         isPublished: p.isPublished,
         categoryId: String(p.categoryId ?? ""),
       });
@@ -575,18 +627,19 @@ export default function AdminPage() {
           discountPercent: v.discountPercent ? parseInt(v.discountPercent, 10) : 0,
           // Empty field = no expiry (explicit null clears one set earlier).
           discountExpiresAt: fromLocalInputValue(form.discountExpiresAt),
-          isSale: form.isSale,
           isPublished: form.isPublished,
           categoryId: v.categoryId ? Number(v.categoryId) : undefined,
         };
         const before = editingId ? products.find((p) => p.id === editingId) : undefined;
         const wasDiscounted = (before?.discountPercent ?? 0) > 0 || Boolean(before?.isSale);
-        const nowDiscounted = body.discountPercent > 0 || body.isSale;
+        // A discount whose end date has passed is over: the store shows full price, so it is not a sale.
+        const discountEnded = Boolean(body.discountExpiresAt) && Date.parse(String(body.discountExpiresAt)) <= Date.now();
+        const nowDiscounted = !discountEnded && body.discountPercent > 0;
         const deepened = body.discountPercent > (before?.discountPercent ?? 0);
         // A price drop is a marketing event: it goes to the in-app bell, Telegram
         // and the newsletter, but only when the product newly goes on sale or the
         // discount deepens, never on unrelated edits.
-        const priceDrop = Boolean(editingId) && nowDiscounted && (!wasDiscounted || deepened);
+        const priceDrop = Boolean(editingId) && body.isPublished && nowDiscounted && (!wasDiscounted || deepened);
         // Saving never needs a photo (drafts and bulk stock entry are fine). An
         // announcement does: without an image it is skipped, and the admin is told.
         const canAnnounce = Boolean(body.imageUrl);
@@ -595,12 +648,21 @@ export default function AdminPage() {
           if (priceDrop && !canAnnounce) {
             toast.info("Product updated. Price drop not announced.", "Add a product photo, then announce it. Customers and the newsletter get the photo.");
           } else if (priceDrop) {
-            const newPriceCents = Math.round((body.basePriceCents * (100 - body.discountPercent)) / 100);
             const note = await sendAnnouncement({
-              title: `Price drop: ${body.name}`,
-              message: `${body.name} just dropped to R ${(newPriceCents / 100).toFixed(2)}${body.discountPercent ? ` (${body.discountPercent}% off)` : ""}. Grab it in the store!`,
               type: "promotion",
               imageUrl: body.imageUrl,
+              product: {
+                kind: "price_drop",
+                name: body.name,
+                currency: body.currency,
+                basePriceCents: body.basePriceCents,
+                discountPercent: body.discountPercent,
+                discountMessage: form.discountMessage,
+                discountEndsAt: body.discountExpiresAt ?? null,
+                isSale: body.discountPercent > 0,
+                isPublished: body.isPublished,
+                options: announcementOptions(form),
+              },
             });
             if (note.ok) toast.success("Product updated. Price drop announced.", note.text);
             else toast.error("Product saved, but the price drop was not announced.", note.text);
@@ -612,12 +674,24 @@ export default function AdminPage() {
           setProductSaveProgress((p) => (p ? { ...p, step: 1 } : p));
           if (!canAnnounce) {
             toast.info("Product created as a draft.", "No photo, so it was not announced. Add an image to announce it.");
+          } else if (!body.isPublished) {
+            toast.info("Product created as hidden.", "Hidden products are not announced. Publish it, then use Announce.");
           } else {
           const note = await sendAnnouncement({
-            title: "New Vehicle Added",
-            message: `A new ${body.name} has been added to the catalog. Check it out now!`,
             type: "new_product",
             imageUrl: body.imageUrl,
+            product: {
+              kind: "new_product",
+              name: body.name,
+              currency: body.currency,
+              basePriceCents: body.basePriceCents,
+              discountPercent: body.discountPercent,
+              discountMessage: form.discountMessage,
+              discountEndsAt: body.discountExpiresAt ?? null,
+              isSale: body.discountPercent > 0,
+              isPublished: body.isPublished,
+              options: announcementOptions(form),
+            },
           });
           if (note.ok) toast.success("Product created and announced.", note.text);
           else toast.error("Product saved, but it was not announced.", note.text);
@@ -818,22 +892,41 @@ export default function AdminPage() {
         };
         // Saving never needs a photo; an announcement does (see product save).
         const promoCanAnnounce = Boolean(body.imageUrl);
+        const promoDraft = promotionAnnouncement(
+          { title: body.title, discountCode: body.discountCode, discountPercent: body.discountPercent, isActive: body.isActive, startDate: body.startDate, endDate: body.endDate },
+          attached,
+        );
+        const promoLiveNow = promoDraft.promotion ? promotionLive(promoDraft.promotion) : false;
         if (editingPromotionId) {
           await vantaApi.updatePromotion(editingPromotionId, body);
+          // Announce when a promotion turns on or its discount deepens, like a price drop.
+          const before = promotions.find((x) => x.id === editingPromotionId);
+          const wasLive = before ? promotionLive(promotionDetails(before)) : false;
+          const deepened = body.discountPercent > (before?.discountPercent ?? 0);
+          if (promoLiveNow && (!wasLive || deepened)) {
+            if (!promoCanAnnounce) {
+              toast.info("Promotion updated. Not announced.", "Add an image to announce it. Customers and the newsletter get the photo.");
+            } else if (!attached.isPublished) {
+              toast.info("Promotion updated. Not announced.", "The linked product is hidden.");
+            } else {
+              const note = await sendAnnouncement({ type: "promotion", imageUrl: body.imageUrl, product: promoDraft });
+              if (note.ok) toast.success("Promotion announced.", note.text);
+              else toast.error("Promotion saved, but it was not announced.", note.text);
+            }
+          }
         } else {
           await vantaApi.createPromotion(body);
           setPromotionSaveProgress((p) => (p ? { ...p, step: 1 } : p));
           if (!promoCanAnnounce) {
             toast.info("Promotion saved.", "No photo, so it was not announced. Add an image to announce it.");
+          } else if (!promoLiveNow) {
+            toast.info("Promotion saved, not announced.", "It is switched off, starts later, or has ended. Announcements go out only while a promotion is live.");
+          } else if (!attached.isPublished) {
+            toast.info("Promotion saved, not announced.", "The linked product is hidden.");
           } else {
-          const note = await sendAnnouncement({
-            title: "New Promotion",
-            message: `New promotion: ${body.title}. ${body.description || ""}`,
-            type: "promotion",
-            imageUrl: body.imageUrl,
-          });
-          if (note.ok) toast.success("Promotion announced.", note.text);
-          else toast.error("Promotion saved, but it was not announced.", note.text);
+            const note = await sendAnnouncement({ type: "promotion", imageUrl: body.imageUrl, product: promoDraft });
+            if (note.ok) toast.success("Promotion announced.", note.text);
+            else toast.error("Promotion saved, but it was not announced.", note.text);
           }
         }
         setPromotionSaveProgress((p) => (p ? { ...p, step: editingPromotionId ? 1 : 2 } : p));
@@ -895,6 +988,10 @@ export default function AdminPage() {
     const handleAnnounceProduct = async (p: VantaProduct) => {
       if (!(await confirmAction(`Announce ${p.name} to customers and the newsletter?`, { confirmLabel: "Announce" }))) return;
       try {
+        if (!p.isPublished) {
+          toast.error("Publish the product first.", "Hidden products are not announced.");
+          return;
+        }
         const { media } = await vantaApi.media(p.id);
         const image = media[0]?.publicUrl;
         if (!image) {
@@ -902,10 +999,20 @@ export default function AdminPage() {
           return;
         }
         const note = await sendAnnouncement({
-          title: "New Vehicle Added",
-          message: `A new ${p.name} has been added to the catalog. Check it out now!`,
           type: "new_product",
           imageUrl: image,
+          product: {
+            kind: "new_product",
+            name: p.name,
+            currency: p.currency,
+            basePriceCents: p.basePriceCents,
+            discountPercent: p.discountPercent,
+            discountMessage: "",
+            discountEndsAt: p.discountExpiresAt ?? null,
+            isSale: p.isSale,
+            isPublished: p.isPublished,
+            options: announcementOptions(p),
+          },
         });
         if (note.ok) toast.success(`${p.name} announced.`, note.text);
         else toast.error(`${p.name} was not fully announced.`, note.text);
@@ -1893,6 +2000,16 @@ export default function AdminPage() {
               </p>
             )}
           </Field>
+          <Field label="Discount message (optional)" htmlFor="discount-message" hint="Shown only in the announcement, e.g. Launch week special. Leave empty to show the percentage.">
+            <input
+              id="discount-message"
+              type="text"
+              maxLength={80}
+              value={form.discountMessage}
+              onChange={(e) => handleChange("discountMessage", e.target.value)}
+              className="w-full border border-input bg-background px-3 py-2 rounded-md text-sm text-foreground"
+            />
+          </Field>
           <Field
             label="Stock"
             htmlFor="stock"
@@ -2015,17 +2132,6 @@ export default function AdminPage() {
               />
               <div className="checkmark"></div>
               <span className="text-base font-bold text-foreground">Featured on home page</span>
-            </label>
-          </Field>
-          <Field label="Sale">
-            <label className="custom-checkbox">
-              <input
-                type="checkbox"
-                checked={form.isSale}
-                onChange={(e) => handleChange("isSale", e.target.checked)}
-              />
-              <div className="checkmark"></div>
-              <span className="text-base font-bold text-foreground">Sale badge</span>
             </label>
           </Field>
           <Field label="Published">

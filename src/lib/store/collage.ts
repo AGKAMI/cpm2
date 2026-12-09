@@ -1,15 +1,28 @@
 /**
- * Builds one collage from several cover images, in the same even grid the
- * app's tiles use (CoverArt). The app serves these at
+ * Builds one collage from the app's cover images, laid out the way the app's
+ * tiles are laid out (CoverArt / GameHubShell). The app serves these at
  * /api/store/covers/collage/<name>, so the Telegram bot sends the same
  * pictures without storing its own copies.
+ *
+ * A collage is a tree. A string is one cover image. An array is a set of
+ * tiles: they share the space in an even grid (CoverArt's column rule), and a
+ * tile that is itself an array is a collage of its own, so an app tile that
+ * holds several options (the CPM 1 Accounts tile) keeps its grid inside its
+ * cell. Every collage is one 16:9 canvas.
  */
 import sharp from "sharp";
+import type { CollageNode } from "./covers";
 
-/** One cell of the grid, in pixels. Every source cover is cropped to this 16:9 size. */
-export const CELL_W = 480;
-export const CELL_H = 270;
+/** The whole collage, in pixels: 16:9, the same shape as every bot and app image. */
+export const CANVAS_W = 1280;
+export const CANVAS_H = 720;
+/** Space between tiles. */
 export const GAP = 4;
+
+export type Rect = { left: number; top: number; width: number; height: number };
+
+/** One image drawn at one place on the canvas. */
+export type Placement = Rect & { path: string };
 
 /** Columns for n tiles, as CoverArt lays them out. */
 export function columnsFor(n: number): number {
@@ -18,43 +31,55 @@ export function columnsFor(n: number): number {
   return 3;
 }
 
-export type GridLayout = {
-  cols: number;
-  rows: number;
-  width: number;
-  height: number;
-  cells: { left: number; top: number }[];
-};
-
-/** Where each of n cells sits, and the size of the whole collage. */
-export function gridLayout(n: number): GridLayout {
+/** Where every image of a collage sits on the canvas. */
+export function placements(node: CollageNode, rect: Rect = { left: 0, top: 0, width: CANVAS_W, height: CANVAS_H }): Placement[] {
+  if (typeof node === "string") return [{ path: node, ...rect }];
+  const n = node.length;
+  if (n === 0) return [];
   const cols = columnsFor(n);
   const rows = Math.ceil(n / cols);
-  return {
-    cols,
-    rows,
-    width: cols * CELL_W + (cols - 1) * GAP,
-    height: rows * CELL_H + (rows - 1) * GAP,
-    cells: Array.from({ length: n }, (_, i) => ({
-      left: (i % cols) * (CELL_W + GAP),
-      top: Math.floor(i / cols) * (CELL_H + GAP),
-    })),
-  };
+  const cellW = (rect.width - GAP * (cols - 1)) / cols;
+  const cellH = (rect.height - GAP * (rows - 1)) / rows;
+  return node.flatMap((child, i) =>
+    placements(child, {
+      left: rect.left + (i % cols) * (cellW + GAP),
+      top: rect.top + Math.floor(i / cols) * (cellH + GAP),
+      width: cellW,
+      height: cellH,
+    }),
+  );
 }
 
-/** Composes the images into one JPEG, in the order given. */
-export async function composeCollage(images: Buffer[]): Promise<Buffer> {
-  if (images.length === 0) throw new Error("a collage needs at least one cover");
-  const layout = gridLayout(images.length);
+/** Every distinct image path a collage draws on. */
+export function leafPaths(node: CollageNode): string[] {
+  return [...new Set(placements(node).map((p) => p.path))];
+}
+
+/** Composes the collage into one JPEG. `fetchImage` returns a cover's bytes by its path. */
+export async function composeCollage(
+  node: CollageNode,
+  fetchImage: (path: string) => Promise<Buffer>,
+): Promise<Buffer> {
+  const places = placements(node);
+  if (places.length === 0) throw new Error("a collage needs at least one cover");
+  const sources = new Map<string, Buffer>();
+  await Promise.all(
+    leafPaths(node).map(async (path) => {
+      sources.set(path, await fetchImage(path));
+    }),
+  );
   const composites = await Promise.all(
-    images.map(async (image, i) => ({
-      input: await sharp(image).resize(CELL_W, CELL_H, { fit: "cover" }).png().toBuffer(),
-      left: layout.cells[i].left,
-      top: layout.cells[i].top,
+    places.map(async (p) => ({
+      input: await sharp(sources.get(p.path)!)
+        .resize(Math.round(p.width), Math.round(p.height), { fit: "cover" })
+        .png()
+        .toBuffer(),
+      left: Math.round(p.left),
+      top: Math.round(p.top),
     })),
   );
   return sharp({
-    create: { width: layout.width, height: layout.height, channels: 3, background: { r: 9, g: 9, b: 10 } },
+    create: { width: CANVAS_W, height: CANVAS_H, channels: 3, background: { r: 9, g: 9, b: 10 } },
   })
     .composite(composites)
     .jpeg({ quality: 82 })

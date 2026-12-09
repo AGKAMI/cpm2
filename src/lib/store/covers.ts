@@ -60,6 +60,9 @@
  *  cutout on the tile is the same size. */
 export type CoverPanel = string | string[];
 
+/** A collage tree: a string is one cover image; an array is tiles sharing a grid, and a tile that is an array is a collage of its own (see collage.ts). */
+export type CollageNode = string | CollageNode[];
+
 export type GameKey = "cpm1" | "cpm2";
 
 /** The four account types sold under CPM1 Accounts (user-defined set). */
@@ -158,17 +161,17 @@ export const GAME_COVER_PANELS: Record<GameKey, CoverPanel[]> = {
  * the app's tiles, so the bot stores no images of its own. Each list is the
  * tiles in the order GAME_COVER_PANELS and CPM1_ACCOUNT_OPTIONS give them.
  */
-export const TELEGRAM_COLLAGES = {
-  /** Shop screen: every option of both games. */
-  store: [...GAME_COVER_PANELS.cpm1.flat(), ...GAME_COVER_PANELS.cpm2.flat()],
-  /** A game's home: that game's tiles. */
-  "cpm1-home": GAME_COVER_PANELS.cpm1.flat(),
-  "cpm2-home": GAME_COVER_PANELS.cpm2.flat(),
+export const TELEGRAM_COLLAGES: Record<string, CollageNode> = {
+  /** Menu → Shop: the app's store home, one tile per game (CPM 2, then CPM 1), each a collage of its options. */
+  shop: [GAME_COVER_PANELS.cpm2.flat(), GAME_COVER_PANELS.cpm1.flat()],
+  /** A game's screen (CPM 1 / CPM 2): the app's game page, one tile per section, each tile its own collage. */
+  "cpm1-home": Object.values(SECTION_COVERS.cpm1).map((panels) => panels.flat()),
+  "cpm2-home": Object.values(SECTION_COVERS.cpm2).map((panels) => panels.flat()),
   /** CPM 1 Accounts: its four account types. */
   "cpm1-accounts": CPM1_ACCOUNT_OPTIONS.map((o) => o.image),
-} as const;
+};
 
-export type CollageName = keyof typeof TELEGRAM_COLLAGES;
+export type CollageName = string;
 
 /** The app's URL for a collage. Relative, so the bot joins it to the site's origin. */
 export function collageUrl(name: CollageName): string {
@@ -182,7 +185,7 @@ export function collageUrl(name: CollageName): string {
  */
 export const TELEGRAM_COVERS = {
   /** Shop screen: every option of both games. */
-  store: collageUrl("store"),
+  store: collageUrl("shop"),
   /** A game's categories screen: that game's home tile. */
   game: {
     cpm1: collageUrl("cpm1-home"),

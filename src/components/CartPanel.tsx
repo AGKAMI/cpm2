@@ -211,9 +211,13 @@ export function CartPanel({ variant = "page", onNavigate }: CartPanelProps) {
   }, [fetchCart]);
 
   const inc = (productId: number, stock: number) => {
-    if (busy.has(productId)) return;
-    setBusy((s) => new Set([...s, productId]));
-    addToCartLocal(productId, 1);
+      if (busy.has(productId)) return;
+      // Never go above available stock (or the cart's 5-unit cap), even if the
+      // button's disabled state ever loses a race with a fast double click.
+      const current = items.find((i) => i.productId === productId)?.quantity ?? 1;
+      if (current >= Math.min(5, stock)) return;
+      setBusy((s) => new Set([...s, productId]));
+      addToCartLocal(productId, 1);
     setBusy((s) => new Set([...s].filter((id) => id !== productId)));
   };
 
@@ -396,32 +400,36 @@ export function CartPanel({ variant = "page", onNavigate }: CartPanelProps) {
             </div>
 
             <div className="flex items-center justify-between gap-3 px-4 py-3 border-t border-border">
-              <div className="flex items-center gap-2 border border-border rounded-md">
-                <Button
-                  variant="outline"
-                  size="icon"
-                  onClick={() => dec(item.productId)}
-                  disabled={busy.has(item.productId) || item.quantity <= 1}
-                  aria-label={`Decrease ${item.name}`}
-                >
-                  −
-                </Button>
-                <span className="px-2 text-xs font-medium text-foreground">
-                  {item.quantity}
-                </span>
-                <Button
-                  variant="outline"
-                  size="icon"
-                  onClick={() => inc(item.productId, item.stockQuantity)}
-                  disabled={
-                    busy.has(item.productId) ||
-                    item.quantity >= Math.min(5, item.stockQuantity)
-                  }
-                  aria-label={`Increase ${item.name}`}
-                >
-                  +
-                </Button>
-              </div>
+              {/* Quantity controls only when more than one can actually be bought —
+                  a stock-1 (or sold-out) item shows no picker at all. */}
+              {Math.min(5, item.stockQuantity) > 1 && (
+                <div className="flex items-center gap-2 border border-border rounded-md">
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    onClick={() => dec(item.productId)}
+                    disabled={busy.has(item.productId) || item.quantity <= 1}
+                    aria-label={`Decrease ${item.name}`}
+                  >
+                    −
+                  </Button>
+                  <span className="px-2 text-xs font-medium text-foreground">
+                    {item.quantity}
+                  </span>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    onClick={() => inc(item.productId, item.stockQuantity)}
+                    disabled={
+                      busy.has(item.productId) ||
+                      item.quantity >= Math.min(5, item.stockQuantity)
+                    }
+                    aria-label={`Increase ${item.name}`}
+                  >
+                    +
+                  </Button>
+                </div>
+              )}
               <Button
                 variant="destructive"
                 size="icon"

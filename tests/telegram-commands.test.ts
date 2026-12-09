@@ -788,20 +788,21 @@ describe("bot screens wear the app's covers, the same picture as the app tile", 
 
   it("the shop collage is built by the app from the same options and grid as the app's store tile", () => {
     const collage = read("src/lib/store/collage.ts");
-    assert.ok(collage.includes("export const CELL_H = 270"), "16:9 cells");
+    assert.ok(collage.includes("export const CANVAS_H = 720"), "a 16:9 canvas");
     assert.ok(collage.includes("export function columnsFor"), "CoverArt's column rule");
     const covers = read("src/lib/store/covers.ts");
-    assert.ok(covers.includes("store: [...GAME_COVER_PANELS.cpm1.flat(), ...GAME_COVER_PANELS.cpm2.flat()]"), "every option of both games");
+    assert.ok(covers.includes('shop: [GAME_COVER_PANELS.cpm2.flat(), GAME_COVER_PANELS.cpm1.flat()]'), "the shop is the app's two game tiles");
+    assert.ok(covers.includes('"cpm1-home": Object.values(SECTION_COVERS.cpm1)'), "CPM 1's screen is the app's section tiles");
     const route = read("src/app/api/store/covers/collage/[name]/route.ts");
-    assert.ok(route.includes("TELEGRAM_COLLAGES[name]"), "the route serves the collage list");
+    assert.ok(route.includes("composeCollage(TELEGRAM_COLLAGES[name]"), "the route serves the collage tree");
   });
 
   it("the bot stores no collage files: the app builds them, and nothing in public/ or scripts/ is a copy", () => {
     assert.ok(!existsSync(join(root, "scripts", "build-telegram-covers.mjs")));
-    for (const name of ["store", "cpm1-home", "cpm2-home", "cpm1-accounts"]) {
+    for (const name of ["shop", "cpm1-home", "cpm2-home", "cpm1-accounts"]) {
       assert.ok(!existsSync(join(root, "public", "covers", "telegram", `${name}.jpg`)), `${name}.jpg must not be stored`);
     }
-    assert.ok(read("src/lib/store/covers.ts").includes('collageUrl("store")'));
+    assert.ok(read("src/lib/store/covers.ts").includes('collageUrl("shop")'));
   });
 });
 

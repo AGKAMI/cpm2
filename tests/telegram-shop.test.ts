@@ -22,7 +22,8 @@ import {
   type ShopProduct,
 } from "../src/lib/store/telegram-shop.ts";
 import type { Keyboard } from "../src/lib/store/telegram-commands.ts";
-import { gridLayout } from "../src/lib/store/collage.ts";
+import { CANVAS_H, CANVAS_W, GAP, placements, type Placement } from "../src/lib/store/collage.ts";
+import { GAME_COVER_PANELS, TELEGRAM_COLLAGES, type CollageNode } from "../src/lib/store/covers.ts";
 
 const img = "https://shop.example/covers/x.jpg";
 const product = (over: Partial<ShopProduct> & { id: number; name: string }): ShopProduct => ({
@@ -153,20 +154,46 @@ describe("callback parsing", () => {
   });
 });
 
-describe("collage grid", () => {
-  // The sizes match the collages the bot used to store, so the app's collage
-  // route renders the same picture the app's tile shows.
-  it("lays the tiles out as the app does, and sizes the collage to match", () => {
-    assert.deepEqual([gridLayout(8).cols, gridLayout(8).rows, gridLayout(8).width, gridLayout(8).height], [3, 3, 1448, 818]);
-    assert.deepEqual([gridLayout(6).cols, gridLayout(6).rows, gridLayout(6).width, gridLayout(6).height], [3, 2, 1448, 544]);
-    assert.deepEqual([gridLayout(4).cols, gridLayout(4).rows, gridLayout(4).width, gridLayout(4).height], [2, 2, 964, 544]);
-    assert.deepEqual([gridLayout(2).cols, gridLayout(2).rows, gridLayout(2).width, gridLayout(2).height], [2, 1, 964, 270]);
+describe("collage layout", () => {
+  // Every collage is one 16:9 canvas, and each tile sits where the app's tile grid puts it.
+  it("draws every collage on a 16:9 canvas, one image per leaf", () => {
+    assert.deepEqual([CANVAS_W, CANVAS_H], [1280, 720]);
+    assert.equal(CANVAS_W / CANVAS_H, 16 / 9);
+    for (const name of Object.keys(TELEGRAM_COLLAGES)) {
+      const places = placements(TELEGRAM_COLLAGES[name]);
+      const leaves = (node: CollageNode): number => (typeof node === "string" ? 1 : node.reduce((n, c) => n + leaves(c), 0));
+      assert.equal(places.length, leaves(TELEGRAM_COLLAGES[name]), name);
+    }
+  });
+
+  it("the shop is two game tiles side by side, CPM 2 then CPM 1, as the app's store home", () => {
+    assert.deepEqual(TELEGRAM_COLLAGES.shop, [GAME_COVER_PANELS.cpm2.flat(), GAME_COVER_PANELS.cpm1.flat()]);
+    const paths = placements(TELEGRAM_COLLAGES.shop).map((p) => p.path);
+    assert.deepEqual(paths.slice(0, 2), GAME_COVER_PANELS.cpm2.flat(), "CPM 2's two tiles come first");
+    assert.deepEqual(paths.slice(2), GAME_COVER_PANELS.cpm1.flat(), "then CPM 1's six");
+  });
+
+  it("CPM 1's screen is the app's game page: Accounts (a 2x2 of its types), Cars and Services", () => {
+    const tiles = TELEGRAM_COLLAGES["cpm1-home"] as CollageNode[];
+    assert.equal(tiles.length, 3);
+    assert.equal((tiles[0] as CollageNode[]).length, 4);
+    const places = placements(TELEGRAM_COLLAGES["cpm1-home"]);
+    const accounts = places.filter((p) => p.path.includes("cpm1-accounts"));
+    assert.equal(accounts.length, 4);
+    assert.ok(places.some((p) => p.path === "/covers/cpm1-cars.jpg"));
+    assert.ok(places.some((p) => p.path === "/covers/cpm1-services.jpg"));
+  });
+
+  it("CPM 2's screen is the app's game page: Accounts and Cars", () => {
+    const tiles = TELEGRAM_COLLAGES["cpm2-home"] as CollageNode[];
+    assert.deepEqual(tiles, [["/covers/cpm2-accounts-full-50m-20-24k.jpg"], ["/covers/cpm2-cars.jpg"]]);
   });
 
   it("places the first tile top-left and steps across by a cell and a gap", () => {
-    const cells = gridLayout(6).cells;
-    assert.deepEqual(cells[0], { left: 0, top: 0 });
-    assert.deepEqual(cells[1], { left: 484, top: 0 });
-    assert.deepEqual(cells[3], { left: 0, top: 274 });
+    const places = placements(["a.jpg", "b.jpg", "c.jpg", "d.jpg", "e.jpg", "f.jpg"]);
+    const cell = (CANVAS_W - 2 * GAP) / 3;
+    assert.deepEqual([places[0].left, places[0].top], [0, 0]);
+    assert.equal(Math.round(places[1].left), Math.round(cell + GAP));
+    assert.equal(Math.round(places[3].top), Math.round((CANVAS_H - GAP) / 2 + GAP));
   });
 });

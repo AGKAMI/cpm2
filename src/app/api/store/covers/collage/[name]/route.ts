@@ -1,6 +1,6 @@
 /**
  * VANTA GARAGE — collage covers for the Telegram bot.
- * GET /api/store/covers/collage/<name>   (store | cpm1-home | cpm2-home | cpm1-accounts)
+ * GET /api/store/covers/collage/<name>   (shop | cpm1-home | cpm2-home | cpm1-accounts)
  *
  * Each collage is built from the app's own cover files (TELEGRAM_COLLAGES),
  * in the same grid as the app's tiles, so the app and the bot always show the
@@ -25,14 +25,11 @@ export async function GET(
 
   try {
     // The covers are the app's own static files, fetched from this deployment.
-    const images = await Promise.all(
-      TELEGRAM_COLLAGES[name].map(async (path) => {
-        const res = await fetch(new URL(path, request.url));
-        if (!res.ok) throw new Error(`cover ${path} answered HTTP ${res.status}`);
-        return Buffer.from(await res.arrayBuffer());
-      }),
-    );
-    const jpeg = await composeCollage(images);
+    const jpeg = await composeCollage(TELEGRAM_COLLAGES[name], async (path) => {
+      const res = await fetch(new URL(path, request.url));
+      if (!res.ok) throw new Error(`cover ${path} answered HTTP ${res.status}`);
+      return Buffer.from(await res.arrayBuffer());
+    });
     return new Response(new Uint8Array(jpeg), {
       headers: {
         "Content-Type": "image/jpeg",

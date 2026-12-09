@@ -32,9 +32,12 @@ import {
   plainBackKeyboard,
   sanitizeKeyboard,
 } from "@/lib/store/telegram-commands";
+import { parseAccountPress, parseSectionPress } from "@/lib/store/telegram-shop";
 import {
-  renderCategories,
+  renderAccountType,
   renderCategoryProducts,
+  renderGameSections,
+  renderSection,
   renderProduct,
   renderScreen,
   setOrderUpdates,
@@ -261,7 +264,7 @@ export async function POST(request: NextRequest) {
       // --- Main menu, in-chat screens (m:<view>, m:notif:on|off), product cards (p:<id>:<qty>) ---
       const press = data ? parseMenuPress(data) : null;
       const productPress = data ? parseProductPress(data) : null;
-      if (data && /^(m|p|g|c|s):/.test(data)) {
+      if (data && /^(m|p|g|c|s|k|a):/.test(data)) {
         const callbackMessage = (body.callback_query as {
           message?: { message_id?: number; chat?: { type?: string }; photo?: unknown };
         }).message;
@@ -270,14 +273,20 @@ export async function POST(request: NextRequest) {
         // With no message attached, the button's chat is the user's own private chat.
         const isPrivate = callbackMessage ? callbackMessage.chat?.type === "private" : true;
         const gamePress = data ? parseGamePress(data) : null;
+        const sectionPress = data ? parseSectionPress(data) : null;
+        const accountPress = data ? parseAccountPress(data) : null;
         const categoryPress = data ? parseCategoryPress(data) : null;
         const starsPress = data ? parseStarsPress(data) : null;
-        if (gamePress || categoryPress) {
-          // Shop navigation: a game's categories, or one page of a category's products.
+        if (gamePress || sectionPress || accountPress || categoryPress) {
+          // Shop navigation: game → section → account type or category → products.
           try {
             const screen = gamePress
-              ? await renderCategories(gamePress, origin)
-              : await renderCategoryProducts(categoryPress!.game, categoryPress!.categoryId, categoryPress!.page, origin);
+              ? await renderGameSections(gamePress, origin)
+              : sectionPress
+                ? await renderSection(sectionPress.game, sectionPress.section, sectionPress.page, origin)
+                : accountPress
+                  ? await renderAccountType(accountPress.game, accountPress.slug, accountPress.page, origin)
+                  : await renderCategoryProducts(categoryPress!.game, categoryPress!.categoryId, categoryPress!.page, origin);
             await showScreen(token, chatId, callbackMessage, screen, isPrivate);
           } catch (err) {
             console.error("Bot shop screen failed:", err);

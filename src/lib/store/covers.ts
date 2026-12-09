@@ -153,22 +153,45 @@ export const GAME_COVER_PANELS: Record<GameKey, CoverPanel[]> = {
 };
 
 /**
+ * Collages the Telegram bot sends as photos. Each one is built by the app at
+ * /api/store/covers/collage/<name> from the covers below, in the same grid as
+ * the app's tiles, so the bot stores no images of its own. Each list is the
+ * tiles in the order GAME_COVER_PANELS and CPM1_ACCOUNT_OPTIONS give them.
+ */
+export const TELEGRAM_COLLAGES = {
+  /** Shop screen: every option of both games. */
+  store: [...GAME_COVER_PANELS.cpm1.flat(), ...GAME_COVER_PANELS.cpm2.flat()],
+  /** A game's home: that game's tiles. */
+  "cpm1-home": GAME_COVER_PANELS.cpm1.flat(),
+  "cpm2-home": GAME_COVER_PANELS.cpm2.flat(),
+  /** CPM 1 Accounts: its four account types. */
+  "cpm1-accounts": CPM1_ACCOUNT_OPTIONS.map((o) => o.image),
+} as const;
+
+export type CollageName = keyof typeof TELEGRAM_COLLAGES;
+
+/** The app's URL for a collage. Relative, so the bot joins it to the site's origin. */
+export function collageUrl(name: CollageName): string {
+  return `/api/store/covers/collage/${name}`;
+}
+
+/**
  * Covers the Telegram bot sends as photos, each the same picture the app's
- * tile shows for that option. Game homes and the shop are collages built once
- * by scripts/build-telegram-covers.mjs; single options reuse the app's files.
+ * tile shows for that option. Collages come from the app's collage route; a
+ * single option reuses the app's own file.
  */
 export const TELEGRAM_COVERS = {
   /** Shop screen: every option of both games. */
-  store: "/covers/telegram/store.jpg",
+  store: collageUrl("store"),
   /** A game's categories screen: that game's home tile. */
   game: {
-    cpm1: "/covers/telegram/cpm1-home.jpg",
-    cpm2: "/covers/telegram/cpm2-home.jpg",
+    cpm1: collageUrl("cpm1-home"),
+    cpm2: collageUrl("cpm2-home"),
   } as Record<GameKey, string>,
   /** A category's products: the cover of the section the category sits in. */
   section: {
     cpm1: {
-      accounts: "/covers/telegram/cpm1-accounts.jpg",
+      accounts: collageUrl("cpm1-accounts"),
       cars: "/covers/cpm1-cars.jpg",
       services: "/covers/cpm1-services.jpg",
     },

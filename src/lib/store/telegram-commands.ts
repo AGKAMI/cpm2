@@ -130,52 +130,15 @@ export function mainMenuKeyboard(origin: string): Keyboard {
 export function gamesKeyboard(origin: string): Keyboard {
   const links = storeLinks(origin);
   return [
-    [{ text: "🚗 CPM 2 cars & accounts", callback_data: "g:cpm2" }],
-    [{ text: "🚙 CPM 1", callback_data: "g:cpm1" }],
+    [{ text: "🎮 CPM 1", callback_data: "g:cpm1" }],
+    [{ text: "🎮 CPM 2", callback_data: "g:cpm2" }],
     [miniApp("🛍 Browse everything", links.shop)],
     BACK_ROW,
   ];
 }
 
 /** A game's categories, two per row, then "all" and the store link. */
-export function categoriesKeyboard(
-  game: "cpm1" | "cpm2",
-  categories: { id: number; name: string }[],
-  origin: string,
-): Keyboard {
-  const links = storeLinks(origin);
-  const rows: Keyboard = [];
-  for (let i = 0; i < categories.length; i += 2) {
-    rows.push(
-      categories.slice(i, i + 2).map((c) => ({
-        text: truncate(c.name, 28),
-        callback_data: `c:${game}:${c.id}:1`,
-      })),
-    );
-  }
-  rows.push([{ text: `🛒 All ${game.toUpperCase()}`, callback_data: `c:${game}:0:1` }]);
-  rows.push([miniApp(`🌐 Open ${game.toUpperCase()} in the store`, `${links.base}/store/${game}`)]);
-  rows.push([{ text: "⬅ Games", callback_data: "m:shop" }, { text: "⬅ Menu", callback_data: "m:home" }]);
-  return rows;
-}
-
 /** One page of products in a category, with previous and next. */
-export function productPageKeyboard(
-  game: "cpm1" | "cpm2",
-  categoryId: number,
-  page: number,
-  pageCount: number,
-  items: { id: number; name: string }[],
-): Keyboard {
-  const rows: Keyboard = items.map((p) => [{ text: truncate(p.name, 40), callback_data: `p:${p.id}:1` }]);
-  const nav: ButtonSpec[] = [];
-  if (page > 1) nav.push({ text: "◀ Previous", callback_data: `c:${game}:${categoryId}:${page - 1}` });
-  if (page < pageCount) nav.push({ text: "Next ▶", callback_data: `c:${game}:${categoryId}:${page + 1}` });
-  if (nav.length > 0) rows.push(nav);
-  rows.push([{ text: "⬅ Categories", callback_data: `g:${game}` }, { text: "⬅ Menu", callback_data: "m:home" }]);
-  return rows;
-}
-
 export function accountKeyboard(linkText: string, url: string): Keyboard {
   return [[miniApp(linkText, url)], BACK_ROW];
 }
@@ -373,28 +336,8 @@ export function notificationsText(enabled: boolean, unread: number, items: Notif
   return `${head}\n\n${status}\n\n${lines.join("\n")}`;
 }
 
-export type ShopItem = { id: number; name: string; priceCents: number; onSale: boolean };
-
 export function gamesText(): string {
   return `<b>Shop</b>\n\nChoose a game to browse.`;
-}
-
-export function categoriesText(game: "cpm1" | "cpm2", hasCategories: boolean): string {
-  const title = game.toUpperCase();
-  return hasCategories
-    ? `<b>${title}</b>\n\nChoose a category.`
-    : `<b>${title}</b>\n\nNothing is listed here yet.`;
-}
-
-export function shopText(items: ShopItem[]): string {
-  if (items.length === 0) {
-    return `<b>Shop</b>\n\nNothing is listed right now. Check back soon.`;
-  }
-  const lines = items.map((p) => {
-    const tag = p.onSale ? " 🏷" : "";
-    return `• ${escapeHtml(truncate(p.name, 60))} — ${escapeHtml(formatMoney(p.priceCents, "ZAR"))}${tag}`;
-  });
-  return `<b>Products</b>\n\nTap a product to see it and buy.\n\n${lines.join("\n")}`;
 }
 
 /** Caption for a product card. Photo captions are capped at 1024 characters, so keep it short. */

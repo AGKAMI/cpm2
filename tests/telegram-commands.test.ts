@@ -29,21 +29,25 @@ import {
   ACCOUNT_VIEWS,
   privateOnlyText,
   genericErrorText,
-  productPageKeyboard,
-  categoriesKeyboard,
   gamesKeyboard,
   parseGamePress,
   parseCategoryPress,
   parseStarsPress,
-  shopText,
   storeLinks,
   walletText,
   type Keyboard,
 } from "../src/lib/store/telegram-commands.ts";
+import {
+  carCategoriesKeyboard,
+  parseAccountPress,
+  parseSectionPress,
+  productListKeyboard,
+} from "../src/lib/store/telegram-shop.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const read = (rel: string) => readFileSync(join(root, rel), "utf8");
 const ORIGIN = "https://shop.example";
+const BACK_CARS = { text: "⬅ Cars", callback_data: "k:cpm2:cars:1" };
 
 const allButtons = (kb: Keyboard) => kb.flat();
 const callbacks = (kb: Keyboard) =>
@@ -102,9 +106,9 @@ describe("keyboards", () => {
   it("every callback button sends data the bot accepts and that fits Telegram's 64-byte limit", () => {
     const keyboards: Keyboard[] = [
       mainMenuKeyboard(ORIGIN),
-      productPageKeyboard("cpm2", 0, 1, 1, [{ id: 1, name: "A" }]),
+      productListKeyboard([{ id: 1, name: "A", basePriceCents: 100 }], "🚗", 1, 1, () => "p:1:1", BACK_CARS),
       gamesKeyboard(ORIGIN),
-      categoriesKeyboard("cpm2", [{ id: 4, name: "Coupes" }], ORIGIN),
+      carCategoriesKeyboard("cpm2", [{ id: 4, name: "Coupes" }]),
       notificationsKeyboard(true),
       notificationsKeyboard(false),
     ];
@@ -116,6 +120,8 @@ describe("keyboards", () => {
           parseProductPress(data) ||
           parseGamePress(data) ||
           parseCategoryPress(data) ||
+          parseSectionPress(data) ||
+          parseAccountPress(data) ||
           parseStarsPress(data);
         assert.ok(accepted, `the bot does not accept its own button: ${data}`);
       }
@@ -131,7 +137,7 @@ describe("keyboards", () => {
   });
 
   it("each sub-screen ends with a Menu button", () => {
-    for (const kb of [productPageKeyboard("cpm2", 0, 1, 1, []), categoriesKeyboard("cpm2", [], ORIGIN), notificationsKeyboard(true), notificationsKeyboard(false)]) {
+    for (const kb of [productListKeyboard([], "🚗", 1, 1, () => "", BACK_CARS), carCategoriesKeyboard("cpm2", []), notificationsKeyboard(true), notificationsKeyboard(false)]) {
       assert.ok(callbacks(kb).includes("m:home"), "missing ⬅ Menu");
     }
   });
@@ -142,14 +148,17 @@ describe("keyboards", () => {
   });
 
   it("a category page opens each product as a card in the chat", () => {
-    const kb = productPageKeyboard("cpm2", 4, 1, 1, [{ id: 7, name: "Golf GTI" }, { id: 9, name: "Polo" }]);
+    const kb = productListKeyboard(
+      [{ id: 7, name: "Golf GTI", basePriceCents: 100 }, { id: 9, name: "Polo", basePriceCents: 100 }],
+      "🚗", 1, 1, () => "c:cpm2:4:1", BACK_CARS,
+    );
     assert.deepEqual(callbacks(kb).filter((d) => d.startsWith("p:")), ["p:7:1", "p:9:1"]);
   });
 
   it("long product names are shortened on their buttons", () => {
-    const kb = productPageKeyboard("cpm2", 0, 1, 1, [{ id: 1, name: "X".repeat(200) }]);
+    const kb = productListKeyboard([{ id: 1, name: "X".repeat(200), basePriceCents: 100 }], "🚗", 1, 1, () => "", BACK_CARS);
     const first = allButtons(kb)[0];
-    assert.ok(first.text.length <= 40, `button text too long: ${first.text.length}`);
+    assert.ok(Array.from(first.text).length <= 60, `button text too long: ${first.text.length}`);
     assert.ok(first.text.endsWith("…"));
   });
 });
@@ -237,16 +246,6 @@ describe("screen text", () => {
     assert.ok(text.includes("• Shipped"));
   });
 
-  it("the shop shows prices in rand, marks sale items, and says when nothing is listed", () => {
-    const text = shopText([
-      { id: 1, name: "Golf", priceCents: 1500000, onSale: true },
-      { id: 2, name: "Polo", priceCents: 90000, onSale: false },
-    ]);
-    assert.ok(text.includes("Golf — R 15000.00 🏷"));
-    assert.ok(text.includes("Polo — R 900.00"));
-    assert.ok(!text.includes("Polo — R 900.00 🏷"));
-    assert.ok(shopText([]).includes("Nothing is listed right now."));
-  });
 });
 
 describe("webhook wiring", () => {
@@ -270,7 +269,7 @@ describe("webhook wiring", () => {
     const route = read("src/app/api/telegram/webhook/route.ts");
     assert.ok(route.includes("await showScreen(token, chatId, callbackMessage, screen, isPrivate)"));
     assert.ok(route.includes("if (messageId !== undefined && sameKind && (await editScreen(token, chatId, messageId, screen, privateChat))) return;"));
-    assert.ok(route.includes("if (data && /^(m|p|g|c|s):/.test(data))"));
+    assert.ok(route.includes("if (data && /^(m|p|g|c|s|k|a):/.test(data))"));
   });
 
   it("the old yes/no/confirm buttons still reach their own handlers", () => {
@@ -540,17 +539,18 @@ describe("product card wiring in the webhook", () => {
   });
 
   it("a product that is hidden or from another game is not shown", () => {
-    const handler = read("src/lib/store/telegram-command-handler.ts");
-    assert.ok(handler.includes("!product.isPublished || product.game !== \"cpm2\""));
+    const shop = read("src/lib/store/telegram-shop.ts");
+    assert.ok(shop.includes("p.game ?? \"cpm2\") === game && p.isPublished !== false"), "one game only, published only");
+    assert.ok(shop.includes("Boolean(p.coverUrl)"), "a product whose image does not render is hidden");
   });
 });
 
 describe("store buttons open the Mini App, not the website", () => {
   const ALL_STORE_SCREENS = [
     mainMenuKeyboard(ORIGIN),
-    productPageKeyboard("cpm2", 0, 1, 1, [{ id: 3, name: "Golf" }]),
+    productListKeyboard([{ id: 3, name: "Golf", basePriceCents: 100 }], "🚗", 1, 1, () => "", BACK_CARS),
     gamesKeyboard(ORIGIN),
-    categoriesKeyboard("cpm2", [{ id: 4, name: "Coupes" }], ORIGIN),
+    carCategoriesKeyboard("cpm2", [{ id: 4, name: "Coupes" }]),
     accountKeyboard("📦 All orders", "https://shop.example/store/orders"),
     productCardKeyboard(3, 2, 10, ORIGIN, true),
     productCardKeyboard(3, 2, 10, ORIGIN, false),
@@ -616,26 +616,23 @@ describe("shop navigation: games, categories, pages (like the app's home)", () =
     assert.ok(cbs.includes("m:home"));
   });
 
-  it("a game's categories are two per row, with 'all' and the store link", () => {
-    const kb = categoriesKeyboard(
-      "cpm2",
-      [{ id: 1, name: "A" }, { id: 2, name: "B" }, { id: 3, name: "C" }],
-      ORIGIN,
-    );
+  it("a game's car categories are two per row, with 'all cars' and a way back", () => {
+    const kb = carCategoriesKeyboard("cpm2", [{ id: 1, name: "A" }, { id: 2, name: "B" }, { id: 3, name: "C" }]);
     assert.equal(kb[0].length, 2);
     assert.equal(kb[1].length, 1);
     assert.ok(callbacks(kb).includes("c:cpm2:1:1") && callbacks(kb).includes("c:cpm2:0:1"));
-    const store = allButtons(kb).find((b) => "web_app" in b && b.web_app.url.endsWith("/store/cpm2"));
-    assert.ok(store, "the game's store page opens in the Mini App");
+    assert.ok(callbacks(kb).includes("g:cpm2"), "back to the game");
   });
 
   it("product pages step back and forth, and never go past the first or last page", () => {
-    const first = productPageKeyboard("cpm2", 4, 1, 3, [{ id: 1, name: "A" }]);
-    assert.ok(!callbacks(first).some((d) => d.startsWith("c:cpm2:4:0")), "no previous on page 1");
-    assert.ok(callbacks(first).includes("c:cpm2:4:2"), "next on page 1");
-    const last = productPageKeyboard("cpm2", 4, 3, 3, [{ id: 1, name: "A" }]);
-    assert.ok(callbacks(last).includes("c:cpm2:4:2"), "previous on the last page");
-    assert.ok(!callbacks(last).includes("c:cpm2:4:4"), "no next past the last page");
+    const nav = (page: number) => `c:cpm2:4:${page}`;
+    const item = [{ id: 1, name: "A", basePriceCents: 100 }];
+    const first = productListKeyboard(item, "🚗", 1, 3, nav, BACK_CARS);
+    assert.ok(!callbacks(first).includes(nav(0)), "no previous on page 1");
+    assert.ok(callbacks(first).includes(nav(2)), "next on page 1");
+    const last = productListKeyboard(item, "🚗", 3, 3, nav, BACK_CARS);
+    assert.ok(callbacks(last).includes(nav(2)), "previous on the last page");
+    assert.ok(!callbacks(last).includes(nav(4)), "no next past the last page");
   });
 
   it("the Stars payment is only offered for products in stock", () => {
@@ -750,9 +747,14 @@ describe("a repeat Stars tap reuses the unpaid order", () => {
 describe("bot screens wear the app's covers, the same picture as the app tile", () => {
   it("every Telegram cover path points at a file that exists in public/", () => {
     const covers = read("src/lib/store/covers.ts");
-    const paths = [...covers.slice(covers.indexOf("export const TELEGRAM_COVERS")).matchAll(/"(\/covers\/[^"]+\.jpg)"/g)].map((m) => m[1]);
-    assert.ok(paths.length >= 9, "the map names the shop, game, section and support covers");
-    for (const path of paths) {
+    const map = covers.slice(covers.indexOf("export const TELEGRAM_COVERS"));
+    const paths = [...map.matchAll(/"(\/covers\/[^"]+\.jpg)"/g)].map((m) => m[1]);
+    assert.ok(paths.length >= 6, "the map names the section, support and banner covers");
+    // The collages are built from these source covers, so they must exist too.
+    // Every app cover the collages draw on is a literal in covers.ts (the option and panel lists).
+    const sources = [...new Set([...covers.matchAll(/"(\/covers\/[^"]+\.jpg)"/g)].map((m) => m[1]))];
+    assert.ok(sources.length >= 10, "the collages draw on the game and account covers");
+    for (const path of [...paths, ...sources]) {
       assert.ok(existsSync(join(root, "public", path)), `missing cover file: ${path}`);
     }
   });
@@ -761,15 +763,14 @@ describe("bot screens wear the app's covers, the same picture as the app tile", 
     const handler = read("src/lib/store/telegram-command-handler.ts");
     assert.ok(handler.includes("photoUrl: coverUrl(origin, TELEGRAM_COVERS.store)"), "shop");
     assert.ok(handler.includes("photoUrl: coverUrl(origin, TELEGRAM_COVERS.support)"), "support");
-    assert.ok(handler.includes("photoUrl: coverUrl(origin, TELEGRAM_COVERS.game[game])"), "game categories");
-    assert.ok(handler.includes("const photoUrl = coverUrl(origin, sectionCover ?? TELEGRAM_COVERS.game[game]);"), "category products");
+    assert.ok(handler.includes("photoUrl: coverUrl(origin, TELEGRAM_COVERS.game[game])"), "game");
+    assert.ok(handler.includes("photoUrl: coverUrl(origin, sectionCover.accounts ?? TELEGRAM_COVERS.game[game])"), "sections");
   });
 
-  it("a category's products wear the cover of the section they sit in (Accounts, Cars, Services)", () => {
+  it("an account type's products wear that type's own cover, and each game's sections map to their covers", () => {
     const handler = read("src/lib/store/telegram-command-handler.ts");
-    const fn = handler.slice(handler.indexOf("function sectionCoverFor"));
-    assert.ok(fn.includes("sectionForKind(p.kind)"), "section comes from the product kind, as the app does");
-    assert.ok(fn.includes("TELEGRAM_COVERS.section[game]"), "and maps to that section's cover");
+    assert.ok(handler.includes("photo: coverUrl(origin, option.image)"), "account type cover");
+    assert.ok(handler.includes("TELEGRAM_COVERS.section[game]"), "section covers");
   });
 
   it("Telegram only gets https cover URLs, so a local origin falls back to text", () => {
@@ -785,11 +786,22 @@ describe("bot screens wear the app's covers, the same picture as the app tile", 
     assert.ok(!help.includes("photoUrl"), "help has no cover");
   });
 
-  it("the shop collage is built from the same options, in the same grid, as the app's store tile", () => {
-    const script = read("scripts/build-telegram-covers.mjs");
-    assert.ok(script.includes("const CELL_H = 270"), "16:9 cells");
-    assert.ok(script.includes("...GAME_HOME.cpm1, ...GAME_HOME.cpm2"), "every option of both games");
-    assert.ok(script.includes("function columnsFor(n)"), "CoverArt's column rule");
+  it("the shop collage is built by the app from the same options and grid as the app's store tile", () => {
+    const collage = read("src/lib/store/collage.ts");
+    assert.ok(collage.includes("export const CELL_H = 270"), "16:9 cells");
+    assert.ok(collage.includes("export function columnsFor"), "CoverArt's column rule");
+    const covers = read("src/lib/store/covers.ts");
+    assert.ok(covers.includes("store: [...GAME_COVER_PANELS.cpm1.flat(), ...GAME_COVER_PANELS.cpm2.flat()]"), "every option of both games");
+    const route = read("src/app/api/store/covers/collage/[name]/route.ts");
+    assert.ok(route.includes("TELEGRAM_COLLAGES[name]"), "the route serves the collage list");
+  });
+
+  it("the bot stores no collage files: the app builds them, and nothing in public/ or scripts/ is a copy", () => {
+    assert.ok(!existsSync(join(root, "scripts", "build-telegram-covers.mjs")));
+    for (const name of ["store", "cpm1-home", "cpm2-home", "cpm1-accounts"]) {
+      assert.ok(!existsSync(join(root, "public", "covers", "telegram", `${name}.jpg`)), `${name}.jpg must not be stored`);
+    }
+    assert.ok(read("src/lib/store/covers.ts").includes('collageUrl("store")'));
   });
 });
 

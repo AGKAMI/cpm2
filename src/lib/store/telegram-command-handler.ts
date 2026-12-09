@@ -12,8 +12,23 @@ import { ApiError } from "@/lib/api";
 import { getProduct, listCategories, listProducts, enrichProductsWithCovers } from "@/lib/store/products";
 import { startCheckoutOrder } from "@/lib/store/checkout-start";
 import { starsForCents } from "@/lib/store/stars";
-import { sectionForKind, type StoreSection } from "@/lib/store/catalogue";
-import { TELEGRAM_COVERS } from "@/lib/store/covers";
+import { TELEGRAM_COVERS, type GameKey } from "@/lib/store/covers";
+import {
+  accountOption,
+  accountTypeProducts,
+  accountTypesKeyboard,
+  carCategoriesKeyboard,
+  gameLabel,
+  gameSectionsKeyboard,
+  paginate,
+  productListKeyboard,
+  productsInSection,
+  sectionEmoji,
+  sectionTitle,
+  typeEmoji,
+  type ShopProduct,
+  type ShopSection,
+} from "@/lib/store/telegram-shop";
 import { escapeHtml, formatMoney } from "@/lib/store/announcement-format";
 import { clampQuantity, maxQuantity } from "@/lib/store/quantity";
 import {
@@ -33,39 +48,21 @@ import {
   productUnavailableText,
   genericErrorText,
   truncate,
-  categoriesText,
   gamesText,
   plainBackKeyboard,
   BACK_ROW,
-  categoriesKeyboard,
   gamesKeyboard,
-  productPageKeyboard,
-  shopText,
   storeLinks,
   supportText,
   walletText,
   type Keyboard,
   type NotificationSummary,
-  type ShopItem,
   type View,
 } from "@/lib/store/telegram-commands";
 
 /** A screen ready to send: HTML text plus its buttons, and a photo for product cards. */
 export type BotScreen = { text: string; keyboard: Keyboard; photoUrl?: string | null };
 
-/** Products per page in the chat shop. */
-const PAGE_SIZE = 6;
-
-/** The price a customer pays per unit: product sale first, then a live promotion. */
-function unitPriceOf(p: { basePriceCents?: number; discountPercent?: number; promoPriceCents?: number | null }): {
-  priceCents: number;
-  onSale: boolean;
-} {
-  const base = p.basePriceCents ?? 0;
-  const discount = p.discountPercent ?? 0;
-  const afterDiscount = discount > 0 ? Math.round((base * (100 - discount)) / 100) : base;
-  return { priceCents: p.promoPriceCents ?? afterDiscount, onSale: discount > 0 || p.promoPriceCents != null };
-}
 
 /** The customer linked to this Telegram account, or null. */
 async function linkedCustomerId(telegramUserId: string): Promise<number | null> {
@@ -169,71 +166,137 @@ function coverUrl(origin: string, path: string): string | null {
   return origin.startsWith("https://") ? `${origin.replace(/\/+$/, "")}${path}` : null;
 }
 
-/** A game's categories, like the app's home page for that game. */
-export async function renderCategories(game: "cpm1" | "cpm2", origin: string): Promise<BotScreen> {
-  const categories = await listCategories(game);
+/** Shop: a game's sections (Accounts, Cars, and Services for CPM 1), with the game's cover. */
+export async function renderGameSections(game: GameKey, origin: string): Promise<BotScreen> {
   return {
-    text: categoriesText(game, categories.length > 0),
-    keyboard: categoriesKeyboard(game, categories.map((c) => ({ id: c.id, name: c.name })), origin),
+    text: `<b>${gameLabel(game)}</b>\n\nPick what you're shopping for.`,
+    keyboard: gameSectionsKeyboard(game),
     photoUrl: coverUrl(origin, TELEGRAM_COVERS.game[game]),
   };
 }
 
-/**
- * The app's section cover for a category's products: the section that holds
- * most of them. Null when that section has no cover of its own.
- */
-function sectionCoverFor(
-  game: "cpm1" | "cpm2",
-  products: { kind?: string | null }[],
-): string | null {
-  const counts = new Map<StoreSection, number>();
-  for (const p of products) {
-    const section = sectionForKind(p.kind);
-    counts.set(section, (counts.get(section) ?? 0) + 1);
-  }
-  const best = [...counts.entries()].sort((a, b) => b[1] - a[1])[0];
-  if (!best) return null;
-  return TELEGRAM_COVERS.section[game][best[0] as "accounts" | "cars" | "services"] ?? null;
+/** The game's products that have an image, the same set the app shows. */
+async function shopProducts(game: GameKey, origin: string): Promise<ShopProduct[]> {
+  const all = await listProducts({ onlyPublished: true, game });
+  return enrichProductsWithCovers(all, origin);
 }
 
-/** One page of a category's products (categoryId 0 = every product in the game). */
+/** One product list screen: the title, one page of product buttons, and its cover. */
+function listScreen(args: {
+  title: string;
+  emoji: string;
+  items: ShopProduct[];
+  page: number;
+  navTo: (page: number) => string;
+  back: { text: string; callback_data: string };
+  photo: string | null;
+}): BotScreen {
+  if (args.items.length === 0) {
+    return {
+      text: `<b>${escapeHtml(args.title)}</b>\n\nNothing is listed here yet.`,
+      keyboard: productListKeyboard([], args.emoji, 1, 1, args.navTo, args.back),
+      photoUrl: args.photo,
+    };
+  }
+  const { current, pageCount, slice } = paginate(args.items, args.page);
+  const pageLine = pageCount > 1 ? ` — page ${current} of ${pageCount}` : "";
+  return {
+    text: `<b>${escapeHtml(args.title)}</b>\n\n${args.items.length} available${pageLine}. Tap one to see it.`,
+    keyboard: productListKeyboard(slice, args.emoji, current, pageCount, args.navTo, args.back),
+    photoUrl: args.photo,
+  };
+}
+
+/** A section screen: account types, car categories, or the service list. */
+export async function renderSection(
+  game: GameKey,
+  section: ShopSection,
+  page: number,
+  origin: string,
+): Promise<BotScreen> {
+  const title = `${gameLabel(game)} · ${sectionTitle(section)}`;
+  const sectionCover = TELEGRAM_COVERS.section[game];
+  if (section === "accounts") {
+    return {
+      text: `<b>${escapeHtml(title)}</b>\n\nPick an account type.`,
+      keyboard: accountTypesKeyboard(game),
+      photoUrl: coverUrl(origin, sectionCover.accounts ?? TELEGRAM_COVERS.game[game]),
+    };
+  }
+  if (section === "cars") {
+    const categories = await listCategories(game);
+    return {
+      text:
+        categories.length > 0
+          ? `<b>${escapeHtml(title)}</b>\n\nPick a category.`
+          : `<b>${escapeHtml(title)}</b>\n\nNothing is listed here yet.`,
+      keyboard: carCategoriesKeyboard(
+        game,
+        categories.map((c) => ({ id: c.id, name: c.name, slug: c.slug })),
+      ),
+      photoUrl: coverUrl(origin, sectionCover.cars ?? TELEGRAM_COVERS.game[game]),
+    };
+  }
+  const items = productsInSection(await shopProducts(game, origin), game, "services");
+  return listScreen({
+    title,
+    emoji: sectionEmoji("services"),
+    items,
+    page,
+    navTo: (p) => `k:${game}:services:${p}`,
+    back: { text: `⬅ ${gameLabel(game)}`, callback_data: `g:${game}` },
+    photo: coverUrl(origin, sectionCover.services ?? TELEGRAM_COVERS.game[game]),
+  });
+}
+
+/** One account type's products, under that type's own cover. */
+export async function renderAccountType(
+  game: GameKey,
+  slug: string,
+  page: number,
+  origin: string,
+): Promise<BotScreen> {
+  const option = accountOption(game, slug);
+  if (!option) return { text: productUnavailableText(), keyboard: plainBackKeyboard() };
+  const categories = await listCategories(game);
+  const accounts = productsInSection(await shopProducts(game, origin), game, "accounts");
+  const items = accountTypeProducts(
+    accounts,
+    option,
+    categories.map((c) => ({ id: c.id, name: c.name, slug: c.slug })),
+  );
+  return listScreen({
+    title: `${gameLabel(game)} · ${option.label}`,
+    emoji: typeEmoji(slug),
+    items,
+    page,
+    navTo: (p) => `a:${game}:${slug}:${p}`,
+    back: { text: "⬅ Accounts", callback_data: `k:${game}:accounts:1` },
+    photo: coverUrl(origin, option.image),
+  });
+}
+
+/** One car category's products (categoryId 0 = every car in the game). */
 export async function renderCategoryProducts(
-  game: "cpm1" | "cpm2",
+  game: GameKey,
   categoryId: number,
   page: number,
   origin: string,
 ): Promise<BotScreen> {
-  const all = await listProducts({ onlyPublished: true, game });
-  const matching = categoryId === 0 ? all : all.filter((p) => p.categoryId === categoryId);
-  // A category shows the cover of the section its products sit in (the app's
-  // Cars, Services or Accounts tile); "all" shows the game's home cover.
-  const sectionCover = categoryId === 0 ? null : sectionCoverFor(game, matching);
-  const photoUrl = coverUrl(origin, sectionCover ?? TELEGRAM_COVERS.game[game]);
-  if (matching.length === 0) {
-    return {
-      text: `<b>${game.toUpperCase()}</b>\n\nNothing is listed here yet.`,
-      keyboard: productPageKeyboard(game, categoryId, 1, 1, []),
-      photoUrl,
-    };
-  }
-  const pageCount = Math.max(1, Math.ceil(matching.length / PAGE_SIZE));
-  const current = Math.min(Math.max(1, page), pageCount);
-  const slice = matching.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
-  const enriched = await enrichProductsWithCovers(slice, origin);
-  const items: ShopItem[] = enriched.map((p) => ({ id: p.id, name: p.name, ...unitPriceOf(p) }));
-  const pageLine = pageCount > 1 ? `\n\nPage ${current} of ${pageCount}` : "";
-  return {
-    text: shopText(items) + pageLine,
-    keyboard: productPageKeyboard(
-      game,
-      categoryId,
-      current,
-      pageCount,
-      items.map((i) => ({ id: i.id, name: i.name })),
-    ),
-    photoUrl,
-  };
+  const categories = await listCategories(game);
+  const cars = productsInSection(await shopProducts(game, origin), game, "cars");
+  const items = categoryId === 0 ? cars : cars.filter((p) => p.categoryId === categoryId);
+  const name =
+    categoryId === 0 ? "All cars" : (categories.find((c) => c.id === categoryId)?.name ?? "Cars");
+  return listScreen({
+    title: `${gameLabel(game)} · ${name}`,
+    emoji: sectionEmoji("cars"),
+    items,
+    page,
+    navTo: (p) => `c:${game}:${categoryId}:${p}`,
+    back: { text: "⬅ Cars", callback_data: `k:${game}:cars:1` },
+    photo: coverUrl(origin, TELEGRAM_COVERS.section[game].cars ?? TELEGRAM_COVERS.game[game]),
+  });
 }
 
 /**

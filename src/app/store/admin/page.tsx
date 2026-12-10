@@ -298,6 +298,14 @@ const EMPTY_PROMOTION_FORM: PromotionForm = {
 const PRODUCT_IMAGE_STEPS = [{ label: "Optimizing image" }, { label: "Uploading image" }, { label: "Attaching to product" }];
 const PICK_IMAGE_STEPS = [{ label: "Optimizing image" }, { label: "Preparing preview" }];
 
+/** Buttons laid over a product picture: one equal-width row that never wraps.
+ *  Plain buttons, not <Button>, because Button's size padding and text size
+ *  can't be overridden (cn only joins classes). */
+const OVERLAY_BUTTON =
+  "min-w-0 flex-1 h-8 rounded-md border border-input bg-background/90 px-1 text-[11px] font-medium whitespace-nowrap cursor-pointer hover:bg-muted";
+const OVERLAY_DELETE =
+  "min-w-0 flex-1 h-8 rounded-md border border-destructive bg-destructive px-1 text-[11px] font-bold whitespace-nowrap cursor-pointer text-destructive-foreground hover:bg-destructive/90";
+
 export default function AdminPage() {
   const router = useRouter();
   const [products, setProducts] = useState<VantaProduct[]>([]);
@@ -2323,60 +2331,55 @@ export default function AdminPage() {
                                 No picture
                               </div>
                             )}
-                            <div className="absolute inset-x-0 bottom-0 flex flex-wrap items-center gap-2 bg-gradient-to-t from-black/75 via-black/40 to-transparent px-3 pb-3 pt-10">
+                            <div className="absolute inset-x-0 bottom-0 flex items-stretch gap-1.5 bg-gradient-to-t from-black/75 via-black/40 to-transparent px-3 pb-3 pt-10">
                               {p.isPublished && (
-                                <Button
-                                  variant="outline"
-                                  size="sm"
+                                <button
+                                  type="button"
                                   onClick={() => void handleAnnounceProduct(p)}
                                   aria-label={`Announce ${p.name}`}
-                                  className="border-primary/60 bg-background/90 font-bold text-primary hover:bg-primary/10"
+                                  className={`${OVERLAY_BUTTON} border-primary/60 font-bold text-primary hover:bg-primary/10`}
                                 >
                                   Announce
-                                </Button>
+                                </button>
                               )}
-                              <Button
-                                variant="outline"
-                                size="sm"
+                              <button
+                                type="button"
                                 onClick={() => {
                                   setShowProductForm(true);
                                   void selectProduct(p);
                                 }}
                                 aria-label={`Edit ${p.name}`}
-                                className="bg-background/90 font-bold"
+                                className={`${OVERLAY_BUTTON} font-bold`}
                               >
                                 Edit
-                              </Button>
+                              </button>
                               {p.isPublished ? (
-                                <Button
-                                  variant="outline"
-                                  size="sm"
+                                <button
+                                  type="button"
                                   onClick={() => void handleProductDelete(p.id)}
                                   aria-label={`Hide ${p.name}`}
-                                  className="bg-background/90"
+                                  className={OVERLAY_BUTTON}
                                 >
                                   Hide
-                                </Button>
+                                </button>
                               ) : (
-                                <Button
-                                  variant="outline"
-                                  size="sm"
+                                <button
+                                  type="button"
                                   onClick={() => void handleReveal(p)}
                                   aria-label={`Reveal ${p.name}`}
-                                  className="border-primary/60 bg-background/90 font-bold text-primary hover:bg-primary/10"
+                                  className={`${OVERLAY_BUTTON} border-primary/60 font-bold text-primary hover:bg-primary/10`}
                                 >
                                   Reveal
-                                </Button>
+                                </button>
                               )}
-                              <Button
-                                variant="destructive"
-                                size="sm"
+                              <button
+                                type="button"
                                 onClick={() => void handleProductPermanentDelete(p)}
                                 aria-label={`Permanently delete ${p.name}`}
-                                className="ml-auto font-bold"
+                                className={OVERLAY_DELETE}
                               >
                                 Delete
-                              </Button>
+                              </button>
                             </div>
                           </div>
 

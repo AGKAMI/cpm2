@@ -5,6 +5,7 @@
 
 import { getStoreDb } from "../store-db.ts";
 import { discountExpired } from "./pricing.ts";
+import { categoryArt } from "./covers.ts";
 import type { Product, Category, ProductMedia, Inventory, ProductInput, Exclusivity, AvailabilityState, Promotion, PromotionInput } from "../store-types.ts";
 
 export type ProductKind = "car" | "account" | "service";
@@ -78,6 +79,8 @@ function rowToProduct(row: Record<string, unknown>): Product {
  * let /api/store/categories/[id]/image stream the bytes with cache headers.
  */
 function categoryImage(row: Record<string, unknown>): string {
+  const art = categoryArt(String(row.game ?? ""), String(row.slug ?? ""));
+  if (art) return art;
   const raw = String(row.image_url ?? "");
   if (raw.startsWith("data:")) return `/api/store/categories/${Number(row.id)}/image`;
   return raw;

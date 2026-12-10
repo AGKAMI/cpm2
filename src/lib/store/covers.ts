@@ -142,6 +142,25 @@ export const SECTION_COVERS: Record<GameKey, Record<string, CoverPanel[]>> = {
   },
 };
 
+/**
+ * Category art the app and the bot both show. These six CPM 2 categories use the
+ * app's own 16:9 files in place of the database artwork. A category not listed
+ * here keeps whatever artwork the database holds.
+ */
+export const CATEGORY_ART: Record<string, string> = {
+  "cpm2:coupes": "/covers/categories/cpm2-coupes.jpg",
+  "cpm2:sedans": "/covers/categories/cpm2-sedans.jpg",
+  "cpm2:suvs": "/covers/categories/cpm2-suvs.jpg",
+  "cpm2:4x4s": "/covers/categories/cpm2-4x4s.jpg",
+  "cpm2:hatchbacks": "/covers/categories/cpm2-hatchbacks.jpg",
+  "cpm2:van": "/covers/categories/cpm2-van.jpg",
+};
+
+/** The app's own art for a category, or null when the database artwork applies. */
+export function categoryArt(game: string, slug: string): string | null {
+  return CATEGORY_ART[`${game}:${slug}`] ?? null;
+}
+
 /** Home Support tile: a leaf destination, so a single cover panel. */
 export const SUPPORT_COVER_PANELS: CoverPanel[] = ["/covers/support.jpg"];
 

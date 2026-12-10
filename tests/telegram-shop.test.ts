@@ -23,7 +23,7 @@ import {
 } from "../src/lib/store/telegram-shop.ts";
 import type { Keyboard } from "../src/lib/store/telegram-commands.ts";
 import { CANVAS_H, CANVAS_W, GAP, placements, type Placement } from "../src/lib/store/collage.ts";
-import { GAME_COVER_PANELS, TELEGRAM_COLLAGES, type CollageNode } from "../src/lib/store/covers.ts";
+import { categoryArt, GAME_COVER_PANELS, TELEGRAM_COLLAGES, type CollageNode } from "../src/lib/store/covers.ts";
 
 const img = "https://shop.example/covers/x.jpg";
 const product = (over: Partial<ShopProduct> & { id: number; name: string }): ShopProduct => ({
@@ -195,5 +195,23 @@ describe("collage layout", () => {
     assert.deepEqual([places[0].left, places[0].top], [0, 0]);
     assert.equal(Math.round(places[1].left), Math.round(cell + GAP));
     assert.equal(Math.round(places[3].top), Math.round((CANVAS_H - GAP) / 2 + GAP));
+  });
+});
+
+describe("category art", () => {
+  // The admin types each slug by hand, so the art must follow the name too.
+  it("matches a CPM 2 category by slug or name, whatever the spelling", () => {
+    const coupes = "/covers/categories/cpm2-coupes.jpg";
+    assert.equal(categoryArt("cpm2", "coupes", "Coupes"), coupes);
+    assert.equal(categoryArt("cpm2", "coupe", "Coupe"), coupes);
+    assert.equal(categoryArt("cpm2", "cpm2-coupes", ""), coupes);
+    assert.equal(categoryArt("cpm2", "", "Coupés"), coupes);
+    assert.equal(categoryArt("cpm2", "4x4", "4x4"), "/covers/categories/cpm2-4x4s.jpg");
+    assert.equal(categoryArt("cpm2", "suv", "SUV"), "/covers/categories/cpm2-suvs.jpg");
+  });
+
+  it("leaves other games and unknown categories to the database artwork", () => {
+    assert.equal(categoryArt("cpm1", "coupes", "Coupes"), null);
+    assert.equal(categoryArt("cpm2", "flag-cab", "Flag cab"), null);
   });
 });

@@ -276,6 +276,13 @@ export async function renderAccountType(
   });
 }
 
+/** A category's own art as a URL Telegram can fetch; null when the category has none. */
+function categoryPhoto(origin: string, imageUrl: string | null | undefined): string | null {
+  if (!imageUrl) return null;
+  if (imageUrl.startsWith("https://")) return imageUrl;
+  return coverUrl(origin, imageUrl);
+}
+
 /** One car category's products (categoryId 0 = every car in the game). */
 export async function renderCategoryProducts(
   game: GameKey,
@@ -295,7 +302,9 @@ export async function renderCategoryProducts(
     page,
     navTo: (p) => `c:${game}:${categoryId}:${p}`,
     back: { text: "⬅ Cars", callback_data: `k:${game}:cars:1` },
-    photo: coverUrl(origin, TELEGRAM_COVERS.section[game].cars ?? TELEGRAM_COVERS.game[game]),
+    photo:
+      categoryPhoto(origin, categoryId === 0 ? null : categories.find((c) => c.id === categoryId)?.imageUrl) ??
+      coverUrl(origin, TELEGRAM_COVERS.section[game].cars ?? TELEGRAM_COVERS.game[game]),
   });
 }
 

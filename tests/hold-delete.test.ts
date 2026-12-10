@@ -68,6 +68,13 @@ describe("hold-to-delete wiring", () => {
     assert.match(route, /logAction\("admin", admin\.telegramUserId, "product\.delete_with_orders"/);
   });
 
+  it("writes the audit entry before any order or product row is touched", () => {
+    const audit = route.indexOf('"product.delete_with_orders"');
+    const del = route.indexOf("deleteProductPermanently(Number(id)");
+    assert.ok(audit > 0 && del > 0, "both calls present");
+    assert.ok(audit < del, "audit entry is written first");
+  });
+
   it("client keeps status and error code on thrown errors", () => {
     assert.match(client, /code: body\?\.error\?\.code/);
     assert.match(client, /status: response\.status/);
@@ -79,5 +86,32 @@ describe("hold-to-delete wiring", () => {
     assert.match(page, /onConfirm=\{\(\) => void handleForceProductDelete\(p, ordersHeld\[p\.id\]\)\}/);
     assert.doesNotMatch(page, /OVERLAY_DELETE\}\s*\n\s*>\s*\n?\s*Delete\s*\n\s*<\/HoldButton>/);
     assert.match(page, /vantaApi\.deleteProductPermanently\(p\.id, \{ force: true \}\)/);
+  });
+
+  it("blocks a second forced delete while one is in flight", () => {
+    assert.match(page, /const \[forcingIds, setForcingIds\]/);
+    assert.match(page, /if \(forcingIds\.includes\(p\.id\)\) return;/);
+    assert.match(page, /disabled=\{forcingIds\.includes\(p\.id\)\}/);
+    assert.match(page, /finally \{\s*setForcingIds/);
+  });
+});
+
+describe("HoldButton fill", () => {
+  const hb = read("src/components/ui/HoldButton.tsx");
+
+  it("animates only transform and opacity, never width", () => {
+    assert.match(hb, /scaleX\(\$\{progress\}\)/);
+    assert.doesNotMatch(hb, /width:/);
+    assert.doesNotMatch(hb, /style=\{\{ width/);
+  });
+
+  it("cancels when the pointer moves outside the button (touch keeps capture)", () => {
+    assert.match(hb, /onPointerMove=\{onPointerMove\}/);
+    assert.match(hb, /if \(!inside\) release\(\)/);
+  });
+
+  it("uses a non-moving fill under reduced motion", () => {
+    assert.match(hb, /prefers-reduced-motion: reduce/);
+    assert.match(hb, /transform: "scaleX\(1\)", opacity: progress/);
   });
 });

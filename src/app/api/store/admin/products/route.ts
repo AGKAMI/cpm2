@@ -15,6 +15,7 @@ import { getStoreDb } from "@/lib/store-db";
 import {
   createProduct,
   createMedia,
+  countProductOrders,
   deleteProductPermanently,
   enrichProductsWithCovers,
   getProduct,
@@ -286,6 +287,17 @@ export async function DELETE(request: Request) {
       // force=1 is the second, deliberate step: it also deletes the orders (and
       // their payment and appointment records). Without it, orders block the delete.
       const force = url.searchParams.get("force") === "1";
+      // Order deletion is irreversible, so the audit entry is written before any
+      // row is touched. If the write fails, nothing is deleted and the admin retries.
+      if (force) {
+        const attached = await countProductOrders(Number(id));
+        if (attached > 0) {
+          await logAction("admin", admin.telegramUserId, "product.delete_with_orders", "product", String(id), {
+            name: product.name,
+            ordersToDelete: attached,
+          });
+        }
+      }
       const result = await deleteProductPermanently(Number(id), { deleteOrders: force });
       if (!result.deleted && result.reason === "has_orders") {
         return fail({
@@ -301,13 +313,6 @@ export async function DELETE(request: Request) {
       }
       if (!result.deleted) {
         return fail({ status: 404, body: { error: { code: "not_found", message: "Product not found." } } });
-      }
-      if (result.ordersDeleted > 0) {
-        // Order deletion is irreversible, so it always leaves an audit entry.
-        await logAction("admin", admin.telegramUserId, "product.delete_with_orders", "product", String(id), {
-          name: product.name,
-          ordersDeleted: result.ordersDeleted,
-        });
       }
       return ok({ deleted: true, permanent: true, ordersDeleted: result.ordersDeleted });
     }

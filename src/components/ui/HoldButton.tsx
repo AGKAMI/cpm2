@@ -5,9 +5,13 @@ import { holdProgress } from "@/lib/hold";
 
 /**
  * A button that fires only after it has been held down for `durationMs`.
- * A white fill sweeps left to right while the press is held. Letting go early
- * (or dragging off the button, or losing focus) cancels and the fill drains
- * back. Works with mouse, touch, and keyboard (hold Space or Enter).
+ * A white fill grows from the left edge while the press is held. Letting go
+ * early, moving the pointer or finger outside the button, losing focus, or
+ * disabling the button cancels the hold and the fill drains back.
+ *
+ * The fill animates only transform (scaleX) and opacity. With reduced motion
+ * it does not move: it fades in over the same hold.
+ * Works with mouse, touch, and keyboard (hold Space or Enter).
  */
 export function HoldButton({
   onConfirm,
@@ -28,9 +32,11 @@ export function HoldButton({
 }) {
   const [progress, setProgress] = useState(0);
   const [holding, setHolding] = useState(false);
+  const [reduceMotion, setReduceMotion] = useState(false);
   const frame = useRef<number | null>(null);
   const startedAt = useRef(0);
   const fired = useRef(false);
+  const buttonRef = useRef<HTMLButtonElement | null>(null);
   const confirmRef = useRef(onConfirm);
 
   useEffect(() => {
@@ -50,6 +56,16 @@ export function HoldButton({
     setHolding(false);
     setProgress(0);
   };
+
+  // Disabling mid-hold must not leave a hold running.
+  useEffect(() => {
+    if (disabled) {
+      if (frame.current !== null) cancelAnimationFrame(frame.current);
+      frame.current = null;
+      setHolding(false);
+      setProgress(0);
+    }
+  }, [disabled]);
 
   const tick = (now: number) => {
     const p = holdProgress(startedAt.current, now, durationMs);
@@ -71,6 +87,7 @@ export function HoldButton({
   const start = () => {
     if (disabled || frame.current !== null || fired.current) return;
     startedAt.current = performance.now();
+    setReduceMotion(typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true);
     setHolding(true);
     setProgress(0);
     frame.current = requestAnimationFrame(tick);
@@ -81,8 +98,19 @@ export function HoldButton({
     cancel();
   };
 
+  // Touch input keeps the pointer captured to the button, so pointerleave may
+  // never fire. Check the position on every move and cancel when it is outside.
+  const onPointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (frame.current === null) return;
+    const r = (buttonRef.current ?? e.currentTarget).getBoundingClientRect();
+    const inside =
+      e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+    if (!inside) release();
+  };
+
   return (
     <button
+      ref={buttonRef}
       type="button"
       disabled={disabled}
       aria-label={ariaLabel}
@@ -91,6 +119,7 @@ export function HoldButton({
         if (e.button !== 0) return;
         start();
       }}
+      onPointerMove={onPointerMove}
       onPointerUp={release}
       onPointerCancel={release}
       onPointerLeave={release}
@@ -109,10 +138,14 @@ export function HoldButton({
     >
       <span
         aria-hidden="true"
-        className={`pointer-events-none absolute inset-y-0 left-0 -z-10 bg-white/35 ${
-          holding ? "" : "transition-[width] duration-200 ease-out"
+        className={`pointer-events-none absolute inset-0 -z-10 origin-left bg-white/35 ${
+          holding ? "" : "transition-[transform,opacity] duration-200 ease-out"
         }`}
-        style={{ width: `${progress * 100}%` }}
+        style={
+          reduceMotion
+            ? { transform: "scaleX(1)", opacity: progress }
+            : { transform: `scaleX(${progress})` }
+        }
       />
       <span className="relative">{children}</span>
     </button>

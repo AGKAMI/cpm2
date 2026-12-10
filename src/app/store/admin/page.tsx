@@ -412,6 +412,8 @@ export default function AdminPage() {
   const [showProductForm, setShowProductForm] = useState(false);
   /** Products whose permanent delete was refused: product id -> orders attached. */
   const [ordersHeld, setOrdersHeld] = useState<Record<number, number>>({});
+  /** Products with a forced delete in flight. Their hold control is disabled until the request settles. */
+  const [forcingIds, setForcingIds] = useState<number[]>([]);
 
 
   const load = useCallback(async () => {
@@ -1069,6 +1071,8 @@ export default function AdminPage() {
     // Forced delete: runs only when the admin holds the card's control for 1.5s.
     // It removes the orders and their payment and appointment records.
     const handleForceProductDelete = async (p: VantaProduct, orderCount: number) => {
+      if (forcingIds.includes(p.id)) return;
+      setForcingIds((ids) => [...ids, p.id]);
       setError(null);
       try {
         const res = await vantaApi.deleteProductPermanently(p.id, { force: true });
@@ -1077,7 +1081,10 @@ export default function AdminPage() {
         toast.success("Product and its orders deleted.", `${removed} order${removed === 1 ? "" : "s"} removed.`);
         await load();
       } catch (err) {
+        // Failed requests stay retryable: the hold control is re-enabled in finally.
         toast.error(err instanceof Error ? err.message : "Failed to delete product.");
+      } finally {
+        setForcingIds((ids) => ids.filter((id) => id !== p.id));
       }
     };
 
@@ -2440,6 +2447,7 @@ export default function AdminPage() {
                                 appointment records. This cannot be undone and paid customers are not refunded automatically.
                               </span>
                               <HoldButton
+                                disabled={forcingIds.includes(p.id)}
                                 onConfirm={() => void handleForceProductDelete(p, ordersHeld[p.id])}
                                 aria-label={`Hold to delete ${p.name} and its orders`}
                                 title="Hold for 1.5 seconds to delete with orders"

@@ -103,19 +103,35 @@ async function editScreen(
   privateChat = true,
 ): Promise<boolean> {
   try {
-    const method = screen.photoUrl ? "editMessageCaption" : "editMessageText";
-    const textField = screen.photoUrl ? "caption" : "text";
-    const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
+    const keyboard = { inline_keyboard: sanitizeKeyboard(screen.keyboard, privateChat) };
+    // A photo screen swaps the picture too, not just the caption. Editing only
+    // the caption left the previous screen's picture (the welcome banner) on
+    // every photo screen, such as CPM 2's collage.
+    const request = screen.photoUrl
+      ? {
+          method: "editMessageMedia",
+          body: {
+            chat_id: chatId,
+            message_id: messageId,
+            media: { type: "photo", media: screen.photoUrl, caption: screen.text, parse_mode: "HTML" },
+            reply_markup: keyboard,
+          },
+        }
+      : {
+          method: "editMessageText",
+          body: {
+            chat_id: chatId,
+            message_id: messageId,
+            text: screen.text,
+            parse_mode: "HTML",
+            disable_web_page_preview: true,
+            reply_markup: keyboard,
+          },
+        };
+    const res = await fetch(`https://api.telegram.org/bot${token}/${request.method}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        chat_id: chatId,
-        message_id: messageId,
-        [textField]: screen.text,
-        parse_mode: "HTML",
-        disable_web_page_preview: true,
-        reply_markup: { inline_keyboard: sanitizeKeyboard(screen.keyboard, privateChat) },
-      }),
+      body: JSON.stringify(request.body),
     });
     if (res.ok) return true;
     // Tapping a button that changes nothing (e.g. "Turn on" when already on)

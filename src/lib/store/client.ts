@@ -104,8 +104,13 @@ export async function request<T>(
   const payload = await response.json().catch(() => null);
 
   if (!response.ok) {
-    const body = payload as { error?: { code?: string; message?: string } } | null;
-    throw new Error(body?.error?.message ?? `Request failed with status ${response.status}.`);
+    const body = payload as { error?: { code?: string; message?: string; orderCount?: number } } | null;
+    // Keep the error code and any structured detail, so callers can act on a refusal.
+    throw Object.assign(new Error(body?.error?.message ?? `Request failed with status ${response.status}.`), {
+      code: body?.error?.code,
+      status: response.status,
+      orderCount: body?.error?.orderCount,
+    });
   }
 
   const result = payload as T;
@@ -217,12 +222,13 @@ export const vantaApi = {
       request<{ deleted: boolean }>(`/admin/products?id=${id}`, {
         method: "DELETE",
       }),
-    /** Permanent delete — the API refuses (409) when orders reference the
-     *  product; those can only be hidden. */
-    deleteProductPermanently: (id: number) =>
-      request<{ deleted: boolean; permanent: boolean }>(`/admin/products?id=${id}&permanent=1`, {
-        method: "DELETE",
-      }),
+    /** Permanent delete — the API refuses (409, code product_has_orders) when orders
+     *  reference the product. Only `force` (a second, deliberate hold) also removes those orders. */
+    deleteProductPermanently: (id: number, options: { force?: boolean } = {}) =>
+      request<{ deleted: boolean; permanent: boolean; ordersDeleted?: number }>(
+        `/admin/products?id=${id}&permanent=1${options.force ? "&force=1" : ""}`,
+        { method: "DELETE" },
+      ),
   orders: () => request<{ orders: VantaOrder[] }>("/orders"),
   order: (id: string) => {
     const token = getOrderAccessToken(id);

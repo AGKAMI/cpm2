@@ -26,6 +26,7 @@ import { Button } from "@/components/ui/Button";
 import { confirmAction } from "@/components/ui/ConfirmDialog";
 import { Field, TextInput } from "@/components/ui/Field";
 import { Toast } from "@/components/ui/Toast";
+import { HoldButton } from "@/components/ui/HoldButton";
 import { useToast } from "@/components/ui/Toaster";
 import { Uploader } from "@/components/ui/Uploader";
 import { StagedProgress } from "@/components/ui/StagedProgress";
@@ -301,6 +302,12 @@ const PICK_IMAGE_STEPS = [{ label: "Optimizing image" }, { label: "Preparing pre
 /** Buttons laid over a product picture: one equal-width row that never wraps.
  *  Plain buttons, not <Button>, because Button's size padding and text size
  *  can't be overridden (cn only joins classes). */
+function withoutHeld(held: Record<number, number>, id: number): Record<number, number> {
+  const next = { ...held };
+  delete next[id];
+  return next;
+}
+
 const OVERLAY_BUTTON =
   "min-w-0 flex-1 h-8 rounded-md border border-input bg-background/90 px-1 text-[11px] font-medium whitespace-nowrap cursor-pointer hover:bg-muted";
 const OVERLAY_DELETE =
@@ -403,6 +410,8 @@ export default function AdminPage() {
   const categoryFileInputRef = useRef<HTMLInputElement>(null);
   // Toggle for the add/edit product form (behind a button, not always open)
   const [showProductForm, setShowProductForm] = useState(false);
+  /** Products whose permanent delete was refused: product id -> orders attached. */
+  const [ordersHeld, setOrdersHeld] = useState<Record<number, number>>({});
 
 
   const load = useCallback(async () => {
@@ -1030,10 +1039,12 @@ export default function AdminPage() {
       }
     };
 
+    // Normal permanent delete. The server refuses while orders are attached;
+    // the card then offers a separate hold control that runs the forced delete.
     const handleProductPermanentDelete = async (p: VantaProduct) => {
       if (
         !(await confirmAction(
-          `Permanently delete "${p.name}"? This cannot be undone. If any order references it, the delete will be refused and you can hide it instead.`,
+          `Permanently delete "${p.name}"? This cannot be undone. If any order references it, the delete will be refused. You can then hold the delete button on the product to remove it with its orders.`,
           { confirmLabel: "Delete", danger: true },
         ))
       )
@@ -1041,7 +1052,29 @@ export default function AdminPage() {
       setError(null);
       try {
         await vantaApi.deleteProductPermanently(p.id);
+        setOrdersHeld((held) => withoutHeld(held, p.id));
         toast.success("Product permanently deleted.");
+        await load();
+      } catch (err) {
+        const refusal = err as { code?: string; orderCount?: number };
+        if (refusal.code === "product_has_orders" && typeof refusal.orderCount === "number") {
+          const count = refusal.orderCount;
+          setOrdersHeld((held) => ({ ...held, [p.id]: count }));
+          return;
+        }
+        toast.error(err instanceof Error ? err.message : "Failed to delete product.");
+      }
+    };
+
+    // Forced delete: runs only when the admin holds the card's control for 1.5s.
+    // It removes the orders and their payment and appointment records.
+    const handleForceProductDelete = async (p: VantaProduct, orderCount: number) => {
+      setError(null);
+      try {
+        const res = await vantaApi.deleteProductPermanently(p.id, { force: true });
+        setOrdersHeld((held) => withoutHeld(held, p.id));
+        const removed = res.ordersDeleted ?? orderCount;
+        toast.success("Product and its orders deleted.", `${removed} order${removed === 1 ? "" : "s"} removed.`);
         await load();
       } catch (err) {
         toast.error(err instanceof Error ? err.message : "Failed to delete product.");
@@ -2395,6 +2428,34 @@ export default function AdminPage() {
                               {p.game === "cpm1" ? "CPM 1" : "CPM 2"} · #{p.id} · {p.cpm2CarCode ? `Car ${p.cpm2CarCode}` : "No car code"} · {formatPrice(p.basePriceCents, p.currency)} · {p.stockQuantity} in stock
                             </p>
                           </div>
+
+                          {ordersHeld[p.id] !== undefined && (
+                            <div
+                              role="status"
+                              className="mx-3 mb-3 flex flex-wrap items-center gap-2 rounded-md border border-destructive/60 bg-destructive/10 px-3 py-2 text-xs"
+                            >
+                              <span className="min-w-0 flex-1 text-foreground">
+                                Normal delete is refused: {ordersHeld[p.id]} order{ordersHeld[p.id] === 1 ? "" : "s"} attached.
+                                Holding the button below deletes {ordersHeld[p.id] === 1 ? "it" : "them"} with their payment and
+                                appointment records. This cannot be undone and paid customers are not refunded automatically.
+                              </span>
+                              <HoldButton
+                                onConfirm={() => void handleForceProductDelete(p, ordersHeld[p.id])}
+                                aria-label={`Hold to delete ${p.name} and its orders`}
+                                title="Hold for 1.5 seconds to delete with orders"
+                                className="min-h-[44px] rounded-md bg-destructive px-4 text-sm font-bold text-white"
+                              >
+                                Hold to delete with orders
+                              </HoldButton>
+                              <button
+                                type="button"
+                                onClick={() => setOrdersHeld((held) => withoutHeld(held, p.id))}
+                                className="min-h-[44px] cursor-pointer px-2 font-bold underline underline-offset-2"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          )}
 
                           {/* Edit opens the form right here, inside this card. */}
                           {showProductForm && editingId === p.id && (

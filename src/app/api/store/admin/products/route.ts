@@ -10,6 +10,7 @@ import { fail, ok, readJson } from "@/lib/route";
 import { parseProvidedFields } from "@/lib/parse-patch.ts";
 import { saveUpload } from "@/lib/store/uploads";
 import { requireStoreAdmin } from "@/lib/store/auth";
+import { logAction } from "@/lib/store/audit";
 import { getStoreDb } from "@/lib/store-db";
 import {
   createProduct,
@@ -267,7 +268,7 @@ export async function PUT(request: Request) {
 
 export async function DELETE(request: Request) {
   try {
-    await requireStoreAdmin(request);
+    const admin = await requireStoreAdmin(request);
     const url = new URL(request.url);
     const id = url.searchParams.get("id");
     if (!id) {
@@ -282,14 +283,18 @@ export async function DELETE(request: Request) {
     // rows for good. Refused with 409 when orders reference the product —
     // order history must outlive the catalogue, so those stay hide-only.
     if (url.searchParams.get("permanent") === "1") {
-      const result = await deleteProductPermanently(Number(id));
+      // force=1 is the second, deliberate step: it also deletes the orders (and
+      // their payment and appointment records). Without it, orders block the delete.
+      const force = url.searchParams.get("force") === "1";
+      const result = await deleteProductPermanently(Number(id), { deleteOrders: force });
       if (!result.deleted && result.reason === "has_orders") {
         return fail({
           status: 409,
           body: {
             error: {
               code: "product_has_orders",
-              message: `This product has ${result.orderCount} order${result.orderCount === 1 ? "" : "s"} attached, so it can't be permanently deleted. Hide it instead — order history stays intact.`,
+              orderCount: result.orderCount,
+              message: `This product has ${result.orderCount} order${result.orderCount === 1 ? "" : "s"} attached. Hold delete again to remove them too.`,
             },
           },
         });
@@ -297,7 +302,14 @@ export async function DELETE(request: Request) {
       if (!result.deleted) {
         return fail({ status: 404, body: { error: { code: "not_found", message: "Product not found." } } });
       }
-      return ok({ deleted: true, permanent: true });
+      if (result.ordersDeleted > 0) {
+        // Order deletion is irreversible, so it always leaves an audit entry.
+        await logAction("admin", admin.telegramUserId, "product.delete_with_orders", "product", String(id), {
+          name: product.name,
+          ordersDeleted: result.ordersDeleted,
+        });
+      }
+      return ok({ deleted: true, permanent: true, ordersDeleted: result.ordersDeleted });
     }
     // Soft delete: unpublish and mark as deleted (protects order history references)
     // In future, we can add a deletedAt column for true soft delete

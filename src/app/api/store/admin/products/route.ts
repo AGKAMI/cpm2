@@ -292,7 +292,7 @@ export async function DELETE(request: Request) {
       if (force) {
         const attached = await countProductOrders(Number(id));
         if (attached > 0) {
-          await logAction("admin", admin.telegramUserId, "product.delete_with_orders", "product", String(id), {
+          await logAction("telegram", admin.telegramUserId, "product.delete_with_orders", "product", String(id), {
             name: product.name,
             ordersToDelete: attached,
           });

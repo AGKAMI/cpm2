@@ -27,6 +27,7 @@ import { confirmAction } from "@/components/ui/ConfirmDialog";
 import { Field, TextInput } from "@/components/ui/Field";
 import { Toast } from "@/components/ui/Toast";
 import { HoldButton } from "@/components/ui/HoldButton";
+import { Modal } from "@/components/ui/Modal";
 import { useToast } from "@/components/ui/Toaster";
 import { Uploader } from "@/components/ui/Uploader";
 import { StagedProgress } from "@/components/ui/StagedProgress";
@@ -302,12 +303,6 @@ const PICK_IMAGE_STEPS = [{ label: "Optimizing image" }, { label: "Preparing pre
 /** Buttons laid over a product picture: one equal-width row that never wraps.
  *  Plain buttons, not <Button>, because Button's size padding and text size
  *  can't be overridden (cn only joins classes). */
-function withoutHeld(held: Record<number, number>, id: number): Record<number, number> {
-  const next = { ...held };
-  delete next[id];
-  return next;
-}
-
 const OVERLAY_BUTTON =
   "min-w-0 flex-1 h-8 rounded-md border border-input bg-background/90 px-1 text-[11px] font-medium whitespace-nowrap cursor-pointer hover:bg-muted";
 const OVERLAY_DELETE =
@@ -410,12 +405,14 @@ export default function AdminPage() {
   const categoryFileInputRef = useRef<HTMLInputElement>(null);
   // Toggle for the add/edit product form (behind a button, not always open)
   const [showProductForm, setShowProductForm] = useState(false);
-  /** Products whose permanent delete was refused: product id -> orders attached. */
-  const [ordersHeld, setOrdersHeld] = useState<Record<number, number>>({});
-  /** Products with a forced delete in flight. Their hold control is disabled until the request settles. */
-  const [forcingIds, setForcingIds] = useState<number[]>([]);
+  /** A normal permanent delete was refused because orders are attached. Drives the hold modal. */
+  const [orderRefusal, setOrderRefusal] = useState<{ product: VantaProduct; orderCount: number } | null>(null);
+  const [refusalOpen, setRefusalOpen] = useState(false);
+  /** The forced delete is in flight: the hold is disabled and the dialog cannot be dismissed. */
+  const [forcing, setForcing] = useState(false);
+  const [forceError, setForceError] = useState<string | null>(null);
   // Synchronous guard: state can lag a render, a ref cannot.
-  const forcingRef = useRef(new Set<number>());
+  const forcingRef = useRef(false);
 
 
   const load = useCallback(async () => {
@@ -1044,11 +1041,11 @@ export default function AdminPage() {
     };
 
     // Normal permanent delete. The server refuses while orders are attached;
-    // the card then offers a separate hold control that runs the forced delete.
+    // the refusal opens the hold modal, where the forced delete lives.
     const handleProductPermanentDelete = async (p: VantaProduct) => {
       if (
         !(await confirmAction(
-          `Permanently delete "${p.name}"? This cannot be undone. If any order references it, the delete will be refused. You can then hold the delete button on the product to remove it with its orders.`,
+          `Permanently delete "${p.name}"? This cannot be undone. If any order references it, the delete will be refused and you will be asked to hold the button to delete it with its orders.`,
           { confirmLabel: "Delete", danger: true },
         ))
       )
@@ -1056,39 +1053,41 @@ export default function AdminPage() {
       setError(null);
       try {
         await vantaApi.deleteProductPermanently(p.id);
-        setOrdersHeld((held) => withoutHeld(held, p.id));
         toast.success("Product permanently deleted.");
         await load();
       } catch (err) {
         const refusal = err as { code?: string; orderCount?: number };
         if (refusal.code === "product_has_orders" && typeof refusal.orderCount === "number") {
-          const count = refusal.orderCount;
-          setOrdersHeld((held) => ({ ...held, [p.id]: count }));
+          setForceError(null);
+          setOrderRefusal({ product: p, orderCount: refusal.orderCount });
+          setRefusalOpen(true);
           return;
         }
         toast.error(err instanceof Error ? err.message : "Failed to delete product.");
       }
     };
 
-    // Forced delete: runs only when the admin holds the card's control for 1.5s.
+    // Forced delete: runs only when the admin holds the modal's button for 1.5s.
     // It removes the orders and their payment and appointment records.
-    const handleForceProductDelete = async (p: VantaProduct, orderCount: number) => {
-      if (forcingRef.current.has(p.id)) return;
-      forcingRef.current.add(p.id);
-      setForcingIds((ids) => [...ids, p.id]);
+    const handleForceProductDelete = async () => {
+      const refusal = orderRefusal;
+      if (!refusal || forcingRef.current) return;
+      forcingRef.current = true;
+      setForcing(true);
+      setForceError(null);
       setError(null);
       try {
-        const res = await vantaApi.deleteProductPermanently(p.id, { force: true });
-        setOrdersHeld((held) => withoutHeld(held, p.id));
-        const removed = res.ordersDeleted ?? orderCount;
+        const res = await vantaApi.deleteProductPermanently(refusal.product.id, { force: true });
+        setRefusalOpen(false);
+        const removed = res.ordersDeleted ?? refusal.orderCount;
         toast.success("Product and its orders deleted.", `${removed} order${removed === 1 ? "" : "s"} removed.`);
         await load();
       } catch (err) {
-        // Failed requests stay retryable: the hold control is re-enabled in finally.
-        toast.error(err instanceof Error ? err.message : "Failed to delete product.");
+        // The dialog stays open so the admin can see the error and try again.
+        setForceError(err instanceof Error ? err.message : "Failed to delete product.");
       } finally {
-        forcingRef.current.delete(p.id);
-        setForcingIds((ids) => ids.filter((id) => id !== p.id));
+        forcingRef.current = false;
+        setForcing(false);
       }
     };
 
@@ -1605,6 +1604,53 @@ export default function AdminPage() {
           <StoreShell>
             <PageHeading folio="AD" title="Admin - Product Manager" />
             <Toast />
+            <Modal
+              open={refusalOpen}
+              onClose={() => {
+                if (!forcing) setRefusalOpen(false);
+              }}
+              title={orderRefusal ? `Delete "${orderRefusal.product.name}"?` : "Delete product?"}
+              subtitle="Normal delete was refused because orders are attached"
+              width="max-w-md"
+              footer={
+                <button
+                  type="button"
+                  onClick={() => setRefusalOpen(false)}
+                  disabled={forcing}
+                  className="min-h-[44px] cursor-pointer px-4 text-sm font-bold underline underline-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+              }
+            >
+              {orderRefusal ? (
+                <div className="flex flex-col gap-4">
+                  <p className="text-sm text-foreground">
+                    {orderRefusal.orderCount} order{orderRefusal.orderCount === 1 ? "" : "s"} {orderRefusal.orderCount === 1 ? "is" : "are"} attached to this product.
+                    Holding the button below deletes the product and {orderRefusal.orderCount === 1 ? "that order" : "those orders"}, along with
+                    their payment and appointment records.
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    This cannot be undone. Paid customers are not refunded automatically.
+                  </p>
+                  <HoldButton
+                    disabled={forcing}
+                    onConfirm={() => void handleForceProductDelete()}
+                    aria-label={`Hold to delete ${orderRefusal.product.name} and its orders`}
+                    title="Hold for 1.5 seconds to delete with orders"
+                    className="flex min-h-[48px] w-full items-center justify-center rounded-md bg-destructive px-4 text-sm font-bold text-white disabled:opacity-50"
+                  >
+                    {forcing ? "Deleting…" : "Hold to delete with orders"}
+                  </HoldButton>
+                  <p className="text-center text-xs text-muted-foreground">Hold for 1.5 seconds. Let go early to cancel.</p>
+                  {forceError ? (
+                    <p role="alert" className="text-sm text-destructive">
+                      {forceError}
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
+            </Modal>
 
                     {/* Top actions — EFT review with clear borders and background */}
                     <div className="mb-6 flex items-center gap-2">
@@ -2439,35 +2485,6 @@ export default function AdminPage() {
                               {p.game === "cpm1" ? "CPM 1" : "CPM 2"} · #{p.id} · {p.cpm2CarCode ? `Car ${p.cpm2CarCode}` : "No car code"} · {formatPrice(p.basePriceCents, p.currency)} · {p.stockQuantity} in stock
                             </p>
                           </div>
-
-                          {ordersHeld[p.id] !== undefined && (
-                            <div
-                              role="status"
-                              className="mx-3 mb-3 flex flex-wrap items-center gap-2 rounded-md border border-destructive/60 bg-destructive/10 px-3 py-2 text-xs"
-                            >
-                              <span className="min-w-0 flex-1 text-foreground">
-                                Normal delete is refused: {ordersHeld[p.id]} order{ordersHeld[p.id] === 1 ? "" : "s"} attached.
-                                Holding the button below deletes {ordersHeld[p.id] === 1 ? "it" : "them"} with their payment and
-                                appointment records. This cannot be undone and paid customers are not refunded automatically.
-                              </span>
-                              <HoldButton
-                                disabled={forcingIds.includes(p.id)}
-                                onConfirm={() => void handleForceProductDelete(p, ordersHeld[p.id])}
-                                aria-label={`Hold to delete ${p.name} and its orders`}
-                                title="Hold for 1.5 seconds to delete with orders"
-                                className="min-h-[44px] rounded-md bg-destructive px-4 text-sm font-bold text-white"
-                              >
-                                Hold to delete with orders
-                              </HoldButton>
-                              <button
-                                type="button"
-                                onClick={() => setOrdersHeld((held) => withoutHeld(held, p.id))}
-                                className="min-h-[44px] cursor-pointer px-2 font-bold underline underline-offset-2"
-                              >
-                                Cancel
-                              </button>
-                            </div>
-                          )}
 
                           {/* Edit opens the form right here, inside this card. */}
                           {showProductForm && editingId === p.id && (

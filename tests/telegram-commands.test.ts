@@ -528,9 +528,11 @@ describe("product card wiring in the webhook", () => {
     assert.ok(route.includes("await deleteMessage(token, chatId, messageId)"));
   });
 
-  it("quantity changes edit the card's caption in place", () => {
+  it("a photo screen swaps its picture as well as its caption, so the last screen's photo never stays", () => {
     const route = read("src/app/api/telegram/webhook/route.ts");
-    assert.ok(route.includes('screen.photoUrl ? "editMessageCaption" : "editMessageText"'));
+    assert.ok(route.includes('method: "editMessageMedia"'), "photo screens use editMessageMedia");
+    assert.ok(route.includes("media: { type: \"photo\", media: screen.photoUrl, caption: screen.text"), "the new photo and caption");
+    assert.ok(!route.includes('"editMessageCaption"'), "caption-only edits would keep the old picture");
   });
 
   it("a photo that Telegram refuses falls back to the card as text", () => {

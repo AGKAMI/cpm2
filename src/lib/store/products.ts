@@ -79,7 +79,7 @@ function rowToProduct(row: Record<string, unknown>): Product {
  * let /api/store/categories/[id]/image stream the bytes with cache headers.
  */
 function categoryImage(row: Record<string, unknown>): string {
-  const art = categoryArt(String(row.game ?? ""), String(row.slug ?? ""));
+  const art = categoryArt(String(row.game ?? ""), String(row.slug ?? ""), String(row.name ?? ""));
   if (art) return art;
   const raw = String(row.image_url ?? "");
   if (raw.startsWith("data:")) return `/api/store/categories/${Number(row.id)}/image`;

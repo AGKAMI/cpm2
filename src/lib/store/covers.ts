@@ -156,9 +156,39 @@ export const CATEGORY_ART: Record<string, string> = {
   "cpm2:van": "/covers/categories/cpm2-van.jpg",
 };
 
-/** The app's own art for a category, or null when the database artwork applies. */
-export function categoryArt(game: string, slug: string): string | null {
-  return CATEGORY_ART[`${game}:${slug}`] ?? null;
+/**
+ * Reduce a slug or name to the key the art table is written in. Slugs are free
+ * text typed in the admin, so "Coupes", "coupes", "coupe" or "cpm2-coupes" must
+ * all reach the same picture: lowercase, letters and digits only, no "cpm2"
+ * prefix, and no plural "s".
+ */
+function artKey(text: string): string {
+  const key = text
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "")
+    .replace(/^cpm2/, "")
+    .replace(/s$/, "");
+  return key;
+}
+
+const CATEGORY_ART_BY_KEY: Record<string, string> = Object.fromEntries(
+  Object.entries(CATEGORY_ART).map(([k, path]) => [`${k.split(":")[0]}:${artKey(k.split(":")[1])}`, path]),
+);
+
+/**
+ * The app's own art for a category, or null when the database artwork applies.
+ * Matches the slug first, then the name, so a category saved under a slug that
+ * is not exactly "coupes" still gets its picture.
+ */
+export function categoryArt(game: string, slug: string, name = ""): string | null {
+  for (const text of [slug, name]) {
+    if (!text.trim()) continue;
+    const hit = CATEGORY_ART_BY_KEY[`${game}:${artKey(text)}`];
+    if (hit) return hit;
+  }
+  return null;
 }
 
 /** Home Support tile: a leaf destination, so a single cover panel. */

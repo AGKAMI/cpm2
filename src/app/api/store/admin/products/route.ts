@@ -15,6 +15,7 @@ import {
   createProduct,
   createMedia,
   deleteProductPermanently,
+  enrichProductsWithCovers,
   getProduct,
   listProducts,
   updateProduct,
@@ -122,7 +123,12 @@ export async function GET(request: Request) {
     // re-publish them. The default minimal shape stays for existing pickers.
     if (new URL(request.url).searchParams.get("full") === "1") {
       const all = await listProducts({ onlyPublished: false });
-      return ok({ products: all, total: all.length });
+      // Each row shows its picture, so the list needs the same cover URLs the
+      // storefront gets (one media query for the whole list, not one per row).
+      const origin =
+        process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ?? new URL(request.url).origin;
+      const withCovers = await enrichProductsWithCovers(all, origin);
+      return ok({ products: withCovers, total: withCovers.length });
     }
     const store = await getStoreDb();
     const result = await store.execute({

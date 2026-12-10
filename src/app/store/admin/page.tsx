@@ -699,6 +699,7 @@ export default function AdminPage() {
         }
         setProductSaveProgress((p) => (p ? { ...p, step: editingId ? 1 : 2 } : p));
         resetForm();
+        setShowProductForm(false);
         await load();
       } catch (err) {
         toast.error("Save failed.", err instanceof Error ? err.message : undefined);
@@ -1107,6 +1108,445 @@ export default function AdminPage() {
     });
     const gameCategories = categories.filter(
       (c) => (c.game ?? "cpm2") === form.game,
+    );
+
+    // The product form is one panel, shown inline: at the top of the list for
+    // Add product, or inside the product's own card for Edit.
+    const productFormPanel = (
+      <section ref={productFormRef} className="admin-section panel scroll-mt-24 rounded-xl border border-border p-6">
+                      <div className="flex items-center justify-between mb-4">
+                        <h3 className="admin-section-title">
+                          {editingId ? "Edit product" : "Add product"}
+                        </h3>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setShowProductForm(false)}
+                        >
+                          Close
+                        </Button>
+                      </div>
+                      <form onSubmit={handleSubmit} className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+          {/* Errors now shown as floating toasts */}
+          <Field label="Game / store" error={productErrors.game} hint="Products only appear in their own game's catalogue.">
+            <GamePicker
+              id="product-game"
+              value={form.game}
+              onChange={(game) =>
+                setForm((f) => {
+                  const category = categories.find((c) => c.id === Number(f.categoryId));
+                  return {
+                    ...f,
+                    game,
+                    // Never leave a CPM1 category attached to a CPM2 product.
+                    categoryId: category && (category.game ?? "cpm2") === game ? f.categoryId : "",
+                  };
+                })
+              }
+            />
+          </Field>
+          <Field label="Image" error={productErrors.imageUrl}>
+            <Uploader
+              inputRef={fileInputRef}
+              compact
+              accept="image/*"
+              busy={
+                productImageProgress && productImageProgress.step < PRODUCT_IMAGE_STEPS.length
+                  ? `${PRODUCT_IMAGE_STEPS[productImageProgress.step].label}…`
+                  : productConverterUploading
+                    ? "Converting image…"
+                    : null
+              }
+              fileName={productConverterFile?.name ?? (form.imageUrl ? "Image attached" : null)}
+              onFiles={async (files) => {
+                  const file = files?.[0] ?? null;
+                  if (!file) return;
+                  setProductConverterError(null);
+                  setProductConverterResult(null);
+                  setProductConverterFile(null);
+                  setProductConverterUploading(true);
+                  setProductImageProgress({ step: 0 });
+                  try {
+                    // Upload to server and get a real public URL
+                    const uploadFile = await compressImageForUpload(file);
+                    setProductImageProgress({ step: 1 });
+                    const formData = new FormData();
+                    formData.append("file", uploadFile);
+                    const res = await fetch("/api/store/admin/upload-image", {
+                      method: "POST",
+                      body: formData,
+                    });
+                    if (!res.ok) {
+                      const errBody = await res.json().catch(() => ({}));
+                      throw new Error(errBody.error?.message || "Upload failed");
+                    }
+                    const { url } = (await res.json()) as { url: string };
+                    setProductImageProgress({ step: 2 });
+                    // Set the real URL into the form
+                    setForm((f) => ({ ...f, imageUrl: url }));
+                    // Keep preview + filename visible
+                    setProductConverterFile(file);
+                    setProductConverterResult(url);
+                    setProductImageProgress({ step: PRODUCT_IMAGE_STEPS.length });
+                    window.setTimeout(() => setProductImageProgress(null), 1200);
+                  } catch (err) {
+                    // Server upload failed — fall back to local data URL
+                    const msg = err instanceof Error ? err.message : "Upload failed";
+                    try {
+                      const dataUrl = await convertFileToDataUrl(file);
+                      setForm((f) => ({ ...f, imageUrl: dataUrl }));
+                      setProductConverterFile(file);
+                      setProductConverterResult(dataUrl);
+                      setProductImageProgress({ step: PRODUCT_IMAGE_STEPS.length });
+                      window.setTimeout(() => setProductImageProgress(null), 1200);
+                    } catch {
+                      setProductConverterError(`Failed to upload image: ${msg}`);
+                      setProductImageProgress((p) => (p ? { ...p, failed: true } : p));
+                    }
+                  } finally {
+                    setProductConverterUploading(false);
+                  }
+                }}
+            />
+            {productImageProgress && (
+              <StagedProgress
+                variant="vanta"
+                className="mt-2"
+                steps={PRODUCT_IMAGE_STEPS}
+                current={productImageProgress.step}
+                status={productImageProgress.failed ? "error" : productImageProgress.step >= PRODUCT_IMAGE_STEPS.length ? "done" : "running"}
+              />
+            )}
+            {form.imageUrl && !productConverterFile && (
+              <div className="mt-1">
+                <button
+                  type="button"
+                  onClick={() => setForm((f) => ({ ...f, imageUrl: "" }))}
+                  className="text-[10px] text-destructive underline underline-offset-2 cursor-pointer"
+                >
+                  remove image
+                </button>
+              </div>
+            )}
+            {productConverterError && <p className="text-xs text-destructive mt-1">{productConverterError}</p>}
+            {/* The preview PERSISTS: editing shows the product's current
+                image (framed at its game's card size, exactly as shoppers
+                see it); picking a new file swaps in the replacement. */}
+            {(productConverterResult || form.imageUrl) && (
+              <div className="mt-3 border border-input rounded-md p-3 bg-background">
+                <div className={`relative w-full max-w-md overflow-hidden rounded-md border border-border bg-secondary ${productImageFrameClass(form.game)}`}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={productConverterResult ?? form.imageUrl}
+                    alt="Product image preview"
+                    className="absolute inset-0 h-full w-full object-contain"
+                  />
+                </div>
+                <p className="text-[10px] text-ink-soft mt-2">
+                  {productConverterResult
+                    ? "Preview of the new image — saving replaces the current one."
+                    : editingId
+                      ? "Current image — pick a file above to replace it, then save."
+                      : "Image preview."}
+                </p>
+              </div>
+            )}
+          </Field>
+          <Field
+            label="Car (CPM2 catalog)"
+            error={productErrors.cpm2CarCode}
+            hint={
+              carLocked
+                ? "Locked - car codes are set once at creation and cannot be changed"
+                : editingId !== null
+                  ? "No car linked yet - pick one; the code locks once set"
+                  : "Pick a car from the catalog - it auto-fills the name below, then you can edit it"
+            }
+          >
+            {carLocked ? (
+              <select
+                id="cpm2-car-code"
+                disabled
+                defaultValue={form.cpm2CarCode}
+                aria-readonly="true"
+                className="w-full border border-input bg-secondary px-3 py-2 rounded-md text-sm text-foreground cursor-not-allowed"
+              >
+                <option value={form.cpm2CarCode}>
+                  {carByCode(Number(form.cpm2CarCode), "cpm2")?.name ?? `#${form.cpm2CarCode}`}
+                </option>
+              </select>
+            ) : pickedCar ? (
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-muted-foreground">#{pickedCar.code}</span>
+                  <span className="text-foreground">{pickedCar.name}</span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={clearPickedCar}
+                    aria-label="Clear picked car"
+                  >
+                    Clear
+                  </Button>
+                </div>
+                <div className="border border-input rounded-md px-2 py-1 bg-background">
+                  <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground">
+                    Picked from catalog - name below is editable
+                  </span>
+                </div>
+              </div>
+            ) : (
+              <div className="relative" onBlur={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node)) setCarOpen(false);
+              }}>
+                <input
+                  id="cpm2-car-code"
+                  value={carQuery}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    setCarQuery(v);
+                    setCarOpen(true);
+                    if (v === "") {
+                      setForm((f) => ({ ...f, cpm2CarCode: "", name: "" }));
+                      setPickedCar(null);
+                    }
+                  }}
+                  onFocus={() => setCarOpen(true)}
+                  placeholder="Type a car name or code…"
+                  autoComplete="off"
+                  className="w-full border border-input bg-background px-3 py-2 rounded-md text-sm text-foreground"
+                />
+                {carOpen && (carMatches.length > 0 ? (
+                  <div
+                    className="absolute z-20 mt-1 w-full max-h-64 overflow-y-auto border border-border rounded-md bg-background shadow-lg"
+                    onMouseDown={(e) => e.preventDefault()}
+                  >
+                    {carMatches.map((car) => (
+                      <button
+                        key={car.code}
+                        type="button"
+                        onClick={() => pickCar(car)}
+                        className="block w-full text-left px-3 py-2 text-sm bg-background/95 hover:bg-background hover:border-primary border-b border-border last:border-b-0"
+                      >
+                        <span className="text-foreground">{car.name}</span>
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="absolute z-20 mt-1 w-full border border-border rounded-md bg-background px-3 py-2 text-sm text-muted-foreground">
+                    No car in the CPM2 catalog matches {carQuery}.
+                  </div>
+                ))}
+              </div>
+            )}
+          </Field>
+          <Field label="Name" htmlFor="name" error={productErrors.name} hint="Auto-filled from the catalog pick">
+            <TextInput
+              id="name"
+              value={form.name}
+              onChange={(e) => handleChange("name", e.target.value)}
+              placeholder="Vehicle or design name"
+            />
+          </Field>
+          <Field label="Price (ZAR)" htmlFor="price" error={productErrors.basePriceCents}>
+            <input
+              id="price"
+              type="number"
+              step="0.01"
+              min="0"
+              value={form.basePriceCents}
+              onChange={(e) => handleChange("basePriceCents", e.target.value)}
+              className="w-full border border-input bg-background px-3 py-2 rounded-md text-sm text-foreground"
+            />
+          </Field>
+<Field label="Discount (%)" htmlFor="discount" error={productErrors.discountPercent} hint="0 = no discount. 0-90 shows the sale price against the original.">
+            <input
+              id="discount"
+              type="number"
+              min="0"
+              max="90"
+              value={form.discountPercent}
+              onChange={(e) => handleChange("discountPercent", e.target.value)}
+              className="w-full border border-input bg-background px-3 py-2 rounded-md text-sm text-foreground"
+            />
+          </Field>
+          <Field label="Discount ends (optional)" htmlFor="discount-ends" hint="The discount applies until this time, then the product returns to full price on its own. Leave empty to run it until you remove it.">
+            <input
+              id="discount-ends"
+              type="datetime-local"
+              value={form.discountExpiresAt}
+              onChange={(e) => handleChange("discountExpiresAt", e.target.value)}
+              className="w-full border border-input bg-background px-3 py-2 rounded-md text-sm text-foreground"
+            />
+            {form.discountExpiresAt && new Date(form.discountExpiresAt).getTime() <= mountedAt && (
+              <p className="mt-1 text-[11px] font-semibold text-warning">
+                That end time has already passed, so this discount is not applying. Pick a future time and check the % to run it again.
+              </p>
+            )}
+          </Field>
+          <Field label="Discount message (optional)" htmlFor="discount-message" hint="Shown only in the announcement, e.g. Launch week special. Leave empty to show the percentage.">
+            <input
+              id="discount-message"
+              type="text"
+              maxLength={80}
+              value={form.discountMessage}
+              onChange={(e) => handleChange("discountMessage", e.target.value)}
+              className="w-full border border-input bg-background px-3 py-2 rounded-md text-sm text-foreground"
+            />
+          </Field>
+          <Field
+            label="Stock"
+            htmlFor="stock"
+            error={productErrors.stockQuantity}
+            hint={editingId === null ? undefined : "0 = out of stock"}
+          >
+            <div className="flex items-stretch gap-1.5">
+              <button
+                type="button"
+                onClick={() => stepStock(-1)}
+                disabled={saving}
+                aria-label="Decrease stock"
+                className="flex w-[42px] shrink-0 items-center justify-center rounded-md border border-input bg-background text-foreground hover:bg-secondary transition-colors cursor-pointer"
+              >
+                <MinusCircleIcon className="w-5 h-5" />
+              </button>
+              <input
+                id="stock"
+                type="number"
+                inputMode="numeric"
+                min={editingId === null ? 1 : 0}
+                value={form.stockQuantity}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  if (v === "") {
+                    setForm((f) => ({ ...f, stockQuantity: v }));
+                    return;
+                  }
+                  const n = parseInt(v, 10);
+                  if (!Number.isFinite(n)) return;
+                  // Creating: never below 1. Editing: 0 allowed = out of stock.
+                  const min = editingId === null ? 1 : 0;
+                  setForm((f) => ({ ...f, stockQuantity: String(Math.max(min, n)) }));
+                }}
+                className="w-full border border-input bg-background px-3 py-2 rounded-md text-sm text-foreground text-center"
+              />
+              <button
+                type="button"
+                onClick={() => stepStock(1)}
+                disabled={saving}
+                aria-label="Increase stock"
+                className="flex w-[42px] shrink-0 items-center justify-center rounded-md border border-input bg-background text-foreground hover:bg-secondary transition-colors cursor-pointer"
+              >
+                <PlusCircleIcon className="w-5 h-5" />
+              </button>
+            </div>
+          </Field>
+          <Field label="Category" htmlFor="category" hint={gameCategories.length === 0 ? `No ${form.game === "cpm1" ? "CPM 1" : "CPM 2"} categories yet` : undefined}>
+            {gameCategories.length === 0 ? (
+              <p className="text-xs text-muted-foreground">
+                No categories for this game yet — create one in the Categories section.
+              </p>
+            ) : (
+              /* Cards, not a dropdown: you see every category and tap the one
+                 you want. Tapping the active card clears the selection. */
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {gameCategories.map((cat) => {
+                  const active = String(form.categoryId) === String(cat.id);
+                  return (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => handleChange("categoryId", active ? "" : String(cat.id))}
+                      aria-pressed={active}
+                      className={`cursor-pointer rounded-lg border-2 px-3 py-2 text-left text-sm transition-colors ${
+                        active
+                          ? "border-gold bg-secondary text-foreground font-bold"
+                          : "border-border bg-background text-ink-soft hover:border-gold/60"
+                      }`}
+                    >
+                      {cat.name}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </Field>
+          <Field label="Air suspension install">
+            <label className="custom-checkbox">
+              <input
+                type="checkbox"
+                id="air-suspension"
+                checked={form.airSuspension}
+                onChange={(e) => handleChange("airSuspension", e.target.checked)}
+              />
+              <div className="checkmark"></div>
+              <span className="text-base font-bold text-foreground">Include air suspension</span>
+            </label>
+          </Field>
+          <Field label="Unlocked bodykits">
+            <label className="custom-checkbox">
+              <input
+                type="checkbox"
+                id="unlocked-bodykits"
+                checked={form.unlockedBodykits}
+                onChange={(e) => handleChange("unlockedBodykits", e.target.checked)}
+              />
+              <div className="checkmark"></div>
+              <span className="text-base font-bold text-foreground">Include unlocked bodykits</span>
+            </label>
+          </Field>
+          <Field label="HD Logo">
+            <label className="custom-checkbox">
+              <input
+                type="checkbox"
+                id="hd-logo"
+                checked={form.hdLogo}
+                onChange={(e) => handleChange("hdLogo", e.target.checked)}
+              />
+              <div className="checkmark"></div>
+              <span className="text-base font-bold text-foreground">Include HD logo</span>
+            </label>
+          </Field>
+          <Field label="Featured">
+            <label className="custom-checkbox">
+              <input
+                type="checkbox"
+                checked={form.isFeatured}
+                onChange={(e) => handleChange("isFeatured", e.target.checked)}
+              />
+              <div className="checkmark"></div>
+              <span className="text-base font-bold text-foreground">Featured on home page</span>
+            </label>
+          </Field>
+          <Field label="Published">
+            <label className="custom-checkbox">
+              <input
+                type="checkbox"
+                checked={form.isPublished}
+                onChange={(e) => handleChange("isPublished", e.target.checked)}
+              />
+              <div className="checkmark"></div>
+              <span className="text-base font-bold text-foreground">Visible to customers</span>
+            </label>
+          </Field>
+          {productSaveProgress && (
+            <StagedProgress variant="vanta" className="mb-3" steps={productSaveProgress.steps} current={productSaveProgress.step} />
+          )}
+          <div className="flex flex-col gap-2">
+                                <Button
+                                  type="submit"
+                                  variant="primary"
+                                  disabled={saving}
+                                  className="w-full sm:w-auto"
+                                >
+                                  {saving ? "Saving…" : editingId ? "Update product" : "Create product"}
+                                </Button>
+                                <Button variant="outline" type="button" onClick={resetForm} disabled={saving} className="w-full sm:w-auto">
+                                  Reset
+                                </Button>
+                              </div>
+                  </form>
+                </section>
     );
 
     return (
@@ -1727,445 +2167,7 @@ export default function AdminPage() {
             </section>
                     )}
 
-      {/* Create / Edit form - always shown when toggled */}
-                        {showProductForm && (
-                    <section ref={productFormRef} className="admin-section panel scroll-mt-24 rounded-xl border border-border p-6 mb-8">
-                      <div className="flex items-center justify-between mb-4">
-                        <h3 className="admin-section-title">
-                          {editingId ? "Edit product" : "Add product"}
-                        </h3>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => setShowProductForm(false)}
-                        >
-                          Hide
-                        </Button>
-                      </div>
-                      <form onSubmit={handleSubmit} className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-          {/* Errors now shown as floating toasts */}
-          <Field label="Game / store" error={productErrors.game} hint="Products only appear in their own game's catalogue.">
-            <GamePicker
-              id="product-game"
-              value={form.game}
-              onChange={(game) =>
-                setForm((f) => {
-                  const category = categories.find((c) => c.id === Number(f.categoryId));
-                  return {
-                    ...f,
-                    game,
-                    // Never leave a CPM1 category attached to a CPM2 product.
-                    categoryId: category && (category.game ?? "cpm2") === game ? f.categoryId : "",
-                  };
-                })
-              }
-            />
-          </Field>
-          <Field label="Image" error={productErrors.imageUrl}>
-            <Uploader
-              inputRef={fileInputRef}
-              compact
-              accept="image/*"
-              busy={
-                productImageProgress && productImageProgress.step < PRODUCT_IMAGE_STEPS.length
-                  ? `${PRODUCT_IMAGE_STEPS[productImageProgress.step].label}…`
-                  : productConverterUploading
-                    ? "Converting image…"
-                    : null
-              }
-              fileName={productConverterFile?.name ?? (form.imageUrl ? "Image attached" : null)}
-              onFiles={async (files) => {
-                  const file = files?.[0] ?? null;
-                  if (!file) return;
-                  setProductConverterError(null);
-                  setProductConverterResult(null);
-                  setProductConverterFile(null);
-                  setProductConverterUploading(true);
-                  setProductImageProgress({ step: 0 });
-                  try {
-                    // Upload to server and get a real public URL
-                    const uploadFile = await compressImageForUpload(file);
-                    setProductImageProgress({ step: 1 });
-                    const formData = new FormData();
-                    formData.append("file", uploadFile);
-                    const res = await fetch("/api/store/admin/upload-image", {
-                      method: "POST",
-                      body: formData,
-                    });
-                    if (!res.ok) {
-                      const errBody = await res.json().catch(() => ({}));
-                      throw new Error(errBody.error?.message || "Upload failed");
-                    }
-                    const { url } = (await res.json()) as { url: string };
-                    setProductImageProgress({ step: 2 });
-                    // Set the real URL into the form
-                    setForm((f) => ({ ...f, imageUrl: url }));
-                    // Keep preview + filename visible
-                    setProductConverterFile(file);
-                    setProductConverterResult(url);
-                    setProductImageProgress({ step: PRODUCT_IMAGE_STEPS.length });
-                    window.setTimeout(() => setProductImageProgress(null), 1200);
-                  } catch (err) {
-                    // Server upload failed — fall back to local data URL
-                    const msg = err instanceof Error ? err.message : "Upload failed";
-                    try {
-                      const dataUrl = await convertFileToDataUrl(file);
-                      setForm((f) => ({ ...f, imageUrl: dataUrl }));
-                      setProductConverterFile(file);
-                      setProductConverterResult(dataUrl);
-                      setProductImageProgress({ step: PRODUCT_IMAGE_STEPS.length });
-                      window.setTimeout(() => setProductImageProgress(null), 1200);
-                    } catch {
-                      setProductConverterError(`Failed to upload image: ${msg}`);
-                      setProductImageProgress((p) => (p ? { ...p, failed: true } : p));
-                    }
-                  } finally {
-                    setProductConverterUploading(false);
-                  }
-                }}
-            />
-            {productImageProgress && (
-              <StagedProgress
-                variant="vanta"
-                className="mt-2"
-                steps={PRODUCT_IMAGE_STEPS}
-                current={productImageProgress.step}
-                status={productImageProgress.failed ? "error" : productImageProgress.step >= PRODUCT_IMAGE_STEPS.length ? "done" : "running"}
-              />
-            )}
-            {form.imageUrl && !productConverterFile && (
-              <div className="mt-1">
-                <button
-                  type="button"
-                  onClick={() => setForm((f) => ({ ...f, imageUrl: "" }))}
-                  className="text-[10px] text-destructive underline underline-offset-2 cursor-pointer"
-                >
-                  remove image
-                </button>
-              </div>
-            )}
-            {productConverterError && <p className="text-xs text-destructive mt-1">{productConverterError}</p>}
-            {/* The preview PERSISTS: editing shows the product's current
-                image (framed at its game's card size, exactly as shoppers
-                see it); picking a new file swaps in the replacement. */}
-            {(productConverterResult || form.imageUrl) && (
-              <div className="mt-3 border border-input rounded-md p-3 bg-background">
-                <div className={`relative w-full max-w-md overflow-hidden rounded-md border border-border bg-secondary ${productImageFrameClass(form.game)}`}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={productConverterResult ?? form.imageUrl}
-                    alt="Product image preview"
-                    className="absolute inset-0 h-full w-full object-contain"
-                  />
-                </div>
-                <p className="text-[10px] text-ink-soft mt-2">
-                  {productConverterResult
-                    ? "Preview of the new image — saving replaces the current one."
-                    : editingId
-                      ? "Current image — pick a file above to replace it, then save."
-                      : "Image preview."}
-                </p>
-              </div>
-            )}
-          </Field>
-          <Field
-            label="Car (CPM2 catalog)"
-            error={productErrors.cpm2CarCode}
-            hint={
-              carLocked
-                ? "Locked - car codes are set once at creation and cannot be changed"
-                : editingId !== null
-                  ? "No car linked yet - pick one; the code locks once set"
-                  : "Pick a car from the catalog - it auto-fills the name below, then you can edit it"
-            }
-          >
-            {carLocked ? (
-              <select
-                id="cpm2-car-code"
-                disabled
-                defaultValue={form.cpm2CarCode}
-                aria-readonly="true"
-                className="w-full border border-input bg-secondary px-3 py-2 rounded-md text-sm text-foreground cursor-not-allowed"
-              >
-                <option value={form.cpm2CarCode}>
-                  {carByCode(Number(form.cpm2CarCode), "cpm2")?.name ?? `#${form.cpm2CarCode}`}
-                </option>
-              </select>
-            ) : pickedCar ? (
-              <div className="flex flex-col gap-2">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-muted-foreground">#{pickedCar.code}</span>
-                  <span className="text-foreground">{pickedCar.name}</span>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={clearPickedCar}
-                    aria-label="Clear picked car"
-                  >
-                    Clear
-                  </Button>
-                </div>
-                <div className="border border-input rounded-md px-2 py-1 bg-background">
-                  <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground">
-                    Picked from catalog - name below is editable
-                  </span>
-                </div>
-              </div>
-            ) : (
-              <div className="relative" onBlur={(e) => {
-                if (!e.currentTarget.contains(e.relatedTarget as Node)) setCarOpen(false);
-              }}>
-                <input
-                  id="cpm2-car-code"
-                  value={carQuery}
-                  onChange={(e) => {
-                    const v = e.target.value;
-                    setCarQuery(v);
-                    setCarOpen(true);
-                    if (v === "") {
-                      setForm((f) => ({ ...f, cpm2CarCode: "", name: "" }));
-                      setPickedCar(null);
-                    }
-                  }}
-                  onFocus={() => setCarOpen(true)}
-                  placeholder="Type a car name or code…"
-                  autoComplete="off"
-                  className="w-full border border-input bg-background px-3 py-2 rounded-md text-sm text-foreground"
-                />
-                {carOpen && (carMatches.length > 0 ? (
-                  <div
-                    className="absolute z-20 mt-1 w-full max-h-64 overflow-y-auto border border-border rounded-md bg-background shadow-lg"
-                    onMouseDown={(e) => e.preventDefault()}
-                  >
-                    {carMatches.map((car) => (
-                      <button
-                        key={car.code}
-                        type="button"
-                        onClick={() => pickCar(car)}
-                        className="block w-full text-left px-3 py-2 text-sm bg-background/95 hover:bg-background hover:border-primary border-b border-border last:border-b-0"
-                      >
-                        <span className="text-foreground">{car.name}</span>
-                      </button>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="absolute z-20 mt-1 w-full border border-border rounded-md bg-background px-3 py-2 text-sm text-muted-foreground">
-                    No car in the CPM2 catalog matches {carQuery}.
-                  </div>
-                ))}
-              </div>
-            )}
-          </Field>
-          <Field label="Name" htmlFor="name" error={productErrors.name} hint="Auto-filled from the catalog pick">
-            <TextInput
-              id="name"
-              value={form.name}
-              onChange={(e) => handleChange("name", e.target.value)}
-              placeholder="Vehicle or design name"
-            />
-          </Field>
-          <Field label="Price (ZAR)" htmlFor="price" error={productErrors.basePriceCents}>
-            <input
-              id="price"
-              type="number"
-              step="0.01"
-              min="0"
-              value={form.basePriceCents}
-              onChange={(e) => handleChange("basePriceCents", e.target.value)}
-              className="w-full border border-input bg-background px-3 py-2 rounded-md text-sm text-foreground"
-            />
-          </Field>
-<Field label="Discount (%)" htmlFor="discount" error={productErrors.discountPercent} hint="0 = no discount. 0-90 shows the sale price against the original.">
-            <input
-              id="discount"
-              type="number"
-              min="0"
-              max="90"
-              value={form.discountPercent}
-              onChange={(e) => handleChange("discountPercent", e.target.value)}
-              className="w-full border border-input bg-background px-3 py-2 rounded-md text-sm text-foreground"
-            />
-          </Field>
-          <Field label="Discount ends (optional)" htmlFor="discount-ends" hint="The discount applies until this time, then the product returns to full price on its own. Leave empty to run it until you remove it.">
-            <input
-              id="discount-ends"
-              type="datetime-local"
-              value={form.discountExpiresAt}
-              onChange={(e) => handleChange("discountExpiresAt", e.target.value)}
-              className="w-full border border-input bg-background px-3 py-2 rounded-md text-sm text-foreground"
-            />
-            {form.discountExpiresAt && new Date(form.discountExpiresAt).getTime() <= mountedAt && (
-              <p className="mt-1 text-[11px] font-semibold text-warning">
-                That end time has already passed, so this discount is not applying. Pick a future time and check the % to run it again.
-              </p>
-            )}
-          </Field>
-          <Field label="Discount message (optional)" htmlFor="discount-message" hint="Shown only in the announcement, e.g. Launch week special. Leave empty to show the percentage.">
-            <input
-              id="discount-message"
-              type="text"
-              maxLength={80}
-              value={form.discountMessage}
-              onChange={(e) => handleChange("discountMessage", e.target.value)}
-              className="w-full border border-input bg-background px-3 py-2 rounded-md text-sm text-foreground"
-            />
-          </Field>
-          <Field
-            label="Stock"
-            htmlFor="stock"
-            error={productErrors.stockQuantity}
-            hint={editingId === null ? undefined : "0 = out of stock"}
-          >
-            <div className="flex items-stretch gap-1.5">
-              <button
-                type="button"
-                onClick={() => stepStock(-1)}
-                disabled={saving}
-                aria-label="Decrease stock"
-                className="flex w-[42px] shrink-0 items-center justify-center rounded-md border border-input bg-background text-foreground hover:bg-secondary transition-colors cursor-pointer"
-              >
-                <MinusCircleIcon className="w-5 h-5" />
-              </button>
-              <input
-                id="stock"
-                type="number"
-                inputMode="numeric"
-                min={editingId === null ? 1 : 0}
-                value={form.stockQuantity}
-                onChange={(e) => {
-                  const v = e.target.value;
-                  if (v === "") {
-                    setForm((f) => ({ ...f, stockQuantity: v }));
-                    return;
-                  }
-                  const n = parseInt(v, 10);
-                  if (!Number.isFinite(n)) return;
-                  // Creating: never below 1. Editing: 0 allowed = out of stock.
-                  const min = editingId === null ? 1 : 0;
-                  setForm((f) => ({ ...f, stockQuantity: String(Math.max(min, n)) }));
-                }}
-                className="w-full border border-input bg-background px-3 py-2 rounded-md text-sm text-foreground text-center"
-              />
-              <button
-                type="button"
-                onClick={() => stepStock(1)}
-                disabled={saving}
-                aria-label="Increase stock"
-                className="flex w-[42px] shrink-0 items-center justify-center rounded-md border border-input bg-background text-foreground hover:bg-secondary transition-colors cursor-pointer"
-              >
-                <PlusCircleIcon className="w-5 h-5" />
-              </button>
-            </div>
-          </Field>
-          <Field label="Category" htmlFor="category" hint={gameCategories.length === 0 ? `No ${form.game === "cpm1" ? "CPM 1" : "CPM 2"} categories yet` : undefined}>
-            {gameCategories.length === 0 ? (
-              <p className="text-xs text-muted-foreground">
-                No categories for this game yet — create one in the Categories section.
-              </p>
-            ) : (
-              /* Cards, not a dropdown: you see every category and tap the one
-                 you want. Tapping the active card clears the selection. */
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                {gameCategories.map((cat) => {
-                  const active = String(form.categoryId) === String(cat.id);
-                  return (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      onClick={() => handleChange("categoryId", active ? "" : String(cat.id))}
-                      aria-pressed={active}
-                      className={`cursor-pointer rounded-lg border-2 px-3 py-2 text-left text-sm transition-colors ${
-                        active
-                          ? "border-gold bg-secondary text-foreground font-bold"
-                          : "border-border bg-background text-ink-soft hover:border-gold/60"
-                      }`}
-                    >
-                      {cat.name}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </Field>
-          <Field label="Air suspension install">
-            <label className="custom-checkbox">
-              <input
-                type="checkbox"
-                id="air-suspension"
-                checked={form.airSuspension}
-                onChange={(e) => handleChange("airSuspension", e.target.checked)}
-              />
-              <div className="checkmark"></div>
-              <span className="text-base font-bold text-foreground">Include air suspension</span>
-            </label>
-          </Field>
-          <Field label="Unlocked bodykits">
-            <label className="custom-checkbox">
-              <input
-                type="checkbox"
-                id="unlocked-bodykits"
-                checked={form.unlockedBodykits}
-                onChange={(e) => handleChange("unlockedBodykits", e.target.checked)}
-              />
-              <div className="checkmark"></div>
-              <span className="text-base font-bold text-foreground">Include unlocked bodykits</span>
-            </label>
-          </Field>
-          <Field label="HD Logo">
-            <label className="custom-checkbox">
-              <input
-                type="checkbox"
-                id="hd-logo"
-                checked={form.hdLogo}
-                onChange={(e) => handleChange("hdLogo", e.target.checked)}
-              />
-              <div className="checkmark"></div>
-              <span className="text-base font-bold text-foreground">Include HD logo</span>
-            </label>
-          </Field>
-          <Field label="Featured">
-            <label className="custom-checkbox">
-              <input
-                type="checkbox"
-                checked={form.isFeatured}
-                onChange={(e) => handleChange("isFeatured", e.target.checked)}
-              />
-              <div className="checkmark"></div>
-              <span className="text-base font-bold text-foreground">Featured on home page</span>
-            </label>
-          </Field>
-          <Field label="Published">
-            <label className="custom-checkbox">
-              <input
-                type="checkbox"
-                checked={form.isPublished}
-                onChange={(e) => handleChange("isPublished", e.target.checked)}
-              />
-              <div className="checkmark"></div>
-              <span className="text-base font-bold text-foreground">Visible to customers</span>
-            </label>
-          </Field>
-          {productSaveProgress && (
-            <StagedProgress variant="vanta" className="mb-3" steps={productSaveProgress.steps} current={productSaveProgress.step} />
-          )}
-          <div className="flex flex-col gap-2">
-                                <Button
-                                  type="submit"
-                                  variant="primary"
-                                  disabled={saving}
-                                  className="w-full sm:w-auto"
-                                >
-                                  {saving ? "Saving…" : editingId ? "Update product" : "Create product"}
-                                </Button>
-                                <Button variant="outline" type="button" onClick={resetForm} disabled={saving} className="w-full sm:w-auto">
-                                  Reset
-                                </Button>
-                              </div>
-                  </form>
-                </section>
-                            )}
-
-                            {/* Product list */}
+      {/* Product list */}
                     {adminView === "catalogue" && !catalogueGamePicked && (
                             <section className="admin-section panel rounded-xl border border-border p-4">
                               <h3 className="admin-section-title mb-2">Which catalogue?</h3>
@@ -2290,6 +2292,9 @@ export default function AdminPage() {
                       </select>
                     </label>
                   </div>
+                  {showProductForm && editingId === null && (
+                        <div className="mb-3">{productFormPanel}</div>
+                      )}
                   {catalogueRows.length === 0 ? (
                     <div className="flex flex-col items-center gap-3 py-6 text-center">
                       <p className="text-muted-foreground">No products match these filters.</p>
@@ -2301,12 +2306,82 @@ export default function AdminPage() {
                       {catalogueRows.map((p) => (
                         <div
                           key={p.id}
-                          className="flex flex-col gap-2 rounded-lg border border-border bg-background px-3 py-2.5"
+                          className="overflow-hidden rounded-lg border border-border bg-background"
                         >
-                          {/* Name + meta get the FULL card width — the actions
-                              live on their own row below, so a long product
-                              name is never squeezed out by buttons. */}
-                          <div className="min-w-0">
+                          {/* The picture leads each card so products are easy to tell apart
+                              while scrolling. Its buttons sit over the picture. */}
+                          <div className="relative aspect-video bg-secondary">
+                            {p.coverUrl ? (
+                              <img
+                                src={p.coverUrl}
+                                alt={p.name}
+                                loading="lazy"
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              <div className="flex h-full w-full items-center justify-center text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                                No picture
+                              </div>
+                            )}
+                            <div className="absolute inset-x-0 bottom-0 flex flex-wrap items-center gap-2 bg-gradient-to-t from-black/75 via-black/40 to-transparent px-3 pb-3 pt-10">
+                              {p.isPublished && (
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => void handleAnnounceProduct(p)}
+                                  aria-label={`Announce ${p.name}`}
+                                  className="border-primary/60 bg-background/90 font-bold text-primary hover:bg-primary/10"
+                                >
+                                  Announce
+                                </Button>
+                              )}
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => {
+                                  setShowProductForm(true);
+                                  void selectProduct(p);
+                                }}
+                                aria-label={`Edit ${p.name}`}
+                                className="bg-background/90 font-bold"
+                              >
+                                Edit
+                              </Button>
+                              {p.isPublished ? (
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => void handleProductDelete(p.id)}
+                                  aria-label={`Hide ${p.name}`}
+                                  className="bg-background/90"
+                                >
+                                  Hide
+                                </Button>
+                              ) : (
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => void handleReveal(p)}
+                                  aria-label={`Reveal ${p.name}`}
+                                  className="border-primary/60 bg-background/90 font-bold text-primary hover:bg-primary/10"
+                                >
+                                  Reveal
+                                </Button>
+                              )}
+                              <Button
+                                variant="destructive"
+                                size="sm"
+                                onClick={() => void handleProductPermanentDelete(p)}
+                                aria-label={`Permanently delete ${p.name}`}
+                                className="ml-auto font-bold"
+                              >
+                                Delete
+                              </Button>
+                            </div>
+                          </div>
+
+                          {/* Name + meta get the full card width below the picture. */}
+                          <div className="min-w-0 px-3 py-2.5">
                             <p className="text-sm font-bold text-foreground break-words">
                               {p.name}
                               {!p.isPublished && (
@@ -2317,58 +2392,11 @@ export default function AdminPage() {
                               {p.game === "cpm1" ? "CPM 1" : "CPM 2"} · #{p.id} · {p.cpm2CarCode ? `Car ${p.cpm2CarCode}` : "No car code"} · {formatPrice(p.basePriceCents, p.currency)} · {p.stockQuantity} in stock
                             </p>
                           </div>
-                          <div className="flex flex-wrap items-center gap-2">
-                          {p.isPublished && (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => void handleAnnounceProduct(p)}
-                              aria-label={`Announce ${p.name}`}
-                              className="border-primary/60 font-bold text-primary hover:bg-primary/10"
-                            >
-                              Announce
-                            </Button>
+
+                          {/* Edit opens the form right here, inside this card. */}
+                          {showProductForm && editingId === p.id && (
+                            <div className="border-t border-border p-3">{productFormPanel}</div>
                           )}
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => {
-                              setShowProductForm(true);
-                              void selectProduct(p);
-                            }}
-                          >
-                            Edit
-                          </Button>
-                          {p.isPublished ? (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => void handleProductDelete(p.id)}
-                              aria-label={`Hide ${p.name}`}
-                            >
-                              Hide
-                            </Button>
-                          ) : (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => void handleReveal(p)}
-                              aria-label={`Reveal ${p.name}`}
-                              className="border-primary/60 font-bold text-primary hover:bg-primary/10"
-                            >
-                              Reveal
-                            </Button>
-                          )}
-                          <Button
-                            variant="destructive"
-                            size="sm"
-                            onClick={() => void handleProductPermanentDelete(p)}
-                            aria-label={`Permanently delete ${p.name}`}
-                            className="ml-auto font-bold"
-                          >
-                            Delete
-                          </Button>
-                          </div>
                         </div>
                       ))}
                     </div>

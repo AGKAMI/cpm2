@@ -592,15 +592,31 @@ export type PermanentDeleteResult =
  * foreign_keys pragma): media, inventory, pricing, wishlist and cart rows
  * go with the product; promotions and account units keep their rows with
  * the product link nulled, matching their ON DELETE SET NULL schema.
+ *
+ * `force` is the admin's explicit "delete it anyway": the order rows stay
+ * exactly as they are (they snapshot product_name, amount and player), only
+ * their product link is severed. The product is then gone for good.
  */
-export async function deleteProductPermanently(productId: number): Promise<PermanentDeleteResult> {
+export async function deleteProductPermanently(
+  productId: number,
+  options: { force?: boolean } = {},
+): Promise<PermanentDeleteResult> {
   const product = await getProduct(productId);
   if (!product) return { deleted: false, reason: "not_found" };
 
   const orderCount = await countProductOrders(productId);
-  if (orderCount > 0) return { deleted: false, reason: "has_orders", orderCount };
+  if (orderCount > 0 && !options.force) return { deleted: false, reason: "has_orders", orderCount };
 
   const db = await getStoreDb();
+  if (orderCount > 0 && options.force) {
+    // Order history outlives the catalogue: sever the link, keep the rows.
+    // The order rows keep product_name, amount, player and delivery data.
+    await db.execute({
+      sql: `UPDATE vanta_orders SET product_id = NULL WHERE product_id = ?`,
+      args: [productId],
+    });
+  }
+
   const clear: Array<{ sql: string; args: unknown[] }> = [
     { sql: `DELETE FROM vanta_product_media WHERE product_id = ?`, args: [productId] },
     { sql: `DELETE FROM vanta_inventory WHERE product_id = ?`, args: [productId] },

@@ -492,10 +492,72 @@ export async function runStoreMigrations(storeArg?: TursoHttpClient): Promise<vo
     // Column already exists — safe to ignore
   }
 
+  // Migration: vanta_orders.product_id — nullable, ON DELETE SET NULL.
+  //
+  // The column shipped NOT NULL with a plain REFERENCES, which is why a
+  // permanent product delete refused whenever any order referenced it: the
+  // order's product row could not go away without violating the FK. Orders
+  // snapshot product_name at order time precisely so they can outlive the
+  // catalogue — the column only needs to survive as an optional link, so it
+  // becomes nullable and the FK severs itself on delete (this is what the
+  // admin's force delete severs first, anyway). SQLite cannot alter either
+  // the NOT NULL or the FK action, so the table is rebuilt from its own DDL
+  // the way the wallet migration does — guarded on the DDL text so it runs
+  // exactly once no matter how many serverless instances boot.
+  try {
+    const ddlRow = await store.execute({
+      sql: `SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'vanta_orders'`,
+      args: [],
+    });
+    const createSql = String(ddlRow.rows[0]?.sql ?? "");
+    // Guard: only rebuild while product_id is still the NOT NULL form.
+    if (createSql && /product_id\s+INTEGER\s+NOT\s+NULL\s+REFERENCES\s+vanta_products/.test(createSql)) {
+      const rebuilt = createSql.replace(
+        /product_id\s+INTEGER\s+NOT\s+NULL\s+REFERENCES\s+vanta_products\s*\(\s*id\s*\)/,
+        "product_id INTEGER REFERENCES vanta_products(id) ON DELETE SET NULL",
+      );
+      if (rebuilt === createSql) {
+        throw new Error("orders product_id rewrite did not change the DDL");
+      }
+      const widened = rebuilt.replace(
+        /^CREATE TABLE\s+(IF NOT EXISTS\s+)?["'`]?vanta_orders["'`]?\s*/,
+        "CREATE TABLE vanta_orders_product_nullable_migration ",
+      );
+      if (!widened.startsWith("CREATE TABLE vanta_orders_product_nullable_migration ")) {
+        throw new Error("orders rebuild: unexpected CREATE TABLE prefix");
+      }
+      await store.execute({ sql: `DROP TABLE IF EXISTS vanta_orders_product_nullable_migration`, args: [] });
+      await store.execute({ sql: `${widened};`, args: [] });
+      await store.execute({
+        sql: `INSERT INTO vanta_orders_product_nullable_migration SELECT * FROM vanta_orders`,
+        args: [],
+      });
+      await store.execute({ sql: `DROP TABLE vanta_orders`, args: [] });
+      await store.execute({
+        sql: `ALTER TABLE vanta_orders_product_nullable_migration RENAME TO vanta_orders`,
+        args: [],
+      });
+      // The rebuild keeps columns and UNIQUE autoindexes, not the hand-written
+      // indexes — recreate the lookup ones.
+      for (const idx of [
+        `CREATE INDEX IF NOT EXISTS idx_vanta_orders_customer ON vanta_orders (customer_id)`,
+        `CREATE INDEX IF NOT EXISTS idx_vanta_orders_payment_state ON vanta_orders (payment_state)`,
+        `CREATE INDEX IF NOT EXISTS idx_vanta_orders_created ON vanta_orders (created_at DESC)`,
+      ]) {
+        await store.execute({ sql: idx, args: [] });
+      }
+    }
+  } catch (err) {
+    // A rebuild that fails mid-way must not brick the boot — the schema batch
+    // already applied the right shape to fresh databases, and the console
+    // warning makes the legacy shape loud for manual handling.
+    console.warn("[vanta] vanta_orders product_id nullability migration skipped:", err);
+  }
+
   // Migration: vanta_appointments.updated_at. Two writers (delivery-evidence
-  // updates and the customer confirm route) set it, but the original DDL
-  // never declared it — every second evidence upload and every customer
-  // delivery confirmation died with "no such column".
+    // updates and the customer confirm route) set it, but the original DDL
+    // never declared it — every second evidence upload and every customer
+    // delivery confirmation died with "no such column".
   try {
     await store.execute({
       sql: `ALTER TABLE vanta_appointments ADD COLUMN updated_at TEXT`,

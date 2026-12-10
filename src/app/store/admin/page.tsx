@@ -24,6 +24,8 @@ import { StoreShell } from "@/components/StoreShell";
 import { PageHeading } from "@/components/PageHeading";
 import { Button } from "@/components/ui/Button";
 import { confirmAction } from "@/components/ui/ConfirmDialog";
+import { Modal } from "@/components/ui/Modal";
+import { HoldToDeleteButton } from "@/components/ui/HoldToDeleteButton";
 import { Field, TextInput } from "@/components/ui/Field";
 import { Toast } from "@/components/ui/Toast";
 import { useToast } from "@/components/ui/Toaster";
@@ -343,6 +345,7 @@ export default function AdminPage() {
   const [form, setForm] = useState<ProductForm>(EMPTY_FORM);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [inlineEditingId, setInlineEditingId] = useState<number | null>(null);
+  const [forceDelete, setForceDelete] = useState<{ product: VantaProduct; orderCount: number } | null>(null);
   const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -986,49 +989,53 @@ export default function AdminPage() {
       }
     };
 
+// Permanent delete: gone from the catalogue for good, media/cart/
+// wishlist rows with it. The API refuses when orders reference the
+// product — those can only be hidden, and the error says so plainly.
+/**
+ * Announce an existing published product (for drafts saved without a photo,
+ * or to re-announce). The photo is the product's stored cover; without one
+ * nothing is sent.
+ */
+const handleAnnounceProduct = async (p: VantaProduct) => {
+  if (!(await confirmAction(`Announce ${p.name} to customers and the newsletter?`, { confirmLabel: "Announce" }))) return;
+  try {
+    if (!p.isPublished) {
+      toast.error("Publish the product first.", "Hidden products are not announced.");
+      return;
+    }
+    const { media } = await vantaApi.media(p.id);
+    const image = media[0]?.publicUrl;
+    if (!image) {
+      toast.error("No photo to announce.", "Add a product image and save it first.");
+      return;
+    }
+    const note = await sendAnnouncement({
+      type: "new_product",
+      imageUrl: image,
+      product: {
+        kind: "new_product",
+        name: p.name,
+        currency: p.currency,
+        basePriceCents: p.basePriceCents,
+        discountPercent: p.discountPercent,
+        discountMessage: "",
+        discountEndsAt: p.discountExpiresAt ?? null,
+        isSale: p.isSale,
+        isPublished: p.isPublished,
+        options: announcementOptions(p),
+      },
+    });
+    if (note.ok) toast.success(`${p.name} announced.`, note.text);
+    else toast.error(`${p.name} was not fully announced.`, note.text);
+  } catch (err) {
+    toast.error("Announce failed.", err instanceof Error ? err.message : undefined);
+  }
+};
+
     // Permanent delete: gone from the catalogue for good, media/cart/
     // wishlist rows with it. The API refuses when orders reference the
     // product — those can only be hidden, and the error says so plainly.
-    /**
-     * Announce an existing published product (for drafts saved without a photo,
-     * or to re-announce). The photo is the product's stored cover; without one
-     * nothing is sent.
-     */
-    const handleAnnounceProduct = async (p: VantaProduct) => {
-      if (!(await confirmAction(`Announce ${p.name} to customers and the newsletter?`, { confirmLabel: "Announce" }))) return;
-      try {
-        if (!p.isPublished) {
-          toast.error("Publish the product first.", "Hidden products are not announced.");
-          return;
-        }
-        const { media } = await vantaApi.media(p.id);
-        const image = media[0]?.publicUrl;
-        if (!image) {
-          toast.error("No photo to announce.", "Add a product image and save it first.");
-          return;
-        }
-        const note = await sendAnnouncement({
-          type: "new_product",
-          imageUrl: image,
-          product: {
-            kind: "new_product",
-            name: p.name,
-            currency: p.currency,
-            basePriceCents: p.basePriceCents,
-            discountPercent: p.discountPercent,
-            discountMessage: "",
-            discountEndsAt: p.discountExpiresAt ?? null,
-            isSale: p.isSale,
-            isPublished: p.isPublished,
-            options: announcementOptions(p),
-          },
-        });
-        if (note.ok) toast.success(`${p.name} announced.`, note.text);
-        else toast.error(`${p.name} was not fully announced.`, note.text);
-      } catch (err) {
-        toast.error("Announce failed.", err instanceof Error ? err.message : undefined);
-      }
-    };
 
     const handleProductPermanentDelete = async (p: VantaProduct) => {
       if (
@@ -1044,7 +1051,31 @@ export default function AdminPage() {
         toast.success("Product permanently deleted.");
         await load();
       } catch (err) {
+        // The refusal is not a dead end: offer the hold-to-delete "anyway"
+        // path, which severs the order links (the orders keep their
+        // snapshots) and deletes the product for good.
+        const code = err && typeof err === "object" && "code" in err ? String((err as { code?: unknown }).code) : "";
+        const status = err && typeof err === "object" && "status" in err ? Number((err as { status?: unknown }).status) : 0;
+        if (status === 409 && code === "product_has_orders") {
+          const orderCount = Number(/has (\d+) order/.exec(err instanceof Error ? err.message : "")?.[1] ?? 0);
+          setForceDelete({ product: p, orderCount });
+          return;
+        }
         toast.error(err instanceof Error ? err.message : "Failed to delete product.");
+      }
+    };
+
+    // The hold completed: sever the order links and delete anyway.
+    const runForceDelete = async () => {
+      if (!forceDelete) return;
+      setError(null);
+      try {
+        await vantaApi.deleteProductPermanently(forceDelete.product.id, true);
+        toast.success(`"${forceDelete.product.name}" permanently deleted. ${forceDelete.orderCount} order${forceDelete.orderCount === 1 ? "" : "s"} kept their records.`);
+        setForceDelete(null);
+        await load();
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "Force delete failed.");
       }
     };
 
@@ -1096,6 +1127,41 @@ export default function AdminPage() {
             <StoreShell>
               <PageHeading folio="AD" title="Admin - Product Manager" />
               <AdminSkeleton />
+
+      {/* Delete-anyway: the permanent delete was refused because orders
+          reference the product — holding through the sweep severs the
+          order links (the order rows keep their snapshots) and deletes
+          the product for good. Releasing early cancels. */}
+      {forceDelete && (
+        <Modal
+          open
+          onClose={() => setForceDelete(null)}
+          title="Delete it anyway?"
+          subtitle={forceDelete.product.name}
+          width="max-w-md"
+          footer={
+            <>
+              <Button variant="outline" size="sm" onClick={() => setForceDelete(null)}>
+                Keep
+              </Button>
+            </>
+          }
+        >
+          <div className="space-y-4">
+            <p className="text-sm leading-relaxed text-foreground">
+              {forceDelete.orderCount > 0
+                ? `${forceDelete.orderCount} order${forceDelete.orderCount === 1 ? "" : "s"} reference this product. Deleting it keeps every order — they store their own product name, price and player — and only the catalogue listing goes away for good.`
+                : "This product is referenced by orders. Deleting it keeps every order and only removes the catalogue listing for good."}
+            </p>
+            <HoldToDeleteButton
+              label="Delete anyway"
+              holdingLabel="Keep holding to delete…"
+              hint="Hold about 1 second. Let go any time before the fill completes and nothing is deleted."
+              onComplete={runForceDelete}
+            />
+          </div>
+        </Modal>
+      )}
             </StoreShell>
           );
         }

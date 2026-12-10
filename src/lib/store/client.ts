@@ -105,7 +105,13 @@ export async function request<T>(
 
   if (!response.ok) {
     const body = payload as { error?: { code?: string; message?: string } } | null;
-    throw new Error(body?.error?.message ?? `Request failed with status ${response.status}.`);
+    // Carry the status/code so callers can branch on the KIND of failure
+    // (the admin's "delete anyway" path needs to know it hit the
+    // product_has_orders refusal, not a network or auth error).
+    throw Object.assign(
+      new Error(body?.error?.message ?? `Request failed with status ${response.status}.`),
+      { status: response.status, code: body?.error?.code as string | undefined },
+    );
   }
 
   const result = payload as T;
@@ -218,9 +224,10 @@ export const vantaApi = {
         method: "DELETE",
       }),
     /** Permanent delete — the API refuses (409) when orders reference the
-     *  product; those can only be hidden. */
-    deleteProductPermanently: (id: number) =>
-      request<{ deleted: boolean; permanent: boolean }>(`/admin/products?id=${id}&permanent=1`, {
+     *  product; those can only be hidden. `force` severs the order links
+     *  (the order rows keep their snapshot) and deletes anyway. */
+    deleteProductPermanently: (id: number, force = false) =>
+      request<{ deleted: boolean; permanent: boolean }>(`/admin/products?id=${id}&permanent=1${force ? "&force=1" : ""}`, {
         method: "DELETE",
       }),
   orders: () => request<{ orders: VantaOrder[] }>("/orders"),

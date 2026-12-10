@@ -281,8 +281,12 @@ export async function DELETE(request: Request) {
     // Permanent delete (?permanent=1): removes the product and its child
     // rows for good. Refused with 409 when orders reference the product —
     // order history must outlive the catalogue, so those stay hide-only.
+    // ?force=1 (only with permanent) is the admin's explicit "delete it
+    // anyway": order rows survive (they snapshot product_name, amount and
+    // player) and only their product link is severed.
     if (url.searchParams.get("permanent") === "1") {
-      const result = await deleteProductPermanently(Number(id));
+      const force = url.searchParams.get("force") === "1";
+      const result = await deleteProductPermanently(Number(id), { force });
       if (!result.deleted && result.reason === "has_orders") {
         return fail({
           status: 409,

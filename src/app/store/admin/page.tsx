@@ -414,6 +414,8 @@ export default function AdminPage() {
   const [ordersHeld, setOrdersHeld] = useState<Record<number, number>>({});
   /** Products with a forced delete in flight. Their hold control is disabled until the request settles. */
   const [forcingIds, setForcingIds] = useState<number[]>([]);
+  // Synchronous guard: state can lag a render, a ref cannot.
+  const forcingRef = useRef(new Set<number>());
 
 
   const load = useCallback(async () => {
@@ -1071,7 +1073,8 @@ export default function AdminPage() {
     // Forced delete: runs only when the admin holds the card's control for 1.5s.
     // It removes the orders and their payment and appointment records.
     const handleForceProductDelete = async (p: VantaProduct, orderCount: number) => {
-      if (forcingIds.includes(p.id)) return;
+      if (forcingRef.current.has(p.id)) return;
+      forcingRef.current.add(p.id);
       setForcingIds((ids) => [...ids, p.id]);
       setError(null);
       try {
@@ -1084,6 +1087,7 @@ export default function AdminPage() {
         // Failed requests stay retryable: the hold control is re-enabled in finally.
         toast.error(err instanceof Error ? err.message : "Failed to delete product.");
       } finally {
+        forcingRef.current.delete(p.id);
         setForcingIds((ids) => ids.filter((id) => id !== p.id));
       }
     };

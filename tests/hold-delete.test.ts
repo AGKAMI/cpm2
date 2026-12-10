@@ -90,9 +90,10 @@ describe("hold-to-delete wiring", () => {
 
   it("blocks a second forced delete while one is in flight", () => {
     assert.match(page, /const \[forcingIds, setForcingIds\]/);
-    assert.match(page, /if \(forcingIds\.includes\(p\.id\)\) return;/);
+    assert.match(page, /if \(forcingRef\.current\.has\(p\.id\)\) return;/);
+    assert.match(page, /forcingRef\.current\.delete\(p\.id\)/);
     assert.match(page, /disabled=\{forcingIds\.includes\(p\.id\)\}/);
-    assert.match(page, /finally \{\s*setForcingIds/);
+    assert.match(page, /finally \{\s*forcingRef\.current\.delete\(p\.id\);\s*setForcingIds/);
   });
 });
 

@@ -65,7 +65,7 @@ describe("hold-to-delete wiring", () => {
   });
 
   it("audits every forced order deletion", () => {
-    assert.match(route, /logAction\("admin", admin\.telegramUserId, "product\.delete_with_orders"/);
+    assert.match(route, /logAction\("telegram", admin\.telegramUserId, "product\.delete_with_orders"/);
   });
 
   it("writes the audit entry before any order or product row is touched", () => {
@@ -80,20 +80,31 @@ describe("hold-to-delete wiring", () => {
     assert.match(client, /status: response\.status/);
   });
 
-  it("admin page: normal Delete stays a plain button; the forced path is a HoldButton on the refusal notice", () => {
-    assert.match(page, /<HoldButton/);
+  it("admin page: normal Delete stays a plain button; the refusal opens a Modal holding the HoldButton", () => {
+    assert.match(page, /import \{ Modal \} from "@\/components\/ui\/Modal"/);
     assert.match(page, /onClick=\{\(\) => void handleProductPermanentDelete\(p\)\}/);
-    assert.match(page, /onConfirm=\{\(\) => void handleForceProductDelete\(p, ordersHeld\[p\.id\]\)\}/);
-    assert.doesNotMatch(page, /OVERLAY_DELETE\}\s*\n\s*>\s*\n?\s*Delete\s*\n\s*<\/HoldButton>/);
-    assert.match(page, /vantaApi\.deleteProductPermanently\(p\.id, \{ force: true \}\)/);
+    assert.match(page, /setRefusalOpen\(true\)/);
+    // The hold control lives inside the Modal, not on the product card.
+    const modal = page.slice(page.indexOf("<Modal"), page.indexOf("</Modal>"));
+    assert.match(modal, /<HoldButton/);
+    assert.match(modal, /onConfirm=\{\(\) => void handleForceProductDelete\(\)\}/);
+    assert.doesNotMatch(page, /ordersHeld/, "no per-card refusal state");
+    assert.doesNotMatch(page, /Normal delete is refused:/, "no inline card notice");
+  });
+
+  it("the forced path calls the server with force=1", () => {
+    assert.match(page, /vantaApi\.deleteProductPermanently\(refusal\.product\.id, \{ force: true \}\)/);
+  });
+
+  it("the modal stays open with the error when the forced delete fails", () => {
+    assert.match(page, /catch \(err\) \{\s*\/\/ The dialog stays open[\s\S]*?setForceError\(/);
   });
 
   it("blocks a second forced delete while one is in flight", () => {
-    assert.match(page, /const \[forcingIds, setForcingIds\]/);
-    assert.match(page, /if \(forcingRef\.current\.has\(p\.id\)\) return;/);
-    assert.match(page, /forcingRef\.current\.delete\(p\.id\)/);
-    assert.match(page, /disabled=\{forcingIds\.includes\(p\.id\)\}/);
-    assert.match(page, /finally \{\s*forcingRef\.current\.delete\(p\.id\);\s*setForcingIds/);
+    assert.match(page, /const forcingRef = useRef\(false\)/);
+    assert.match(page, /if \(!refusal \|\| forcingRef\.current\) return;/);
+    assert.match(page, /disabled=\{forcing\}/);
+    assert.match(page, /finally \{\s*forcingRef\.current = false;\s*setForcing\(false\);/);
   });
 });
 
@@ -114,5 +125,36 @@ describe("HoldButton fill", () => {
   it("uses a non-moving fill under reduced motion", () => {
     assert.match(hb, /prefers-reduced-motion: reduce/);
     assert.match(hb, /transform: "scaleX\(1\)", opacity: progress/);
+  });
+});
+
+describe("audit log writes match the schema", () => {
+  // logAction once inserted into actor_theme while the table has actor_platform.
+  // The insert then threw, and the forced delete failed with a 500.
+  it("every column logAction inserts exists in vanta_audit_logs", () => {
+    const schema = read("src/lib/store-schema.ts");
+    const table = schema.slice(schema.indexOf("CREATE TABLE IF NOT EXISTS vanta_audit_logs"));
+    const ddl = table.slice(0, table.indexOf(");"));
+    const tableCols = new Set(
+      ddl
+        .split("\n")
+        .slice(1)
+        .map((line) => line.trim().split(/\s+/)[0])
+        .filter((c) => c && /^[a-z_]+$/.test(c)),
+    );
+
+    const audit = read("src/lib/store/audit.ts");
+    const insert = audit.match(/INSERT INTO vanta_audit_logs \(([^)]+)\)/);
+    assert.ok(insert, "logAction has an INSERT");
+    const insertCols = insert[1].split(",").map((c) => c.trim());
+    assert.ok(insertCols.length > 0);
+    for (const col of insertCols) {
+      assert.ok(tableCols.has(col), `column ${col} is not in vanta_audit_logs`);
+    }
+  });
+
+  it("the audit row is written with the telegram platform", () => {
+    const route = read("src/app/api/store/admin/products/route.ts");
+    assert.match(route, /logAction\("telegram", admin\.telegramUserId/);
   });
 });

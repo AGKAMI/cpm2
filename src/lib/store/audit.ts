@@ -7,7 +7,7 @@ import { getStoreDb } from "../store-db.ts";
 
 export type AuditLogEntry = {
   id: number;
-  actorTheme: string | null;
+  actorPlatform: string | null;
   actorUserId: string | null;
   action: string;
   entityType: string;
@@ -19,7 +19,7 @@ export type AuditLogEntry = {
 function rowToAuditLog(row: Record<string, unknown>): AuditLogEntry {
   return {
     id: Number(row.id),
-    actorTheme: String(row.actor_theme ?? ""),
+    actorPlatform: String(row.actor_platform ?? ""),
     actorUserId: String(row.actor_user_id ?? ""),
     action: String(row.action),
     entityType: String(row.entity_type),
@@ -29,8 +29,13 @@ function rowToAuditLog(row: Record<string, unknown>): AuditLogEntry {
   };
 }
 
+/**
+ * Writes one audit row. Column names must match vanta_audit_logs in
+ * store-schema.ts (actor_platform, not actor_theme); a mismatch makes the
+ * insert throw, which surfaces as a 500 on the route that logs.
+ */
 export async function logAction(
-  actorTheme: string | null,
+  actorPlatform: string | null,
   actorUserId: string | null,
   action: string,
   entityType: string,
@@ -40,8 +45,8 @@ export async function logAction(
   const db = await getStoreDb();
   const now = new Date().toISOString();
   await db.execute({
-    sql: `INSERT INTO vanta_audit_logs (actor_theme, actor_user_id, action, entity_type, entity_id, details, created_at)
+    sql: `INSERT INTO vanta_audit_logs (actor_platform, actor_user_id, action, entity_type, entity_id, details, created_at)
           VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    args: [actorTheme, actorUserId, action, entityType, entityId ?? null, JSON.stringify(details), now],
+    args: [actorPlatform, actorUserId, action, entityType, entityId ?? null, JSON.stringify(details), now],
   });
 }

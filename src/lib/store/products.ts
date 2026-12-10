@@ -580,7 +580,7 @@ export async function countProductOrders(productId: number): Promise<number> {
 }
 
 export type PermanentDeleteResult =
-  | { deleted: true }
+  | { deleted: true; ordersDeleted: number }
   | { deleted: false; reason: "has_orders"; orderCount: number }
   | { deleted: false; reason: "not_found" };
 
@@ -592,29 +592,35 @@ export type PermanentDeleteResult =
  * foreign_keys pragma): media, inventory, pricing, wishlist and cart rows
  * go with the product; promotions and account units keep their rows with
  * the product link nulled, matching their ON DELETE SET NULL schema.
- *
- * `force` is the admin's explicit "delete it anyway": the order rows stay
- * exactly as they are (they snapshot product_name, amount and player), only
- * their product link is severed. The product is then gone for good.
  */
 export async function deleteProductPermanently(
   productId: number,
-  options: { force?: boolean } = {},
+  { deleteOrders = false }: { deleteOrders?: boolean } = {},
 ): Promise<PermanentDeleteResult> {
   const product = await getProduct(productId);
   if (!product) return { deleted: false, reason: "not_found" };
 
   const orderCount = await countProductOrders(productId);
-  if (orderCount > 0 && !options.force) return { deleted: false, reason: "has_orders", orderCount };
+  if (orderCount > 0 && !deleteOrders) return { deleted: false, reason: "has_orders", orderCount };
 
   const db = await getStoreDb();
-  if (orderCount > 0 && options.force) {
-    // Order history outlives the catalogue: sever the link, keep the rows.
-    // The order rows keep product_name, amount, player and delivery data.
-    await db.execute({
-      sql: `UPDATE vanta_orders SET product_id = NULL WHERE product_id = ?`,
-      args: [productId],
-    });
+  // Orders are removed only when the admin holds delete through the second
+  // step. Their payments and appointments require an order, so they go first,
+  // then the orders, then the product. The HTTP client has no transaction, so
+  // a stop partway leaves the product in place and a retry finishes the job:
+  // the next attempt counts whatever orders are left.
+  if (orderCount > 0) {
+    const orderIds = `SELECT id FROM vanta_orders WHERE product_id = ?`;
+    const orderSteps: Array<{ sql: string; args: unknown[] }> = [
+      { sql: `DELETE FROM vanta_payments WHERE order_id IN (${orderIds})`, args: [productId] },
+      { sql: `DELETE FROM vanta_appointments WHERE order_id IN (${orderIds})`, args: [productId] },
+      { sql: `UPDATE vanta_notifications SET related_order_id = NULL WHERE related_order_id IN (${orderIds})`, args: [productId] },
+      { sql: `UPDATE vanta_account_units SET order_id = NULL WHERE order_id IN (${orderIds})`, args: [productId] },
+      { sql: `DELETE FROM vanta_orders WHERE product_id = ?`, args: [productId] },
+    ];
+    for (const stmt of orderSteps) {
+      await db.execute(stmt);
+    }
   }
 
   const clear: Array<{ sql: string; args: unknown[] }> = [
@@ -631,7 +637,7 @@ export async function deleteProductPermanently(
   for (const stmt of clear) {
     await db.execute(stmt);
   }
-  return { deleted: true };
+  return { deleted: true, ordersDeleted: orderCount };
 }
 
 export async function createInventory(productId: number, stockQuantity: number): Promise<Inventory> {

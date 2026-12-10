@@ -104,14 +104,13 @@ export async function request<T>(
   const payload = await response.json().catch(() => null);
 
   if (!response.ok) {
-    const body = payload as { error?: { code?: string; message?: string } } | null;
-    // Carry the status/code so callers can branch on the KIND of failure
-    // (the admin's "delete anyway" path needs to know it hit the
-    // product_has_orders refusal, not a network or auth error).
-    throw Object.assign(
-      new Error(body?.error?.message ?? `Request failed with status ${response.status}.`),
-      { status: response.status, code: body?.error?.code as string | undefined },
-    );
+    const body = payload as { error?: { code?: string; message?: string; orderCount?: number } } | null;
+    // Keep the error code and any structured detail, so callers can act on a refusal.
+    throw Object.assign(new Error(body?.error?.message ?? `Request failed with status ${response.status}.`), {
+      code: body?.error?.code,
+      status: response.status,
+      orderCount: body?.error?.orderCount,
+    });
   }
 
   const result = payload as T;
@@ -223,13 +222,13 @@ export const vantaApi = {
       request<{ deleted: boolean }>(`/admin/products?id=${id}`, {
         method: "DELETE",
       }),
-    /** Permanent delete — the API refuses (409) when orders reference the
-     *  product; those can only be hidden. `force` severs the order links
-     *  (the order rows keep their snapshot) and deletes anyway. */
-    deleteProductPermanently: (id: number, force = false) =>
-      request<{ deleted: boolean; permanent: boolean }>(`/admin/products?id=${id}&permanent=1${force ? "&force=1" : ""}`, {
-        method: "DELETE",
-      }),
+    /** Permanent delete — the API refuses (409, code product_has_orders) when orders
+     *  reference the product. Only `force` (a second, deliberate hold) also removes those orders. */
+    deleteProductPermanently: (id: number, options: { force?: boolean } = {}) =>
+      request<{ deleted: boolean; permanent: boolean; ordersDeleted?: number }>(
+        `/admin/products?id=${id}&permanent=1${options.force ? "&force=1" : ""}`,
+        { method: "DELETE" },
+      ),
   orders: () => request<{ orders: VantaOrder[] }>("/orders"),
   order: (id: string) => {
     const token = getOrderAccessToken(id);

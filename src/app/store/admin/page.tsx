@@ -24,10 +24,9 @@ import { StoreShell } from "@/components/StoreShell";
 import { PageHeading } from "@/components/PageHeading";
 import { Button } from "@/components/ui/Button";
 import { confirmAction } from "@/components/ui/ConfirmDialog";
-import { Modal } from "@/components/ui/Modal";
-import { HoldToDeleteButton } from "@/components/ui/HoldToDeleteButton";
 import { Field, TextInput } from "@/components/ui/Field";
 import { Toast } from "@/components/ui/Toast";
+import { HoldButton } from "@/components/ui/HoldButton";
 import { useToast } from "@/components/ui/Toaster";
 import { Uploader } from "@/components/ui/Uploader";
 import { StagedProgress } from "@/components/ui/StagedProgress";
@@ -303,6 +302,12 @@ const PICK_IMAGE_STEPS = [{ label: "Optimizing image" }, { label: "Preparing pre
 /** Buttons laid over a product picture: one equal-width row that never wraps.
  *  Plain buttons, not <Button>, because Button's size padding and text size
  *  can't be overridden (cn only joins classes). */
+function withoutHeld(held: Record<number, number>, id: number): Record<number, number> {
+  const next = { ...held };
+  delete next[id];
+  return next;
+}
+
 const OVERLAY_BUTTON =
   "min-w-0 flex-1 h-8 rounded-md border border-input bg-background/90 px-1 text-[11px] font-medium whitespace-nowrap cursor-pointer hover:bg-muted";
 const OVERLAY_DELETE =
@@ -345,7 +350,6 @@ export default function AdminPage() {
   const [form, setForm] = useState<ProductForm>(EMPTY_FORM);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [inlineEditingId, setInlineEditingId] = useState<number | null>(null);
-  const [forceDelete, setForceDelete] = useState<{ product: VantaProduct; orderCount: number } | null>(null);
   const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -406,6 +410,12 @@ export default function AdminPage() {
   const categoryFileInputRef = useRef<HTMLInputElement>(null);
   // Toggle for the add/edit product form (behind a button, not always open)
   const [showProductForm, setShowProductForm] = useState(false);
+  /** Products whose permanent delete was refused: product id -> orders attached. */
+  const [ordersHeld, setOrdersHeld] = useState<Record<number, number>>({});
+  /** Products with a forced delete in flight. Their hold control is disabled until the request settles. */
+  const [forcingIds, setForcingIds] = useState<number[]>([]);
+  // Synchronous guard: state can lag a render, a ref cannot.
+  const forcingRef = useRef(new Set<number>());
 
 
   const load = useCallback(async () => {
@@ -989,58 +999,56 @@ export default function AdminPage() {
       }
     };
 
-// Permanent delete: gone from the catalogue for good, media/cart/
-// wishlist rows with it. The API refuses when orders reference the
-// product — those can only be hidden, and the error says so plainly.
-/**
- * Announce an existing published product (for drafts saved without a photo,
- * or to re-announce). The photo is the product's stored cover; without one
- * nothing is sent.
- */
-const handleAnnounceProduct = async (p: VantaProduct) => {
-  if (!(await confirmAction(`Announce ${p.name} to customers and the newsletter?`, { confirmLabel: "Announce" }))) return;
-  try {
-    if (!p.isPublished) {
-      toast.error("Publish the product first.", "Hidden products are not announced.");
-      return;
-    }
-    const { media } = await vantaApi.media(p.id);
-    const image = media[0]?.publicUrl;
-    if (!image) {
-      toast.error("No photo to announce.", "Add a product image and save it first.");
-      return;
-    }
-    const note = await sendAnnouncement({
-      type: "new_product",
-      imageUrl: image,
-      product: {
-        kind: "new_product",
-        name: p.name,
-        currency: p.currency,
-        basePriceCents: p.basePriceCents,
-        discountPercent: p.discountPercent,
-        discountMessage: "",
-        discountEndsAt: p.discountExpiresAt ?? null,
-        isSale: p.isSale,
-        isPublished: p.isPublished,
-        options: announcementOptions(p),
-      },
-    });
-    if (note.ok) toast.success(`${p.name} announced.`, note.text);
-    else toast.error(`${p.name} was not fully announced.`, note.text);
-  } catch (err) {
-    toast.error("Announce failed.", err instanceof Error ? err.message : undefined);
-  }
-};
-
     // Permanent delete: gone from the catalogue for good, media/cart/
     // wishlist rows with it. The API refuses when orders reference the
     // product — those can only be hidden, and the error says so plainly.
+    /**
+     * Announce an existing published product (for drafts saved without a photo,
+     * or to re-announce). The photo is the product's stored cover; without one
+     * nothing is sent.
+     */
+    const handleAnnounceProduct = async (p: VantaProduct) => {
+      if (!(await confirmAction(`Announce ${p.name} to customers and the newsletter?`, { confirmLabel: "Announce" }))) return;
+      try {
+        if (!p.isPublished) {
+          toast.error("Publish the product first.", "Hidden products are not announced.");
+          return;
+        }
+        const { media } = await vantaApi.media(p.id);
+        const image = media[0]?.publicUrl;
+        if (!image) {
+          toast.error("No photo to announce.", "Add a product image and save it first.");
+          return;
+        }
+        const note = await sendAnnouncement({
+          type: "new_product",
+          imageUrl: image,
+          product: {
+            kind: "new_product",
+            name: p.name,
+            currency: p.currency,
+            basePriceCents: p.basePriceCents,
+            discountPercent: p.discountPercent,
+            discountMessage: "",
+            discountEndsAt: p.discountExpiresAt ?? null,
+            isSale: p.isSale,
+            isPublished: p.isPublished,
+            options: announcementOptions(p),
+          },
+        });
+        if (note.ok) toast.success(`${p.name} announced.`, note.text);
+        else toast.error(`${p.name} was not fully announced.`, note.text);
+      } catch (err) {
+        toast.error("Announce failed.", err instanceof Error ? err.message : undefined);
+      }
+    };
 
+    // Normal permanent delete. The server refuses while orders are attached;
+    // the card then offers a separate hold control that runs the forced delete.
     const handleProductPermanentDelete = async (p: VantaProduct) => {
       if (
         !(await confirmAction(
-          `Permanently delete "${p.name}"? This cannot be undone. If any order references it, the delete will be refused and you can hide it instead.`,
+          `Permanently delete "${p.name}"? This cannot be undone. If any order references it, the delete will be refused. You can then hold the delete button on the product to remove it with its orders.`,
           { confirmLabel: "Delete", danger: true },
         ))
       )
@@ -1048,34 +1056,39 @@ const handleAnnounceProduct = async (p: VantaProduct) => {
       setError(null);
       try {
         await vantaApi.deleteProductPermanently(p.id);
+        setOrdersHeld((held) => withoutHeld(held, p.id));
         toast.success("Product permanently deleted.");
         await load();
       } catch (err) {
-        // The refusal is not a dead end: offer the hold-to-delete "anyway"
-        // path, which severs the order links (the orders keep their
-        // snapshots) and deletes the product for good.
-        const code = err && typeof err === "object" && "code" in err ? String((err as { code?: unknown }).code) : "";
-        const status = err && typeof err === "object" && "status" in err ? Number((err as { status?: unknown }).status) : 0;
-        if (status === 409 && code === "product_has_orders") {
-          const orderCount = Number(/has (\d+) order/.exec(err instanceof Error ? err.message : "")?.[1] ?? 0);
-          setForceDelete({ product: p, orderCount });
+        const refusal = err as { code?: string; orderCount?: number };
+        if (refusal.code === "product_has_orders" && typeof refusal.orderCount === "number") {
+          const count = refusal.orderCount;
+          setOrdersHeld((held) => ({ ...held, [p.id]: count }));
           return;
         }
         toast.error(err instanceof Error ? err.message : "Failed to delete product.");
       }
     };
 
-    // The hold completed: sever the order links and delete anyway.
-    const runForceDelete = async () => {
-      if (!forceDelete) return;
+    // Forced delete: runs only when the admin holds the card's control for 1.5s.
+    // It removes the orders and their payment and appointment records.
+    const handleForceProductDelete = async (p: VantaProduct, orderCount: number) => {
+      if (forcingRef.current.has(p.id)) return;
+      forcingRef.current.add(p.id);
+      setForcingIds((ids) => [...ids, p.id]);
       setError(null);
       try {
-        await vantaApi.deleteProductPermanently(forceDelete.product.id, true);
-        toast.success(`"${forceDelete.product.name}" permanently deleted. ${forceDelete.orderCount} order${forceDelete.orderCount === 1 ? "" : "s"} kept their records.`);
-        setForceDelete(null);
+        const res = await vantaApi.deleteProductPermanently(p.id, { force: true });
+        setOrdersHeld((held) => withoutHeld(held, p.id));
+        const removed = res.ordersDeleted ?? orderCount;
+        toast.success("Product and its orders deleted.", `${removed} order${removed === 1 ? "" : "s"} removed.`);
         await load();
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Force delete failed.");
+        // Failed requests stay retryable: the hold control is re-enabled in finally.
+        toast.error(err instanceof Error ? err.message : "Failed to delete product.");
+      } finally {
+        forcingRef.current.delete(p.id);
+        setForcingIds((ids) => ids.filter((id) => id !== p.id));
       }
     };
 
@@ -1127,41 +1140,6 @@ const handleAnnounceProduct = async (p: VantaProduct) => {
             <StoreShell>
               <PageHeading folio="AD" title="Admin - Product Manager" />
               <AdminSkeleton />
-
-      {/* Delete-anyway: the permanent delete was refused because orders
-          reference the product — holding through the sweep severs the
-          order links (the order rows keep their snapshots) and deletes
-          the product for good. Releasing early cancels. */}
-      {forceDelete && (
-        <Modal
-          open
-          onClose={() => setForceDelete(null)}
-          title="Delete it anyway?"
-          subtitle={forceDelete.product.name}
-          width="max-w-md"
-          footer={
-            <>
-              <Button variant="outline" size="sm" onClick={() => setForceDelete(null)}>
-                Keep
-              </Button>
-            </>
-          }
-        >
-          <div className="space-y-4">
-            <p className="text-sm leading-relaxed text-foreground">
-              {forceDelete.orderCount > 0
-                ? `${forceDelete.orderCount} order${forceDelete.orderCount === 1 ? "" : "s"} reference this product. Deleting it keeps every order — they store their own product name, price and player — and only the catalogue listing goes away for good.`
-                : "This product is referenced by orders. Deleting it keeps every order and only removes the catalogue listing for good."}
-            </p>
-            <HoldToDeleteButton
-              label="Delete anyway"
-              holdingLabel="Keep holding to delete…"
-              hint="Hold about 1 second. Let go any time before the fill completes and nothing is deleted."
-              onComplete={runForceDelete}
-            />
-          </div>
-        </Modal>
-      )}
             </StoreShell>
           );
         }
@@ -2461,6 +2439,35 @@ const handleAnnounceProduct = async (p: VantaProduct) => {
                               {p.game === "cpm1" ? "CPM 1" : "CPM 2"} · #{p.id} · {p.cpm2CarCode ? `Car ${p.cpm2CarCode}` : "No car code"} · {formatPrice(p.basePriceCents, p.currency)} · {p.stockQuantity} in stock
                             </p>
                           </div>
+
+                          {ordersHeld[p.id] !== undefined && (
+                            <div
+                              role="status"
+                              className="mx-3 mb-3 flex flex-wrap items-center gap-2 rounded-md border border-destructive/60 bg-destructive/10 px-3 py-2 text-xs"
+                            >
+                              <span className="min-w-0 flex-1 text-foreground">
+                                Normal delete is refused: {ordersHeld[p.id]} order{ordersHeld[p.id] === 1 ? "" : "s"} attached.
+                                Holding the button below deletes {ordersHeld[p.id] === 1 ? "it" : "them"} with their payment and
+                                appointment records. This cannot be undone and paid customers are not refunded automatically.
+                              </span>
+                              <HoldButton
+                                disabled={forcingIds.includes(p.id)}
+                                onConfirm={() => void handleForceProductDelete(p, ordersHeld[p.id])}
+                                aria-label={`Hold to delete ${p.name} and its orders`}
+                                title="Hold for 1.5 seconds to delete with orders"
+                                className="min-h-[44px] rounded-md bg-destructive px-4 text-sm font-bold text-white"
+                              >
+                                Hold to delete with orders
+                              </HoldButton>
+                              <button
+                                type="button"
+                                onClick={() => setOrdersHeld((held) => withoutHeld(held, p.id))}
+                                className="min-h-[44px] cursor-pointer px-2 font-bold underline underline-offset-2"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          )}
 
                           {/* Edit opens the form right here, inside this card. */}
                           {showProductForm && editingId === p.id && (

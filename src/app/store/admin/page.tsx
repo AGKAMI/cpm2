@@ -263,6 +263,7 @@ function promotionAnnouncement(
 ): ProductAnnouncement {
   return {
     kind: "promotion",
+    id: product.id,
     name: product.name,
     currency: product.currency,
     basePriceCents: product.basePriceCents,
@@ -671,6 +672,7 @@ export default function AdminPage() {
               imageUrl: body.imageUrl,
               product: {
                 kind: "price_drop",
+                id: editingId,
                 name: body.name,
                 currency: body.currency,
                 basePriceCents: body.basePriceCents,
@@ -688,7 +690,7 @@ export default function AdminPage() {
             toast.success("Product updated.");
           }
         } else {
-          await vantaApi.createProduct(body);
+          const created = await vantaApi.createProduct(body);
           setProductSaveProgress((p) => (p ? { ...p, step: 1 } : p));
           if (!canAnnounce) {
             toast.info("Product created as a draft.", "No photo, so it was not announced. Add an image to announce it.");
@@ -700,6 +702,7 @@ export default function AdminPage() {
             imageUrl: body.imageUrl,
             product: {
               kind: "new_product",
+              id: created.product.id,
               name: body.name,
               currency: body.currency,
               basePriceCents: body.basePriceCents,

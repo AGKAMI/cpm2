@@ -90,6 +90,8 @@ export type PromotionDetails = {
 /** What the admin form ticked, as sent with an announcement. */
 export type ProductAnnouncement = {
   kind: ProductAnnouncementKind;
+  /** The product's id. The newsletter's short DM link is built from it. */
+  id?: number;
   name: string;
   currency: string;
   basePriceCents: number;
@@ -278,9 +280,21 @@ export function telegramSharePrefilledLink(message: string): string {
   return `https://t.me/share/url?text=${encodeURIComponent(message)}`;
 }
 
-/** WhatsApp newsletter post: the number and the prefilled link, with the DM line. */
-export function buildProductWhatsAppText(p: ProductAnnouncement, at: number = Date.now()): string {
-  const link = whatsappPrefilledLink(buildPrefilledMessage(p, at));
+/**
+ * Short link on the store's own domain. Opening it redirects to the WhatsApp
+ * chat with the current prefilled message (see app/dm/[id]/route.ts).
+ */
+export function dmShortLink(origin: string, productId: number): string {
+  return `${origin.replace(/\/+$/, "")}/dm/${productId}`;
+}
+
+/**
+ * WhatsApp newsletter post: the number and one link, with the DM line.
+ * `dmLink` is the short link when the product is known; without it the post
+ * falls back to the full wa.me link with the message written in.
+ */
+export function buildProductWhatsAppText(p: ProductAnnouncement, at: number = Date.now(), dmLink?: string): string {
+  const link = dmLink ?? whatsappPrefilledLink(buildPrefilledMessage(p, at));
   const footer = `💬 DM me on WhatsApp: ${CONTACT.whatsappDisplay}\n${link}`;
   return renderProduct(p, WHATSAPP_FORMAT, footer, at);
 }
@@ -296,7 +310,7 @@ export function telegramAnnouncementButtons(message: string): TelegramButtons {
 }
 
 /** Everything a product announcement needs, built from the one product payload. */
-export function deriveProductAnnouncement(p: ProductAnnouncement, at: number = Date.now()) {
+export function deriveProductAnnouncement(p: ProductAnnouncement, at: number = Date.now(), dmLink?: string) {
   const { now } = priceLines(p, at);
   const name = displayName(p.name);
   const sale = isOnSale(p, at) ? ` On sale: ${saleDetail(p, at) || "limited time"}.` : "";
@@ -310,7 +324,7 @@ export function deriveProductAnnouncement(p: ProductAnnouncement, at: number = D
     title: titles[p.kind],
     message: `${name} at the very cheap price of ${now}.${sale}`,
     caption: buildProductTelegramCaption(p, at),
-    newsletterText: buildProductWhatsAppText(p, at),
+    newsletterText: buildProductWhatsAppText(p, at, dmLink),
     buttons: telegramAnnouncementButtons(buildPrefilledMessage(p, at)),
   };
 }

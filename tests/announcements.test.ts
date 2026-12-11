@@ -158,8 +158,9 @@ describe("product announcement layout", () => {
     assert.ok(text.includes("✦ *Example Product* ✦"));
     assert.ok(text.includes("was ~R 250.00~"));
     assert.ok(text.includes("🔥 *SALE* · Launch week special · ends 5 Dec"));
-    assert.ok(text.includes("💬 DM me on WhatsApp: 084 082 0712"));
+    assert.ok(text.includes("💬 DM me on WhatsApp:\n"));
     assert.ok(text.includes("https://wa.me/27840820712"));
+    assert.ok(!text.includes("084 082 0712"), "the number is not shown; the link is");
     assert.ok(!/<\/?[a-z]+>/.test(text), "no HTML tags in WhatsApp text");
   });
 
@@ -228,7 +229,7 @@ describe("product announcement layout", () => {
 
   it("the WhatsApp channel post shows the number and the prefilled link", () => {
     const text = buildProductWhatsAppText(product);
-    assert.ok(text.includes("💬 DM me on WhatsApp: 084 082 0712"));
+    assert.ok(text.includes("💬 DM me on WhatsApp:\n"));
     assert.ok(text.includes(whatsappPrefilledLink(buildPrefilledMessage(product))));
   });
 
@@ -373,5 +374,40 @@ describe("sale tag follows the discount", () => {
     const products = read("src/lib/store/products.ts");
     assert.ok(products.includes("isSale: discountLive && Number(row.discount_percent ?? 0) > 0"), "isSale is read from the discount");
     assert.ok(products.includes("(input.discountPercent ?? 0) > 0 ? 1 : 0"), "creation sets the flag from the discount");
+  });
+});
+
+describe("WhatsApp post layout", () => {
+  const post = {
+    id: 9001,
+    kind: "new_product" as const,
+    name: "BMW 3 SERIES SEDAN (E36)",
+    currency: "ZAR",
+    basePriceCents: 25000,
+    discountPercent: 20,
+    discountMessage: "",
+    discountEndsAt: null,
+    isSale: true,
+    isPublished: true,
+    options: ["Air suspension", "Unlocked bodykits"],
+    promotion: null,
+  };
+  const NOW = Date.parse("2026-12-01T10:00:00Z");
+
+  it("the price and the was-price share one line", () => {
+    const text = buildProductWhatsAppText(post, NOW);
+    assert.ok(text.includes("💰 at the very cheap price of *R 200.00* was ~R 250.00~\n"), text);
+  });
+
+  it("each feature tick sits on its own line, with no run of spaces", () => {
+    const text = buildProductWhatsAppText(post, NOW);
+    assert.ok(text.includes("✔ Air suspension\n✔ Unlocked bodykits\n"), text);
+    assert.ok(!text.includes("   "), "no run of spaces in the WhatsApp post");
+  });
+
+  it("the Telegram caption keeps its own layout", () => {
+    const caption = buildProductTelegramCaption(post, NOW);
+    assert.ok(caption.includes("at the very cheap price of <b>R 200.00</b>\n"));
+    assert.ok(caption.includes("✔ Air suspension   ✔ Unlocked bodykits"));
   });
 });

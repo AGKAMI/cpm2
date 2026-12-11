@@ -6,9 +6,8 @@
 /** Telegram caption limit for photos (characters). */
 export const TELEGRAM_CAPTION_LIMIT = 1024;
 
-/** Where customers reach the owner. Shown on the WhatsApp post and in the Telegram buttons. */
+/** Where customers reach the owner. The number is only used to build the WhatsApp links. */
 export const CONTACT = {
-  whatsappDisplay: "084 082 0712",
   whatsappNumber: "27840820712",
 } as const;
 
@@ -305,7 +304,7 @@ export function dmShortLink(origin: string, productId: number): string {
  */
 export function buildProductWhatsAppText(p: ProductAnnouncement, at: number = Date.now(), dmLink?: string): string {
   const link = dmLink ?? whatsappPrefilledLink(buildPrefilledMessage(p, at));
-  const footer = `💬 DM me on WhatsApp: ${CONTACT.whatsappDisplay}\n${link}`;
+  const footer = `💬 DM me on WhatsApp:\n${link}`;
   return renderProduct(p, WHATSAPP_FORMAT, footer, at);
 }
 

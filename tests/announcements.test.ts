@@ -158,8 +158,9 @@ describe("product announcement layout", () => {
     assert.ok(text.includes("✦ *Example Product* ✦"));
     assert.ok(text.includes("was ~R 250.00~"));
     assert.ok(text.includes("🔥 *SALE* · Launch week special · ends 5 Dec"));
-    assert.ok(text.includes("💬 DM me on WhatsApp: 084 082 0712"));
+    assert.ok(text.includes("💬 DM me on WhatsApp:\n"));
     assert.ok(text.includes("https://wa.me/27840820712"));
+    assert.ok(!text.includes("084 082 0712"), "the number is not shown; the link is");
     assert.ok(!/<\/?[a-z]+>/.test(text), "no HTML tags in WhatsApp text");
   });
 
@@ -228,7 +229,7 @@ describe("product announcement layout", () => {
 
   it("the WhatsApp channel post shows the number and the prefilled link", () => {
     const text = buildProductWhatsAppText(product);
-    assert.ok(text.includes("💬 DM me on WhatsApp: 084 082 0712"));
+    assert.ok(text.includes("💬 DM me on WhatsApp:\n"));
     assert.ok(text.includes(whatsappPrefilledLink(buildPrefilledMessage(product))));
   });
 

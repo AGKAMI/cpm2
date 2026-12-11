@@ -77,7 +77,8 @@ describe("short DM link", () => {
   it("the newsletter post uses the short link when one is given", () => {
     const short = dmShortLink("https://store.example", 9001);
     const text = buildProductWhatsAppText(announcement, NOW, short);
-    assert.ok(text.includes(`💬 DM me on WhatsApp: 084 082 0712\n${short}`));
+    assert.ok(text.includes(`💬 DM me on WhatsApp:\n${short}`));
+    assert.ok(!text.includes("084 082 0712"), "the number is not shown");
     assert.ok(!text.includes("wa.me"), "the full link is not in the post");
   });
 

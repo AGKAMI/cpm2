@@ -27,6 +27,7 @@ import {
   buildGeneralText,
   buildNewsletterText,
   deriveProductAnnouncement,
+  dmShortLink,
   isMarketingNotice,
   promotionLive,
 } from "@/lib/store/announcement-format";
@@ -37,6 +38,8 @@ export const dynamic = "force-dynamic";
 
 const productSchema = z.object({
   kind: z.enum(["new_product", "price_drop", "promotion"]),
+  // Builds the newsletter's short DM link (/dm/<id>). Without it the post carries the full wa.me link.
+  id: z.coerce.number().int().positive().optional(),
   name: z.string().trim().min(1).max(200),
   currency: z.string().trim().max(10).default("ZAR"),
   basePriceCents: z.coerce.number().int().min(0).max(100_000_000),
@@ -131,6 +134,9 @@ export async function POST(request: NextRequest) {
         });
       }
     }
+    const origin =
+      process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") ?? new URL(request.url).origin;
+    const dmLink = body.product?.id ? dmShortLink(origin, body.product.id) : undefined;
     const derived = body.product
       ? deriveProductAnnouncement(
           {
@@ -148,6 +154,7 @@ export async function POST(request: NextRequest) {
               : null,
           },
           at,
+          dmLink,
         )
       : null;
     if (!derived && (!body.title || !body.message)) {

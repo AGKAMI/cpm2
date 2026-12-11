@@ -375,3 +375,38 @@ describe("sale tag follows the discount", () => {
     assert.ok(products.includes("(input.discountPercent ?? 0) > 0 ? 1 : 0"), "creation sets the flag from the discount");
   });
 });
+
+describe("WhatsApp post layout", () => {
+  const post = {
+    id: 9001,
+    kind: "new_product" as const,
+    name: "BMW 3 SERIES SEDAN (E36)",
+    currency: "ZAR",
+    basePriceCents: 25000,
+    discountPercent: 20,
+    discountMessage: "",
+    discountEndsAt: null,
+    isSale: true,
+    isPublished: true,
+    options: ["Air suspension", "Unlocked bodykits"],
+    promotion: null,
+  };
+  const NOW = Date.parse("2026-12-01T10:00:00Z");
+
+  it("the price and the was-price share one line", () => {
+    const text = buildProductWhatsAppText(post, NOW);
+    assert.ok(text.includes("💰 at the very cheap price of *R 200.00* was ~R 250.00~\n"), text);
+  });
+
+  it("each feature tick sits on its own line, with no run of spaces", () => {
+    const text = buildProductWhatsAppText(post, NOW);
+    assert.ok(text.includes("✔ Air suspension\n✔ Unlocked bodykits\n"), text);
+    assert.ok(!text.includes("   "), "no run of spaces in the WhatsApp post");
+  });
+
+  it("the Telegram caption keeps its own layout", () => {
+    const caption = buildProductTelegramCaption(post, NOW);
+    assert.ok(caption.includes("at the very cheap price of <b>R 200.00</b>\n"));
+    assert.ok(caption.includes("✔ Air suspension   ✔ Unlocked bodykits"));
+  });
+});

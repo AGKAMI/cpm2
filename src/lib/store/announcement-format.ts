@@ -215,6 +215,10 @@ type Formatter = {
   bold: (s: string) => string;
   strike: (s: string) => string;
   text: (s: string) => string;
+  /** Joins the price and the "was" price. */
+  priceJoin: string;
+  /** Joins the feature ticks. */
+  optionJoin: string;
 };
 
 /** Telegram uses HTML tags. */
@@ -222,6 +226,8 @@ const TELEGRAM_FORMAT: Formatter = {
   bold: (s) => `<b>${escapeHtml(s)}</b>`,
   strike: (s) => `<s>${escapeHtml(s)}</s>`,
   text: (s) => escapeHtml(s),
+  priceJoin: "\n",
+  optionJoin: "   ",
 };
 
 /**
@@ -233,6 +239,10 @@ const WHATSAPP_FORMAT: Formatter = {
   bold: (s) => `*${clean(s)}*`,
   strike: (s) => `~${clean(s)}~`,
   text: (s) => clean(s),
+  // The WhatsApp post keeps the price and its "was" on one line, and lists
+  // each feature on its own line (spaces between ticks collapse on phones).
+  priceJoin: " ",
+  optionJoin: "\n",
 };
 
 function renderProduct(p: ProductAnnouncement, f: Formatter, footer: string | null, at: number): string {
@@ -242,13 +252,13 @@ function renderProduct(p: ProductAnnouncement, f: Formatter, footer: string | nu
   blocks.push(`✦ ${f.bold(displayName(p.name))} ✦`);
   const priceBlock = [`💰 at the very cheap price of ${f.bold(now)}`];
   if (was) priceBlock.push(`was ${f.strike(was)}`);
-  blocks.push(priceBlock.join("\n"));
+  blocks.push(priceBlock.join(f.priceJoin));
   if (isOnSale(p, at)) {
     const detail = saleDetail(p, at);
     blocks.push(`🔥 ${f.bold(detail ? "SALE" : "ON SALE")}${detail ? ` · ${f.text(detail)}` : ""}`);
   }
   if (p.options.length > 0) {
-    blocks.push(p.options.map((o) => `✔ ${f.text(o)}`).join("   "));
+    blocks.push(p.options.map((o) => `✔ ${f.text(o)}`).join(f.optionJoin));
   }
   blocks.push("▶ Grab it in the store now!");
   if (footer) blocks.push(footer);

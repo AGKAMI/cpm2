@@ -15,6 +15,7 @@ import { ExportConfirmModal, SlotPurchaseConfirmModal } from "@/components/Confi
 import { ImportModal } from "@/components/ImportModal";
 import { FleetProvider, useFleet } from "@/components/FleetProvider";
 import { ThemeMenu } from "@/components/ThemeMenu";
+import { FleetVehicleFinder } from "@/components/FleetVehicleFinder";
 import { cn } from "@/lib/utils";
 
 export type ConfirmOptions = {
@@ -547,6 +548,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             ))}
           </dl>
         </Modal>
+
+        {(pathname.startsWith("/fleet") || pathname.startsWith("/accounts")) && <FleetVehicleFinder />}
       </div>
       </ShellContext.Provider>
     </FleetProvider>

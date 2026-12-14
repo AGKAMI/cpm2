@@ -199,6 +199,24 @@ CREATE TABLE IF NOT EXISTS fleet_account_images (
 
 CREATE INDEX IF NOT EXISTS idx_fleet_account_images_account ON fleet_account_images (account_id);
 
+CREATE TABLE IF NOT EXISTS fleet_image_analysis (
+  image_id     INTEGER PRIMARY KEY,
+  account_id   INTEGER NOT NULL,
+  status       TEXT    NOT NULL DEFAULT 'pending',
+  vehicle_name TEXT    NOT NULL DEFAULT '',
+  description  TEXT    NOT NULL DEFAULT '',
+  design_notes TEXT    NOT NULL DEFAULT '',
+  confidence   REAL,
+  analyzed_at  TEXT,
+  error        TEXT    NOT NULL DEFAULT '',
+  FOREIGN KEY (image_id) REFERENCES fleet_account_images(id) ON DELETE CASCADE,
+  FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE,
+  CHECK (status IN ('pending', 'processing', 'analyzed', 'failed'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_fleet_image_analysis_status ON fleet_image_analysis (status, analyzed_at);
+CREATE INDEX IF NOT EXISTS idx_fleet_image_analysis_account ON fleet_image_analysis (account_id);
+
 CREATE TABLE IF NOT EXISTS fleet_uploads (
   filename     TEXT    PRIMARY KEY,
   data_base64  TEXT    NOT NULL,

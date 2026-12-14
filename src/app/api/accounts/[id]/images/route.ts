@@ -3,6 +3,7 @@
  * POST   /api/accounts/[id]/images — bulk upload images (multipart/form-data, field "files")
  */
 
+import { after } from "next/server";
 import { fail, ok } from "@/lib/route";
 import { resolveFleetUser } from "@/lib/fleet-identity";
 import { parseId } from "@/lib/http";
@@ -12,6 +13,7 @@ import {
   listAccountImages,
 } from "@/lib/service-turso";
 import { fleetUploadsMaxBytes, saveFleetUploads } from "@/lib/fleet-uploads";
+import { analyzeFleetImageBatch, queueFleetImageAnalysis } from "@/lib/fleet-image-analysis";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -108,6 +110,24 @@ export async function POST(
     );
 
     const inserted = await addAccountImages(accountId, imageUrls, userId);
+    // Analysis is asynchronous via the scheduled worker. A queue-write hiccup
+    // must not turn a successful image upload into a failed upload; the worker
+    // also backfills any image missing a queue row.
+    try {
+      await queueFleetImageAnalysis(inserted.map((image) => ({ id: image.id, accountId })));
+      // Next's after() is backed by the platform's post-response lifetime on
+      // Vercel. Process a small slice now; the authenticated cron worker drains
+      // the rest and backfills older galleries.
+      after(async () => {
+        try {
+          await analyzeFleetImageBatch(Math.min(inserted.length, 2));
+        } catch (error) {
+          console.error("[fleet-image-analysis] background pass failed", error);
+        }
+      });
+    } catch (error) {
+      console.error("[fleet-image-analysis] unable to queue uploaded images", error);
+    }
     return ok({ images: inserted }, 201);
   } catch (err) {
     return fail(err);

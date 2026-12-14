@@ -1,0 +1,73 @@
+import { after } from "next/server";
+import { fail, ok, readJson } from "@/lib/route";
+import { resolveFleetUser } from "@/lib/fleet-identity";
+import { getTursoDb } from "@/lib/db-turso";
+import {
+  analyzeFleetImageBatch,
+  askFleetVehicleQuestion,
+  fleetVehicleSearchContext,
+} from "@/lib/fleet-image-analysis";
+import { rateLimited } from "@/lib/auth";
+
+type Body = { question?: unknown };
+
+export const dynamic = "force-dynamic";
+
+export async function GET(request: Request) {
+  try {
+    const identity = await resolveFleetUser(request);
+    if (!identity) return fail({ status: 401, body: { error: { code: "UNAUTHORIZED", message: "Sign in to search your fleet." } } });
+    const db = await getTursoDb();
+    const result = await db.execute({
+      sql: `SELECT
+              SUM(CASE WHEN t.status = 'analyzed' THEN 1 ELSE 0 END) AS analyzed,
+              SUM(CASE WHEN i.id IS NOT NULL AND (t.status IS NULL OR t.status IN ('pending', 'processing')) THEN 1 ELSE 0 END) AS pending,
+              SUM(CASE WHEN t.status = 'failed' THEN 1 ELSE 0 END) AS failed
+            FROM accounts a
+            LEFT JOIN fleet_account_images i ON i.account_id = a.id
+            LEFT JOIN fleet_image_analysis t ON t.image_id = i.id
+           WHERE a.user_id = ?`,
+      args: [identity.userId],
+    });
+    const row = result.rows[0] ?? {};
+    const status = { analyzed: Number(row.analyzed ?? 0), pending: Number(row.pending ?? 0), failed: Number(row.failed ?? 0) };
+    // Opening the finder starts (or advances) the legacy-gallery backfill after
+    // the status response. Claims in the worker prevent overlapping requests
+    // from analysing the same photo twice.
+    if (status.pending > 0) {
+      after(async () => {
+        try {
+          await analyzeFleetImageBatch(2);
+        } catch (error) {
+          console.error("[fleet-image-analysis] backfill pass failed", error);
+        }
+      });
+    }
+    return ok(status);
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const ip = request.headers.get("x-forwarded-for")?.split(",")[0].trim() || "local";
+    if (rateLimited(`fleet:vehicle-ask:${ip}`)) {
+      return fail({ status: 429, body: { error: { code: "AUTH_SLOW_DOWN", message: "Too many questions. Wait a minute and try again." } } });
+    }
+    const identity = await resolveFleetUser(request);
+    if (!identity) return fail({ status: 401, body: { error: { code: "UNAUTHORIZED", message: "Sign in to search your fleet." } } });
+    const body = (await readJson(request)) as Body;
+    const question = typeof body.question === "string" ? body.question.trim() : "";
+    if (question.length < 3 || question.length > 500) {
+      return fail({ status: 400, body: { error: { code: "INVALID_QUESTION", message: "Ask a question between 3 and 500 characters." } } });
+    }
+    const context = await fleetVehicleSearchContext(identity.userId);
+    const result = await askFleetVehicleQuestion(question, context);
+    const byId = new Map(context.map((match) => [match.imageId, match]));
+    const matches = result.imageIds.map((id) => byId.get(id)).filter((entry) => entry !== undefined);
+    return ok({ answer: result.answer, matches, indexedImages: context.length });
+  } catch (error) {
+    return fail(error);
+  }
+}

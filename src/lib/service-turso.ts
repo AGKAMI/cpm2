@@ -1483,3 +1483,153 @@ export async function reorderAccountImages(
     count: { from: 0, to: imageIds.length },
   });
 }
+
+
+// ── Gemini vehicle log (fleet ledger) ────────────────────────────────────────
+// The model's own log: one row per analysed account image. Written by the
+// analyze route, read by the chat route — never hand-edited.
+
+export type VehicleLogRow = {
+  id: number;
+  accountId: number;
+  imageUrl: string;
+  vehicleName: string;
+  description: string;
+  model: string;
+  analyzedAt: string;
+};
+
+/** Upsert one analysis (same image re-analysed overwrites, never duplicates). */
+export async function upsertVehicleAnalysis(entry: {
+  accountId: number;
+  imageUrl: string;
+  vehicleName: string;
+  description: string;
+  model: string;
+}): Promise<void> {
+  const db = await getTursoDb();
+  await db.execute({
+    sql: `INSERT INTO fleet_vehicle_log (account_id, image_url, vehicle_name, description, model, analyzed_at)
+          VALUES (?, ?, ?, ?, ?, ?)
+          ON CONFLICT (account_id, image_url) DO UPDATE SET
+            vehicle_name = excluded.vehicle_name,
+            description = excluded.description,
+            model = excluded.model,
+            analyzed_at = excluded.analyzed_at`,
+    args: [
+      entry.accountId,
+      entry.imageUrl,
+      entry.vehicleName,
+      entry.description,
+      entry.model,
+      new Date().toISOString(),
+    ],
+  });
+}
+
+/** Every analysed vehicle for one account (ownership-checked). */
+export async function listVehicleLog(
+  accountId: number,
+  userId?: number,
+): Promise<VehicleLogRow[]> {
+  const db = await getTursoDb();
+  if (!userId) return [];
+  const rows = await db.execute({
+    sql: `SELECT l.id, l.account_id, l.image_url, l.vehicle_name, l.description, l.model, l.analyzed_at
+          FROM fleet_vehicle_log l
+          JOIN accounts a ON a.id = l.account_id
+         WHERE l.account_id = ? AND a.user_id = ?
+         ORDER BY l.id ASC`,
+    args: [accountId, userId],
+  });
+  return (rows.rows as unknown as VehicleLogRow[]).map((row) => ({
+    id: Number((row as any).id),
+    accountId: Number((row as any).account_id),
+    imageUrl: (row as any).image_url,
+    vehicleName: (row as any).vehicle_name,
+    description: (row as any).description,
+    model: (row as any).model,
+    analyzedAt: (row as any).analyzed_at,
+  }));
+}
+
+/** The full log across every account the user owns — the chat's only source. */
+export async function listAllVehicleLogs(
+  userId?: number,
+): Promise<Array<VehicleLogRow & { accountName: string }>> {
+  const db = await getTursoDb();
+  if (!userId) return [];
+  const rows = await db.execute({
+    sql: `SELECT l.id, l.account_id, l.image_url, l.vehicle_name, l.description, l.analyzed_at,
+                 a.name AS account_name
+          FROM fleet_vehicle_log l
+          JOIN accounts a ON a.id = l.account_id
+         WHERE a.user_id = ?
+         ORDER BY a.name ASC, l.id ASC`,
+    args: [userId],
+  });
+  return (rows.rows as unknown as Array<VehicleLogRow & { account_name: string }>).map((row) => ({
+    id: Number((row as any).id),
+    accountId: Number((row as any).account_id),
+    imageUrl: (row as any).image_url,
+    vehicleName: (row as any).vehicle_name,
+    description: (row as any).description,
+    model: "",
+    analyzedAt: (row as any).analyzed_at,
+    accountName: (row as any).account_name,
+  }));
+}
+
+/**
+ * Account images that have no log row yet (new uploads plus everything that
+ * predates the feature). The analyze route walks this list; the chat route
+ * can offer "analyze now" when it comes back non-empty.
+ */
+export async function listUnanalyzedImages(
+  userId?: number,
+  limit = 10,
+): Promise<Array<{ accountId: number; accountName: string; imageUrl: string }>> {
+  const db = await getTursoDb();
+  if (!userId) return [];
+  const rows = await db.execute({
+    sql: `SELECT i.account_id, i.image_url, a.name AS account_name
+          FROM fleet_account_images i
+          JOIN accounts a ON a.id = i.account_id
+          LEFT JOIN fleet_vehicle_log l
+                 ON l.account_id = i.account_id AND l.image_url = i.image_url
+         WHERE a.user_id = ? AND l.id IS NULL
+         ORDER BY i.id ASC
+         LIMIT ?`,
+    args: [userId, limit],
+  });
+  return (rows.rows as unknown as Array<{
+    account_id: number;
+    image_url: string;
+    account_name: string;
+  }>).map((row) => ({
+    accountId: Number(row.account_id),
+    accountName: row.account_name,
+    imageUrl: row.image_url,
+  }));
+}
+
+/** One account's image count and how many of them are logged. */
+export async function vehicleLogStats(
+  accountId: number,
+  userId?: number,
+): Promise<{ total: number; analyzed: number }> {
+  const db = await getTursoDb();
+  if (!userId) return { total: 0, analyzed: 0 };
+  const rows = await db.execute({
+    sql: `SELECT
+            (SELECT COUNT(*) FROM fleet_account_images i
+              JOIN accounts a ON a.id = i.account_id
+             WHERE i.account_id = ? AND a.user_id = ?) AS total,
+            (SELECT COUNT(*) FROM fleet_vehicle_log l
+              JOIN accounts a ON a.id = l.account_id
+             WHERE l.account_id = ? AND a.user_id = ?) AS analyzed`,
+    args: [accountId, userId, accountId, userId],
+  });
+  const row = rows.rows[0] as unknown as { total: number; analyzed: number } | undefined;
+  return { total: Number(row?.total ?? 0), analyzed: Number(row?.analyzed ?? 0) };
+}

@@ -3,6 +3,7 @@
  * POST   /api/accounts/[id]/images — bulk upload images (multipart/form-data, field "files")
  */
 
+import { after } from "next/server";
 import { fail, ok } from "@/lib/route";
 import { resolveFleetUser } from "@/lib/fleet-identity";
 import { parseId } from "@/lib/http";
@@ -12,6 +13,7 @@ import {
   listAccountImages,
 } from "@/lib/service-turso";
 import { fleetUploadsMaxBytes, saveFleetUploads } from "@/lib/fleet-uploads";
+import { analyzeUserImages } from "@/lib/fleet-image-analysis";
 
 type RouteContext = { params: Promise<{ id: string }> };
 

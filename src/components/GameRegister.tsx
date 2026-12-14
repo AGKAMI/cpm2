@@ -14,6 +14,8 @@ import { api } from "@/lib/client";
 import { carByCode } from "@/lib/car-catalog";
 import { GAME_LABELS, formatNumber, type GameType } from "@/lib/constants";
 import type { CarOwners } from "@/lib/types";
+import { AnalyzeImagesModal } from "@/components/AnalyzeImagesModal";
+import { VehicleChatModal } from "@/components/VehicleChatModal";
 
 function matchesFilter(
   account: { cash: number; coins: number; cars: number; capacity: number; slots: number },
@@ -50,6 +52,8 @@ export function GameRegister({ game }: { game: GameType }) {
 
   const [selected, setSelected] = useState<number[]>([]);
   const [carPickerOpen, setCarPickerOpen] = useState(false);
+  const [analyzeOpen, setAnalyzeOpen] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
 
   const query = params.get("q") ?? "";
   const filter = (params.get("filter") as FleetFilter) ?? "all";
@@ -251,8 +255,8 @@ export function GameRegister({ game }: { game: GameType }) {
             <circle cx="17" cy="17.5" r="1.6" />
           </svg>
           Filter by car
-        </Button>
-        {carFilter ? (
+                  </Button>
+                  {carFilter ? (
           <span className="flex flex-wrap items-center gap-2 rounded-full border border-racing bg-racing px-3 py-1.5">
             <span className="num text-[11px] text-racing">
               #{carFilter.carCode} {carFilter.carName}
@@ -261,14 +265,39 @@ export function GameRegister({ game }: { game: GameType }) {
               {carFilter.owners.length} account{carFilter.owners.length === 1 ? "" : "s"}
             </span>
             <Button variant="ghost" size="sm" onClick={() => patchParams({ car: null })}>
-              clear ✕
+              clear
             </Button>
           </span>
-        ) : null}
-        {carError ? (
+                  ) : null}
+                  {carError ? (
           <span className="num text-[11px] text-oxblood">{carError}</span>
-        ) : null}
-      </div>
+                  ) : null}
+
+                  {/* FLEET LEDGER vehicle features */}
+                  <Button
+          variant="outline"
+          size="sm"
+          onClick={() => setAnalyzeOpen(true)}
+          aria-label={`Analyze ${label} account images with Gemini`}
+                  >
+          Analyze images
+                  </Button>
+                  <Button
+          variant="outline"
+          size="sm"
+          onClick={() => setChatOpen(true)}
+                    aria-label="Ask which account holds which vehicle"
+                  >
+                    Vehicle chat
+                  </Button>
+                </div>
+
+                {analyzeOpen && (
+                  <AnalyzeImagesModal open={analyzeOpen} onClose={() => setAnalyzeOpen(false)} game={game} />
+                )}
+                {chatOpen && (
+                  <VehicleChatModal open={chatOpen} onClose={() => setChatOpen(false)} game={game} />
+                )}
 
       {selected.length > 0 ? (
         <div className="flex flex-wrap items-center gap-3 rounded-[16px] border border-racing bg-racing px-4 py-2.5">

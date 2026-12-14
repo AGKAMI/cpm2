@@ -184,4 +184,25 @@ export const api = {
       },
       35_000,
     ),
+
+  /** Fleet Ledger: batch-analysis of unlogged account images. */
+  fleetAnalyze: (payload?: { limit?: number; accountId?: number }) =>
+    request<{
+      analyzed: number;
+      failed: number;
+      results: Array<{ accountId: number; imageUrl: string; vehicleName: string }>;
+      failures: Array<{ imageUrl: string; message: string }>;
+    }>("/api/fleet/analyze", { method: "POST", body: JSON.stringify(payload ?? {}) }),
+
+  /** Fleet Ledger: ask "which account has X" from the vehicle log. */
+  fleetVehicleChat: (question: string) =>
+    request<{
+      answer: string;
+      accountIds: number[];
+      logSize: number;
+      catchUp: number;
+    }>("/api/fleet/vehicle-chat", {
+      method: "POST",
+      body: JSON.stringify({ question }),
+    }),
 };

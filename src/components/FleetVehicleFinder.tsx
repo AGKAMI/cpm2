@@ -22,27 +22,32 @@ export function FleetVehicleFinder() {
   const [question, setQuestion] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
   const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState<{ analyzed: number; pending: number; failed: number } | null>(null);
+  const [status, setStatus] = useState<{ analyzed: number; pending: number; failed: number; geminiConfigured: boolean } | null>(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (!open) return;
     let alive = true;
-    const refresh = () => {
-      fetch("/api/accounts/ask", { cache: "no-store" })
-        .then((response) => response.json())
-        .then((data) => {
-          if (alive && !data.error) setStatus(data);
-        })
-        .catch(() => undefined);
+    let timer: number | undefined;
+    const refresh = async () => {
+      try {
+        const response = await fetch("/api/accounts/ask", { cache: "no-store" });
+        const data = await response.json();
+        if (!alive || data.error) return;
+        setStatus(data);
+        // The status endpoint starts a bounded analysis slice with after(). Keep
+        // advancing the backfill while the Fleet Ledger is open, not only when
+        // the chat modal is open. Stop polling when every existing photo is done.
+        if (data.pending > 0 && data.geminiConfigured) timer = window.setTimeout(refresh, 25_000);
+      } catch {
+        if (alive) timer = window.setTimeout(refresh, 30_000);
+      }
     };
-    refresh();
-    const timer = window.setInterval(refresh, 15_000);
+    void refresh();
     return () => {
       alive = false;
-      window.clearInterval(timer);
+      if (timer !== undefined) window.clearTimeout(timer);
     };
-  }, [open]);
+  }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -56,7 +61,10 @@ export function FleetVehicleFinder() {
       const response = await fetch("/api/accounts/ask", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: text }),
+        body: JSON.stringify({
+          question: text,
+          history: messages.slice(-8).map(({ role, text: content }) => ({ role, text: content })),
+        }),
       });
       const data = await response.json();
       if (!response.ok || data.error) throw new Error(data.error?.message ?? "I couldn't search your fleet right now.");
@@ -74,10 +82,10 @@ export function FleetVehicleFinder() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="fixed bottom-24 right-4 z-40 flex items-center gap-2 rounded-full border border-blueprint bg-ink px-4 py-3 text-sm font-semibold text-background shadow-xl transition hover:-translate-y-0.5 hover:bg-blueprint sm:right-7"
-        aria-label="Ask Gemini to find a vehicle in your accounts"
+        className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] right-4 z-[45] flex items-center gap-2 rounded-full border border-blueprint bg-ink px-4 py-3 text-sm font-semibold text-background shadow-xl transition hover:-translate-y-0.5 hover:bg-blueprint sm:right-7"
+        aria-label="Open Gemini Fleet Ledger chat"
       >
-        <span aria-hidden="true">✦</span> Find a vehicle
+        <span aria-hidden="true">✦</span> Ask Gemini
       </button>
       {open && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-0 sm:items-center sm:p-5" onMouseDown={(event) => { if (event.target === event.currentTarget) setOpen(false); }}>
@@ -85,9 +93,9 @@ export function FleetVehicleFinder() {
             <header className="flex items-start justify-between gap-4 border-b border-border px-5 py-4">
               <div>
                 <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-blueprint">Gemini · Fleet Ledger</p>
-                <h2 id="vehicle-finder-title" className="mt-1 text-lg font-semibold text-foreground">Find a vehicle</h2>
+                <h2 id="vehicle-finder-title" className="mt-1 text-lg font-semibold text-foreground">Ask about your fleet</h2>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {status ? `${status.analyzed} photos indexed${status.pending ? ` · ${status.pending} waiting` : ""}` : "Loading your photo index…"}
+                  {status ? `${status.analyzed} photos indexed${status.pending ? ` · ${status.pending} waiting` : ""}${!status.geminiConfigured ? " · Gemini needs environment setup" : ""}` : "Checking your photo index…"}
                 </p>
               </div>
               <button type="button" onClick={() => setOpen(false)} className="grid h-9 w-9 place-items-center rounded-full border border-border text-xl text-muted-foreground hover:text-foreground" aria-label="Close vehicle finder">×</button>
@@ -95,9 +103,10 @@ export function FleetVehicleFinder() {
             <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4" aria-live="polite">
               {messages.length === 0 && (
                 <div className="rounded-2xl border border-border bg-panel p-4 text-sm leading-6 text-muted-foreground">
-                  Ask about a car or its design — for example, <span className="text-foreground">“Which account has the Chrysler 300C with the Demon-style build?”</span>
-                  {status?.analyzed === 0 && status.pending > 0 && <p className="mt-3 text-xs">Your existing photos are waiting for background analysis. Newly uploaded photos are also queued automatically.</p>}
-                  {status?.failed ? <p className="mt-2 text-xs">{status.failed} photo{status.failed === 1 ? "" : "s"} need a retry because analysis failed.</p> : null}
+                  Ask Gemini about account balances, notes, car counts, or describe a build — for example, <span className="text-foreground">“Which account has the Chrysler 300C with the Demon-style build?”</span>
+                  {status?.pending ? <p className="mt-3 text-xs">I’m automatically analysing existing and newly uploaded account photos in the background. {status.pending} photo{status.pending === 1 ? " is" : "s are"} still waiting.</p> : null}
+                  {status && !status.geminiConfigured ? <p className="mt-2 text-xs">Gemini analysis is paused because this deployment has no GEMINI_API_KEY configured.</p> : null}
+                  {status?.failed ? <p className="mt-2 text-xs">{status.failed} photo{status.failed === 1 ? " needs" : "s need"} analysis retry. Check the Gemini key or image storage if this persists.</p> : null}
                 </div>
               )}
               {messages.map((message, index) => (
@@ -115,11 +124,11 @@ export function FleetVehicleFinder() {
                   ))}
                 </div>
               ))}
-              {busy && <p className="text-xs text-muted-foreground">Checking your analysed vehicles…</p>}
+              {busy && <p className="text-xs text-muted-foreground">Gemini is checking your ledger and analysed photos…</p>}
               {error && <p role="alert" className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">{error}</p>}
             </div>
             <form onSubmit={submit} className="flex gap-2 border-t border-border p-4">
-              <input value={question} onChange={(event) => setQuestion(event.target.value)} maxLength={500} placeholder="Describe the car or design…" className="min-w-0 flex-1 rounded-full border border-border bg-background px-4 py-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-blueprint" aria-label="Describe a vehicle to find" />
+              <input value={question} onChange={(event) => setQuestion(event.target.value)} maxLength={500} placeholder="Ask anything about your fleet…" className="min-w-0 flex-1 rounded-full border border-border bg-background px-4 py-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-blueprint" aria-label="Ask Gemini about your Fleet Ledger" />
               <button type="submit" disabled={busy || question.trim().length < 3} className="rounded-full bg-blueprint px-5 py-3 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-45">{busy ? "…" : "Ask"}</button>
             </form>
           </section>

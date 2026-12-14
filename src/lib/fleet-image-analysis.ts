@@ -4,6 +4,49 @@ import { getFleetUpload } from "./fleet-uploads.ts";
 const GEMINI_ENDPOINT =
   "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent";
 
+/** Human-verified notes for the fleet gallery photos already present in this repository.
+ * They are matched by stable upload filename, then linked to whichever account-image
+ * row references that URL when the automatic backfill discovers it. Descriptions
+ * intentionally distinguish visible facts from uncertain model/trim guesses.
+ */
+const MANUAL_GALLERY_ANNOTATIONS: Record<string, {
+  vehicleName: string;
+  description: string;
+  designNotes: string;
+  confidence: number;
+}> = {
+  "1fe422a3-d9bf-47b8-98ba-79d33ae13967.png": {
+    vehicleName: "Volkswagen Golf Mk7 hatchback (olive-gold build)",
+    description: "Rear three-quarter screenshot of a very low five-door Volkswagen Golf Mk7 hatchback. The body reads as dark olive/bronze metallic in this light; the exact paint name is not visible. A large black roof cargo box, dark rear glass, silver multi-spoke wheels and a black rear diffuser are visible. The rear plate reads SS AG KAMI G. The image does not show enough evidence to confirm a GTI/R trim.",
+    designNotes: "Custom lowered stance; large silver multi-spoke rims; black roof cargo box; black rear valance/diffuser; quad exhaust tips (two per side); dark tint; custom South African-style plate SS AG KAMI G.",
+    confidence: 0.9,
+  },
+  "4aec9be3-c5a5-4649-b3a5-f72bbd45f0f0.png": {
+    vehicleName: "Volkswagen Golf Mk7 VR6-badged hatchback (blue-grey)",
+    description: "Side/rear three-quarter view of a blue-grey five-door Volkswagen Golf Mk7 hatchback. A VR6 badge is visible on the rear quarter and another on the front fender; the screenshot does not prove factory engine specification. It has a black roof cargo box, dark tint, an extremely lowered stance, black-and-machined-face multi-spoke wheels, a small white rear-quarter-window decal, and twin exhaust outlets at the left rear.",
+    designNotes: "Blue-grey paint; black roof box; deep drop/low ride height; black and polished split-spoke rims; dark glass; visible VR6 emblems; small round white rear side-window decal; twin left-side exhaust tips.",
+    confidence: 0.92,
+  },
+  "6aadfb37-e1c5-43cb-9bdb-276f130dba9c.png": {
+    vehicleName: "Volkswagen Golf Mk7 VR6-badged hatchback (blue-grey, front view)",
+    description: "Front three-quarter screenshot of the same distinctive blue-grey Volkswagen Golf Mk7 seen in the matching side/rear photo: VR6 fender badge, black roof box, dark glass, very low stance, and black multi-spoke wheels. The front has a black grille and deep black lower bumper/lip; the headlamps show bright white elements and amber strips. The badge indicates VR6 styling/marking, not independently verified engine specification.",
+    designNotes: "Blue-grey paint; lowered nearly to the ground; black multi-spoke rims; roof box; dark tint; VR6 fender badge; black front grille and deep front lip; white headlight elements with amber light strip.",
+    confidence: 0.94,
+  },
+  "9672d653-5d31-4c61-b44d-62140cd6673b.png": {
+    vehicleName: "Black BMW M5 Competition (likely F90 generation)",
+    description: "Close rear three-quarter view of a black BMW M5 Competition sedan. The trunk badge visibly reads M5 Competition; the body and tail-lamp shape appear consistent with the F90 generation, but the exact generation is a visual estimate. It has dark glass, black wheels, a carbon-fibre-look trunk lip spoiler, quad exhaust outlets, red/black interior visible through the rear glass, and a custom plate reading SS AG KAMI G.",
+    designNotes: "Black paint; M5 Competition trunk badge; likely F90 shape; carbon-look lip spoiler; dark tint; quad exhaust; black wheels; custom SS AG KAMI G plate. No major exterior livery is visible.",
+    confidence: 0.9,
+  },
+  "e8821c7e-4204-44a9-a79c-3c99214479ee.png": {
+    vehicleName: "Two Volkswagen Golf hatchbacks in one screenshot (cream foreground; dark grey background)",
+    description: "The frame contains two separate Volkswagen Golf-style hatchbacks and a player avatar. Foreground: a pale cream/yellow lowered hatchback, partly cropped and obscured by the avatar, with a black roof cargo box, dark windows, silver multi-spoke wheels and a black front lip. Background: a dark grey Golf-style hatchback with a black roof box, black lower grille and a red/orange illuminated VW roundel. A nearby game overlay reads K.ONE, 1126 HP and 1233 NM; this is screenshot HUD context, not sufficient to assign those figures to either specific car. Do not assume both cars belong to the same account without account-level evidence.",
+    designNotes: "Foreground build: cream/yellow paint, roof box, low stance, silver multi-spoke rims, black front lip. Background build: dark grey paint, roof box, black grille/lower bumper and red/orange illuminated VW badge. Two cars are visible; ownership of the background car is uncertain.",
+    confidence: 0.82,
+  },
+};
+
 type GeminiResponse = {
   candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
 };
@@ -89,6 +132,17 @@ export async function analyzeFleetImageBatch(limit = 4): Promise<{ analyzed: num
     if (claimed.affectedRowCount === 0) continue;
     try {
       const filename = decodeURIComponent(String(row.image_url).split("/").pop() ?? "");
+      const manual = MANUAL_GALLERY_ANNOTATIONS[filename];
+      if (manual) {
+        await db.execute({
+          sql: `UPDATE fleet_image_analysis
+                   SET status = 'analyzed', vehicle_name = ?, description = ?, design_notes = ?, confidence = ?, analyzed_at = ?, error = ''
+                 WHERE image_id = ?`,
+          args: [manual.vehicleName, manual.description, manual.designNotes, manual.confidence, new Date().toISOString(), imageId],
+        });
+        analyzed++;
+        continue;
+      }
       const upload = filename ? await getFleetUpload(filename) : null;
       if (!upload) throw new Error("Image file not found in fleet storage.");
       if (!upload.contentType.startsWith("image/")) throw new Error("Stored file is not an image.");
@@ -145,7 +199,7 @@ export async function fleetVehicleSearchContext(userId: number): Promise<FleetVe
             JOIN accounts a ON a.id = i.account_id
            WHERE a.user_id = ? AND t.status = 'analyzed'
            ORDER BY t.confidence DESC, t.analyzed_at DESC
-           LIMIT 120`,
+           LIMIT 500`,
     args: [userId],
   });
   return result.rows.map((row) => ({
@@ -161,34 +215,95 @@ export async function fleetVehicleSearchContext(userId: number): Promise<FleetVe
   }));
 }
 
-/** Answer against only this user's image-analysis index. */
-export async function askFleetVehicleQuestion(
+/** Non-secret account facts available to the authenticated fleet owner. */
+export type FleetLedgerAccount = {
+  accountId: number;
+  accountLabel: string;
+  game: string;
+  cash: number;
+  coins: number;
+  cars: number;
+  baseSlots: number;
+  extraSlots: number;
+  notes: string;
+  archived: boolean;
+};
+
+export async function fleetLedgerAccountContext(userId: number): Promise<FleetLedgerAccount[]> {
+  const db = await getTursoDb();
+  const result = await db.execute({
+    sql: `SELECT id, email, game, cash, coins, cars, base_slots, slots, notes, archived
+            FROM accounts
+           WHERE user_id = ?
+           ORDER BY archived ASC, updated_at DESC
+           LIMIT 300`,
+    args: [userId],
+  });
+  return result.rows.map((row) => ({
+    accountId: Number(row.id),
+    accountLabel: String(row.email),
+    game: String(row.game),
+    cash: Number(row.cash ?? 0),
+    coins: Number(row.coins ?? 0),
+    cars: Number(row.cars ?? 0),
+    baseSlots: Number(row.base_slots ?? 0),
+    extraSlots: Number(row.slots ?? 0),
+    notes: String(row.notes ?? "").slice(0, 600),
+    archived: Number(row.archived) === 1,
+  }));
+}
+
+function relevantImageRecords(question: string, matches: FleetVehicleMatch[]): FleetVehicleMatch[] {
+  const terms = question.toLowerCase().match(/[a-z0-9]{2,}/g) ?? [];
+  const ignored = new Set(["which", "what", "where", "have", "with", "does", "that", "this", "from", "account", "show", "find", "tell", "about", "vehicle", "car"]);
+  const useful = [...new Set(terms.filter((term) => !ignored.has(term)))];
+  return [...matches]
+    .map((match) => {
+      const searchable = `${match.accountLabel} ${match.game} ${match.vehicleName} ${match.description} ${match.designNotes}`.toLowerCase();
+      const score = useful.reduce((total, term) => total + (searchable.includes(term) ? (match.vehicleName.toLowerCase().includes(term) ? 4 : 1) : 0), 0);
+      return { match, score };
+    })
+    .sort((a, b) => b.score - a.score || (b.match.confidence ?? 0) - (a.match.confidence ?? 0))
+    .slice(0, 40)
+    .map(({ match }) => match);
+}
+
+/** General Gemini chat grounded in this owner's ledger records and image analyses. */
+export async function askFleetLedgerQuestion(
   question: string,
   matches: FleetVehicleMatch[],
+  accounts: FleetLedgerAccount[],
+  history: Array<{ role: "user" | "assistant"; text: string }> = [],
 ): Promise<{ answer: string; imageIds: number[] }> {
-  if (!matches.length) return { answer: "I haven't analysed any account vehicle photos yet. Image analysis runs in the background; please check back after the next processing run.", imageIds: [] };
-  const context = matches.map((m) => ({
-    accountId: m.accountId,
-    accountLabel: m.accountLabel,
-    game: m.game,
-    imageId: m.imageId,
-    vehicleName: m.vehicleName,
-    description: m.description,
-    designNotes: m.designNotes,
-    confidence: m.confidence,
+  if (!accounts.length) {
+    return { answer: "I can't see any Fleet Ledger accounts for this signed-in profile yet. Check that you're in the right account, then try again.", imageIds: [] };
+  }
+  const selectedImages = relevantImageRecords(question, matches);
+  const safeAccounts = accounts.map(({ accountId, accountLabel, game, cash, coins, cars, baseSlots, extraSlots, notes, archived }) => ({
+    accountId, accountLabel, game, cash, coins, cars, baseSlots, extraSlots, notes, archived,
+  }));
+  const imageContext = selectedImages.map((match) => ({
+    accountId: match.accountId,
+    accountLabel: match.accountLabel,
+    game: match.game,
+    imageId: match.imageId,
+    vehicleName: match.vehicleName,
+    description: match.description,
+    designNotes: match.designNotes,
+    confidence: match.confidence,
   }));
   const raw = await geminiJson(
-    `You are the private vehicle finder for Fleet Ledger. Answer the user's question using ONLY the supplied analysed image records. Find likely matches even when names are approximate (for example Chrysler/300C and a Demon-style design). Never invent an account or vehicle. If several are plausible, list them and explain the visual cues. If none match, say so and ask for another clue. Keep the answer concise. Return JSON only: {"answer":"...","imageIds":[numeric image IDs for the strongest matches]}.\n\nUser question: ${question}\n\nAnalysed records:\n${JSON.stringify(context)}`,
+    `You are the private Gemini assistant for this user's Fleet Ledger. Answer questions about their accounts, recorded balances/vehicle counts/notes, and the vehicles/designs visible in their analysed account photos. Use ONLY the supplied account and image records as factual sources. Conversation history may resolve follow-ups but is not a source of new facts. Never invent an account, vehicle, balance, or modification. Never reveal or ask for passwords, credentials, tokens, or secrets; none are supplied. For visual questions, explain which visible details support a match, flag uncertain model/trim guesses, and give the account email and account number when known. For ledger questions, state which field your answer uses. If the data does not answer the question, say what is missing. Keep answers useful and concise. Return JSON only: {"answer":"...","imageIds":[numeric image IDs for relevant photos, if any]}.\n\nRecent conversation:\n${JSON.stringify(history)}\n\nUser question: ${question}\n\nOwner's account records:\n${JSON.stringify(safeAccounts)}\n\nRelevant analysed gallery images:\n${JSON.stringify(imageContext)}`,
   );
   const parsed = JSON.parse(raw) as { answer?: unknown; imageIds?: unknown };
-  const allowed = new Set(matches.map((match) => match.imageId));
+  const allowed = new Set(selectedImages.map((match) => match.imageId));
   const imageIds = Array.isArray(parsed.imageIds)
     ? parsed.imageIds.map(Number).filter((id) => Number.isInteger(id) && allowed.has(id)).slice(0, 8)
     : [];
   return {
     answer: typeof parsed.answer === "string"
       ? parsed.answer.slice(0, 1800)
-      : "I couldn't confidently match that description. Try another detail, such as the colour or livery.",
+      : "I couldn't find a reliable answer in the Fleet Ledger data I can access.",
     imageIds,
   };
 }

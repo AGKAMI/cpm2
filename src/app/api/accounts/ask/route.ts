@@ -4,12 +4,16 @@ import { resolveFleetUser } from "@/lib/fleet-identity";
 import { getTursoDb } from "@/lib/db-turso";
 import {
   analyzeFleetImageBatch,
-  askFleetVehicleQuestion,
+  askFleetLedgerQuestion,
+  fleetLedgerAccountContext,
   fleetVehicleSearchContext,
 } from "@/lib/fleet-image-analysis";
 import { rateLimited } from "@/lib/auth";
 
-type Body = { question?: unknown };
+type Body = {
+  question?: unknown;
+  history?: unknown;
+};
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +38,7 @@ export async function GET(request: Request) {
     // Opening the finder starts (or advances) the legacy-gallery backfill after
     // the status response. Claims in the worker prevent overlapping requests
     // from analysing the same photo twice.
-    if (status.pending > 0) {
+    if (status.pending > 0 && process.env.GEMINI_API_KEY?.trim()) {
       after(async () => {
         try {
           await analyzeFleetImageBatch(2);
@@ -43,7 +47,7 @@ export async function GET(request: Request) {
         }
       });
     }
-    return ok(status);
+    return ok({ ...status, geminiConfigured: Boolean(process.env.GEMINI_API_KEY?.trim()) });
   } catch (error) {
     return fail(error);
   }
@@ -62,11 +66,22 @@ export async function POST(request: Request) {
     if (question.length < 3 || question.length > 500) {
       return fail({ status: 400, body: { error: { code: "INVALID_QUESTION", message: "Ask a question between 3 and 500 characters." } } });
     }
-    const context = await fleetVehicleSearchContext(identity.userId);
-    const result = await askFleetVehicleQuestion(question, context);
-    const byId = new Map(context.map((match) => [match.imageId, match]));
+    const history = Array.isArray(body.history)
+      ? body.history.slice(-8).flatMap((entry) => {
+          if (!entry || typeof entry !== "object") return [];
+          const item = entry as { role?: unknown; text?: unknown };
+          if ((item.role !== "user" && item.role !== "assistant") || typeof item.text !== "string") return [];
+          return [{ role: item.role as "user" | "assistant", text: item.text.slice(0, 500) }];
+        })
+      : [];
+    const [images, accounts] = await Promise.all([
+      fleetVehicleSearchContext(identity.userId),
+      fleetLedgerAccountContext(identity.userId),
+    ]);
+    const result = await askFleetLedgerQuestion(question, images, accounts, history);
+    const byId = new Map(images.map((match) => [match.imageId, match]));
     const matches = result.imageIds.map((id) => byId.get(id)).filter((entry) => entry !== undefined);
-    return ok({ answer: result.answer, matches, indexedImages: context.length });
+    return ok({ answer: result.answer, matches, indexedImages: images.length });
   } catch (error) {
     return fail(error);
   }

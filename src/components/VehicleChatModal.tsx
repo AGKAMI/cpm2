@@ -24,8 +24,6 @@ export function VehicleChatModal({ open, onClose, game }: VehicleChatProps) {
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
   const [loading, setLoading] = useState(false);
-  const [logSize, setLogSize] = useState<number | null>(null);
-  const [catchUp, setCatchUp] = useState<number | null>(null);
   const [accountLinkIds, setAccountLinkIds] = useState<number[]>([]);
   const questionRef = useRef<HTMLInputElement | null>(null);
 
@@ -34,11 +32,9 @@ export function VehicleChatModal({ open, onClose, game }: VehicleChatProps) {
     const q = question;
     setLoading(true);
     try {
-      const res = await api.fleetVehicleChat(q);
+      const res = await api.fleetAsk(q);
       setAnswer(res.answer);
-      setLogSize(res.logSize);
-      setCatchUp(res.catchUp);
-      setAccountLinkIds(res.accountIds ?? []);
+      setAccountLinkIds(res.accountId ? [res.accountId] : []);
     } catch (err) {
       setAnswer(
         err instanceof Error ? err.message : "Gemini couldn't answer — try again in a moment.",
@@ -77,13 +73,6 @@ export function VehicleChatModal({ open, onClose, game }: VehicleChatProps) {
             {loading ? "Asking…" : "Ask"}
           </Button>
         </form>
-
-        {logSize === null && catchUp === null ? null : (
-          <div className="text-xs text-muted-foreground">
-            {catchUp && catchUp > 0 ? `Log caught up: ${catchUp} images analyzed.` : null}
-            Vehicles logged: {logSize ?? 0}
-          </div>
-        )}
 
         {answer ? (
           <div className="rounded-lg border border-border bg-muted p-3 text-sm">

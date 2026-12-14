@@ -86,7 +86,7 @@ export async function listUnanalyzedImages(
       LIMIT ?2`,
     args: [userId, limit],
   });
-  return res.rows.map((r) => {
+  return res.rows.map((r: any) => {
     const imageUrl = String(r.image_url);
     return {
       imageId: Number(r.id),
@@ -313,7 +313,7 @@ export async function askFleetQuestion(
     args: [userId],
   });
 
-  const entries = res.rows.map((r) => ({
+  const entries = res.rows.map((r: any) => ({
     imageId: Number(r.image_id),
     accountId: Number(r.account_id),
     email: String(r.email),
@@ -326,7 +326,7 @@ export async function askFleetQuestion(
       ? "(no analyzed vehicles yet)"
       : entries
           .map(
-            (e, i) =>
+            (e: any, i: number) =>
               `${i + 1}. account ${e.accountId} (${e.email}) - ${e.vehicleName || "UNKNOWN"} - ${e.description}`,
           )
           .join("\n");

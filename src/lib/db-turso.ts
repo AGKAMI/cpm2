@@ -199,24 +199,6 @@ CREATE TABLE IF NOT EXISTS fleet_account_images (
 
 CREATE INDEX IF NOT EXISTS idx_fleet_account_images_account ON fleet_account_images (account_id);
 
--- Gemini's own vehicle log: one row per analysed account image. The model
--- names the vehicle and writes its own description, so the fleet ledger can
--- answer "which account has X" without anyone hand-tagging anything.
--- ON DELETE CASCADE: an image or account going away takes its log with it.
-CREATE TABLE IF NOT EXISTS fleet_vehicle_log (
-  id           INTEGER PRIMARY KEY AUTOINCREMENT,
-  account_id   INTEGER NOT NULL,
-  image_url    TEXT    NOT NULL,
-  vehicle_name TEXT    NOT NULL,
-  description  TEXT    NOT NULL DEFAULT '',
-  model        TEXT    NOT NULL DEFAULT '',
-  analyzed_at  TEXT    NOT NULL,
-  UNIQUE (account_id, image_url),
-  FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE
-);
-
-CREATE INDEX IF NOT EXISTS idx_fleet_vehicle_log_account ON fleet_vehicle_log (account_id);
-
 CREATE TABLE IF NOT EXISTS fleet_uploads (
   filename     TEXT    PRIMARY KEY,
   data_base64  TEXT    NOT NULL,
@@ -421,3 +403,6 @@ export async function getTursoDb(): Promise<TursoHttpClient> {
   _client = await createTursoClient();
   return _client;
 }
+
+/** Alias used by the fleet image-analysis module. */
+export const getFleetDb = getTursoDb;

@@ -186,22 +186,22 @@ export const api = {
     ),
 
   /** Fleet Ledger: batch-analysis of unlogged account images. */
-  fleetAnalyze: (payload?: { limit?: number; accountId?: number }) =>
+  fleetAnalyze: (payload?: { maxBatches?: number }) =>
     request<{
       analyzed: number;
       failed: number;
-      results: Array<{ accountId: number; imageUrl: string; vehicleName: string }>;
-      failures: Array<{ imageUrl: string; message: string }>;
+      errors: string[];
     }>("/api/fleet/analyze", { method: "POST", body: JSON.stringify(payload ?? {}) }),
 
-  /** Fleet Ledger: ask "which account has X" from the vehicle log. */
-  fleetVehicleChat: (question: string) =>
+  /** Fleet Ledger: ask "which account has <vehicle>?" from the vehicle log. */
+  fleetAsk: (question: string) =>
     request<{
       answer: string;
-      accountIds: number[];
-      logSize: number;
-      catchUp: number;
-    }>("/api/fleet/vehicle-chat", {
+      accountId: number | null;
+      vehicleName: string;
+      evidenceImageId: number | null;
+      matchedCount: number;
+    }>("/api/fleet/ask", {
       method: "POST",
       body: JSON.stringify({ question }),
     }),

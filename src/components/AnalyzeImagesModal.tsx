@@ -34,17 +34,15 @@ export function AnalyzeImagesModal({ open, onClose, game }: AnalyzeImagesProps) 
   >([]);
 
   const run = useCallback(async () => {
-    const aid = accountId ? Number(accountId) : undefined;
-    if (aid !== undefined && !Number.isFinite(aid)) return;
     setStatus({ kind: "running" });
     try {
-      const res = await api.fleetAnalyze({ accountId: aid, limit: 10 });
+      const res = await api.fleetAnalyze({ maxBatches: 1 });
       setStatus({ kind: "done", analyzed: res.analyzed, failed: res.failed });
-      setResults(res.results);
+      setResults([]);
     } catch (err) {
       setStatus({ kind: "error", message: err instanceof Error ? err.message : "Analysis failed." });
     }
-  }, [accountId]);
+  }, []);
 
   return (
     <Modal open={open} onClose={onClose} title="Analyze account images" subtitle={game.toUpperCase()}>

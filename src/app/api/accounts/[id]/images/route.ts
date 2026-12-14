@@ -110,6 +110,18 @@ export async function POST(
     );
 
     const inserted = await addAccountImages(accountId, imageUrls, userId);
+
+    // Gemini names + describes the new images in the background (the quick-chat
+    // feature's data source). Never blocks the upload response; analysis is
+    // idempotent and re-runnable from the backfill script if it fails.
+    if (userId) {
+      after(() => {
+        void analyzeUserImages(userId, 1).catch(() => {
+          /* analysis failure must never fail the upload */
+        });
+      });
+    }
+
     return ok({ images: inserted }, 201);
   } catch (err) {
     return fail(err);

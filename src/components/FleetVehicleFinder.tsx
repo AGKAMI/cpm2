@@ -93,10 +93,10 @@ export function FleetVehicleFinder() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] right-4 z-[45] flex items-center gap-2 rounded-full border border-blueprint bg-ink px-4 py-3 text-sm font-semibold text-background shadow-xl transition hover:-translate-y-0.5 hover:bg-primary sm:right-7"
+        className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] right-4 z-[45] flex items-center gap-2 rounded-full border border-primary bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground shadow-xl transition hover:-translate-y-0.5 hover:brightness-110 sm:right-7"
         aria-label="Open Gemini Fleet Ledger chat"
       >
-        <span aria-hidden="true" className="text-base text-background">✦</span> Ask Gemini
+        <span aria-hidden="true" className="text-base text-primary-foreground">✦</span> Ask Gemini
       </button>
       {open && (
         <div

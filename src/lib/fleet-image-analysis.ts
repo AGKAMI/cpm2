@@ -71,8 +71,6 @@ export async function listUnanalyzedImages(
 ): Promise<UnanalyzedImage[]> {
   const db = await getFleetDb();
   await ensureTable(db);
-  // Note: integer columns come back as strings from the libsql HTTP client —
-  // coerce with Number() on every use (see MEMORY.md pitfall).
   const res = await db.execute({
     sql: `
       SELECT i.id, i.account_id, a.user_id, i.image_url
@@ -86,12 +84,13 @@ export async function listUnanalyzedImages(
       LIMIT ?2`,
     args: [userId, limit],
   });
-  return res.rows.map((r: any) => {
-    const imageUrl = String(r.image_url);
+  return res.rows.map((r: unknown) => {
+    const row = r as Record<string, unknown>;
+    const imageUrl = String(row.image_url);
     return {
-      imageId: Number(r.id),
-      accountId: Number(r.account_id),
-      userId: Number(r.user_id),
+      imageId: Number(row.id),
+      accountId: Number(row.account_id),
+      userId: Number(row.user_id),
       filename: imageUrl.split("/").pop() ?? "",
     };
   });
@@ -134,7 +133,6 @@ function parseAnalyses(text: string, count: number): ParsedAnalysis[] {
   } catch {
     return [];
   }
-  // Accept either a bare array or {"results": [...]} or {"analyses": [...]}.
   const arr: unknown = Array.isArray(parsed)
     ? parsed
     : (parsed as Record<string, unknown>)?.results ??
@@ -164,48 +162,45 @@ export async function analyzeImageBatch(
     return { analyzed: 0, failed: images.length, errors: ["GEMINI_API_KEY not configured"] };
   }
 
-  // Load every byte first; a missing upload marks only its own image failed.
-      const parts: GeminiPart[] = [{ text: PROMPT }];
-      const usable: { image: UnanalyzedImage; base64: string }[] = [];
-      const mimes: string[] = [];
-      const errors: string[] = [];
-      const db = await getFleetDb();
-    for (const image of images) {
-      let upload = await getFleetUpload(image.filename);
-      if (!upload) {
-        // Three legacy rows (account 44) stored the URL with the file
-        // extension stripped, so the exact filename misses. Resolve by the
-        // server-generated uuid prefix instead of dropping the image.
-        const stem = image.filename.split(".")[0];
-        if (stem) {
-          const hit = await db.execute({
-            sql: `SELECT filename FROM fleet_uploads WHERE filename LIKE ?1 LIMIT 1`,
-            args: [`${stem}%`],
-          });
-          const real = hit.rows[0]?.[0] ? String(hit.rows[0][0]) : "";
-          if (real) {
-            upload = await getFleetUpload(real);
-            image.filename = real;
-          }
+  const parts: GeminiPart[] = [{ text: PROMPT }];
+  const usable: { image: UnanalyzedImage; base64: string }[] = [];
+  const mimes: string[] = [];
+  const errors: string[] = [];
+  const db = await getFleetDb();
+
+  for (const image of images) {
+    let upload = await getFleetUpload(image.filename);
+    if (!upload) {
+      const stem = image.filename.split(".")[0];
+      if (stem) {
+        const hit = await db.execute({
+          sql: `SELECT filename FROM fleet_uploads WHERE filename LIKE ?1 LIMIT 1`,
+          args: [`${stem}%`],
+        });
+        const real = hit.rows[0]?.[0] ? String(hit.rows[0][0]) : "";
+        if (real) {
+          upload = await getFleetUpload(real);
+          image.filename = real;
         }
       }
-      if (!upload) {
-        errors.push(`image ${image.imageId}: upload bytes missing`);
-        continue;
-      }
-      usable.push({ image, base64: upload.buffer.toString("base64") });
-            mimes.push(upload.contentType || mimeFromName(image.filename));
-          }
-
-  usable.forEach(({ base64 }, i) => {
-      parts.push({
-        inline_data: { mime_type: mimes[i] ?? "image/jpeg", data: base64 },
-      });
-    });
+    }
+    if (!upload) {
+      errors.push(`image ${image.imageId}: upload bytes missing`);
+      continue;
+    }
+    usable.push({ image, base64: upload.buffer.toString("base64") });
+    mimes.push(upload.contentType || mimeFromName(image.filename));
+  }
 
   if (usable.length === 0) {
     return { analyzed: 0, failed: images.length, errors };
   }
+
+  usable.forEach(({ base64 }, i) => {
+    parts.push({
+      inline_data: { mime_type: mimes[i] ?? "image/jpeg", data: base64 },
+    });
+  });
 
   let text = "";
   try {
@@ -242,9 +237,7 @@ export async function analyzeImageBatch(
     };
   }
 
-  // Persist per image: parsed rows -> done row; unparsed -> error row so the
-    // next pass can retry exactly the ones Gemini missed.
-    await ensureTable(db);
+  await ensureTable(db);
   let analyzed = 0;
   let failed = 0;
   for (let i = 0; i < usable.length; i++) {
@@ -302,7 +295,7 @@ export async function analyzeUserImages(
     analyzed += r.analyzed;
     failed += r.failed;
     errors.push(...r.errors);
-    if (r.failed > 0 && r.analyzed === 0) break; // stop burning calls on a systematic failure
+    if (r.failed > 0 && r.analyzed === 0) break;
   }
   return { analyzed, failed, errors };
 }
@@ -338,22 +331,25 @@ export async function askFleetQuestion(
     args: [userId],
   });
 
-  const entries = res.rows.map((r: any) => ({
-    imageId: Number(r.image_id),
-    accountId: Number(r.account_id),
-    email: String(r.email),
-    vehicleName: String(r.vehicle_name),
-    description: String(r.description),
-  }));
+  const entries = res.rows.map((r: unknown) => {
+    const row = r as Record<string, unknown>;
+    return {
+      imageId: Number(row.image_id),
+      accountId: Number(row.account_id),
+      email: String(row.email),
+      vehicleName: String(row.vehicle_name),
+      description: String(row.description),
+    };
+  });
 
   const context =
     entries.length === 0
       ? "(no analyzed vehicles yet)"
       : entries
-          .map(
-            (e: any, i: number) =>
-              `${i + 1}. account ${e.accountId} (${e.email}) - ${e.vehicleName || "UNKNOWN"} - ${e.description}`,
-          )
+          .map((e, i) => {
+            const entry = e as Record<string, unknown>;
+            return `${i + 1}. account ${entry.accountId} (${entry.email}) - ${entry.vehicleName || "UNKNOWN"} - ${entry.description}`;
+          })
           .join("\n");
 
   const prompt = `You are KAMI's fleet memory. Below is the logged inventory of analysed garage screenshots (account number, vehicle, description).

@@ -1541,17 +1541,20 @@ export async function listVehicleLog(
          WHERE l.account_id = ? AND a.user_id = ?
          ORDER BY l.id ASC`,
     args: [accountId, userId],
-  });
-  return (rows.rows as unknown as VehicleLogRow[]).map((row) => ({
-    id: Number((row as any).id),
-    accountId: Number((row as any).account_id),
-    imageUrl: (row as any).image_url,
-    vehicleName: (row as any).vehicle_name,
-    description: (row as any).description,
-    model: (row as any).model,
-    analyzedAt: (row as any).analyzed_at,
-  }));
-}
+      });
+      return (rows.rows as unknown as VehicleLogRow[]).map((row) => {
+        const r = row as Record<string, unknown>;
+        return {
+          id: Number(r.id),
+          accountId: Number(r.account_id),
+          imageUrl: String(r.image_url),
+          vehicleName: String(r.vehicle_name),
+          description: String(r.description),
+          model: String(r.model),
+          analyzedAt: String(r.analyzed_at),
+        };
+      });
+    }
 
 /** The full log across every account the user owns — the chat's only source. */
 export async function listAllVehicleLogs(
@@ -1567,18 +1570,21 @@ export async function listAllVehicleLogs(
          WHERE a.user_id = ?
          ORDER BY a.name ASC, l.id ASC`,
     args: [userId],
-  });
-  return (rows.rows as unknown as Array<VehicleLogRow & { account_name: string }>).map((row) => ({
-    id: Number((row as any).id),
-    accountId: Number((row as any).account_id),
-    imageUrl: (row as any).image_url,
-    vehicleName: (row as any).vehicle_name,
-    description: (row as any).description,
-    model: "",
-    analyzedAt: (row as any).analyzed_at,
-    accountName: (row as any).account_name,
-  }));
-}
+      });
+      return (rows.rows as unknown as Array<VehicleLogRow & { account_name: string }>).map((row) => {
+        const r = row as Record<string, unknown>;
+        return {
+          id: Number(r.id),
+          accountId: Number(r.account_id),
+          imageUrl: String(r.image_url),
+          vehicleName: String(r.vehicle_name),
+          description: String(r.description),
+          model: "",
+          analyzedAt: String(r.analyzed_at),
+          accountName: String(r.account_name),
+        };
+      });
+    }
 
 /**
  * Account images that have no log row yet (new uploads plus everything that

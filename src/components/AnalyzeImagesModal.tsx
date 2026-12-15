@@ -48,9 +48,9 @@ export function AnalyzeImagesModal({ open, onClose, game }: AnalyzeImagesProps) 
     <Modal open={open} onClose={onClose} title="Analyze account images" subtitle={game.toUpperCase()}>
       <div className="space-y-3">
         <p className="text-sm text-muted-foreground">
-          Gemini names each vehicle it sees in your account images and writes a
-          vehicle log, then this chat answers "which account has X".
-        </p>
+                  Gemini names each vehicle it sees in your account images and writes a
+                  vehicle log, then this chat answers &quot;which account has X&quot;.
+                </p>
 
         <form
           onSubmit={(e) => {

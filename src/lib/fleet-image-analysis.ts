@@ -274,9 +274,9 @@ export async function askFleetLedgerQuestion(
   matches: FleetVehicleMatch[],
   accounts: FleetLedgerAccount[],
   history: Array<{ role: "user" | "assistant"; text: string }> = [],
-): Promise<{ answer: string; imageIds: number[] }> {
+): Promise<{ answer: string; imageIds: number[]; accountIds: number[] }> {
   if (!accounts.length) {
-    return { answer: "I can't see any Fleet Ledger accounts for this signed-in profile yet. Check that you're in the right account, then try again.", imageIds: [] };
+    return { answer: "I can't see any Fleet Ledger accounts for this signed-in profile yet. Check that you're in the right account, then try again.", imageIds: [], accountIds: [] };
   }
   const selectedImages = relevantImageRecords(question, matches);
   const safeAccounts = accounts.map(({ accountId, accountLabel, game, cash, coins, cars, baseSlots, extraSlots, notes, archived }) => ({
@@ -293,17 +293,33 @@ export async function askFleetLedgerQuestion(
     confidence: match.confidence,
   }));
   const raw = await geminiJson(
-    `You are the private Gemini assistant for this user's Fleet Ledger. Answer questions about their accounts, recorded balances/vehicle counts/notes, and the vehicles/designs visible in their analysed account photos. Use ONLY the supplied account and image records as factual sources. Conversation history may resolve follow-ups but is not a source of new facts. Never invent an account, vehicle, balance, or modification. Never reveal or ask for passwords, credentials, tokens, or secrets; none are supplied. For visual questions, explain which visible details support a match, flag uncertain model/trim guesses, and give the account email and account number when known. For ledger questions, state which field your answer uses. If the data does not answer the question, say what is missing. Keep answers useful and concise. Return JSON only: {"answer":"...","imageIds":[numeric image IDs for relevant photos, if any]}.\n\nRecent conversation:\n${JSON.stringify(history)}\n\nUser question: ${question}\n\nOwner's account records:\n${JSON.stringify(safeAccounts)}\n\nRelevant analysed gallery images:\n${JSON.stringify(imageContext)}`,
+    `You are the private Gemini assistant for this user's Fleet Ledger. Answer questions about their accounts, recorded balances/vehicle counts/notes, and the vehicles/designs visible in their analysed account photos. Use ONLY the supplied account and image records as factual sources. Conversation history may resolve follow-ups but is not a source of new facts. Never invent an account, vehicle, balance, or modification. Never reveal or ask for passwords, credentials, tokens, or secrets; none are supplied. For visual questions, explain which visible details support a match, flag uncertain model/trim guesses, and give the account email and account number when known. For ledger questions, state which field your answer uses. If the data does not answer the question, say what is missing. Keep answers useful and concise. Return JSON only: {"answer":"...","accountIds":[numeric account IDs you are confident match, otherwise []],"imageIds":[numeric image IDs that support those account matches, if any]}. Include every matching account ID explicitly; never invent IDs.\n\nRecent conversation:\n${JSON.stringify(history)}\n\nUser question: ${question}\n\nOwner's account records:\n${JSON.stringify(safeAccounts)}\n\nRelevant analysed gallery images:\n${JSON.stringify(imageContext)}`,
   );
-  const parsed = JSON.parse(raw) as { answer?: unknown; imageIds?: unknown };
-  const allowed = new Set(selectedImages.map((match) => match.imageId));
+  const parsed = JSON.parse(raw) as { answer?: unknown; imageIds?: unknown; accountIds?: unknown };
+  const allowedImages = new Set(selectedImages.map((match) => match.imageId));
   const imageIds = Array.isArray(parsed.imageIds)
-    ? parsed.imageIds.map(Number).filter((id) => Number.isInteger(id) && allowed.has(id)).slice(0, 8)
+    ? parsed.imageIds.map(Number).filter((id) => Number.isInteger(id) && allowedImages.has(id)).slice(0, 8)
     : [];
-  return {
-    answer: typeof parsed.answer === "string"
-      ? parsed.answer.slice(0, 1800)
-      : "I couldn't find a reliable answer in the Fleet Ledger data I can access.",
-    imageIds,
-  };
+  const allowedAccounts = new Set(accounts.map((account) => account.accountId));
+  const accountIds = new Set<number>();
+  if (Array.isArray(parsed.accountIds)) {
+    for (const value of parsed.accountIds) {
+      const id = Number(value);
+      if (Number.isInteger(id) && allowedAccounts.has(id)) accountIds.add(id);
+    }
+  }
+  // Use verified image-to-account links as another source of result cards.
+  for (const imageId of imageIds) {
+    const image = selectedImages.find((entry) => entry.imageId === imageId);
+    if (image) accountIds.add(image.accountId);
+  }
+  // Backstop when Gemini states "Account 73" in text but omits structured IDs.
+  const answer = typeof parsed.answer === "string"
+    ? parsed.answer.slice(0, 1800)
+    : "I couldn't find a reliable answer in the Fleet Ledger data I can access.";
+  for (const match of answer.matchAll(/\baccount\s*(?:#|number\s*)?(\d+)\b/gi)) {
+    const id = Number(match[1]);
+    if (allowedAccounts.has(id)) accountIds.add(id);
+  }
+  return { answer, imageIds, accountIds: [...accountIds].slice(0, 8) };
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 
 type Match = {
@@ -14,8 +14,14 @@ type Match = {
   confidence: number | null;
   imageUrl: string;
 };
+type AccountMatch = { accountId: number; accountLabel: string; game: string; archived: boolean };
+type Message = { role: "user" | "assistant"; text: string; matches?: Match[]; accounts?: AccountMatch[] };
 
-type Message = { role: "user" | "assistant"; text: string; matches?: Match[] };
+const starterQuestions = [
+  "Which account has my Chrysler 300C?",
+  "Show my highest cash balance",
+  "Summarise my CPM2 garage",
+];
 
 export function FleetVehicleFinder() {
   const [open, setOpen] = useState(false);
@@ -24,6 +30,7 @@ export function FleetVehicleFinder() {
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<{ analyzed: number; pending: number; failed: number; geminiConfigured: boolean } | null>(null);
   const [error, setError] = useState("");
+  const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let alive = true;
@@ -34,9 +41,7 @@ export function FleetVehicleFinder() {
         const data = await response.json();
         if (!alive || data.error) return;
         setStatus(data);
-        // The status endpoint starts a bounded analysis slice with after(). Keep
-        // advancing the backfill while the Fleet Ledger is open, not only when
-        // the chat modal is open. Stop polling when every existing photo is done.
+        // Advance the existing-photo backfill while the Fleet Ledger is open.
         if (data.pending > 0 && data.geminiConfigured) timer = window.setTimeout(refresh, 25_000);
       } catch {
         if (alive) timer = window.setTimeout(refresh, 30_000);
@@ -48,6 +53,10 @@ export function FleetVehicleFinder() {
       if (timer !== undefined) window.clearTimeout(timer);
     };
   }, []);
+
+  useEffect(() => {
+    if (open) scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
+  }, [messages, busy, open]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -61,14 +70,16 @@ export function FleetVehicleFinder() {
       const response = await fetch("/api/accounts/ask", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          question: text,
-          history: messages.slice(-8).map(({ role, text: content }) => ({ role, text: content })),
-        }),
+        body: JSON.stringify({ question: text, history: messages.slice(-8).map(({ role, text: content }) => ({ role, text: content })) }),
       });
       const data = await response.json();
       if (!response.ok || data.error) throw new Error(data.error?.message ?? "I couldn't search your fleet right now.");
-      setMessages((items) => [...items, { role: "assistant", text: data.answer, matches: data.matches ?? [] }]);
+      setMessages((items) => [...items, {
+        role: "assistant",
+        text: data.answer,
+        matches: data.matches ?? [],
+        accounts: data.accounts ?? [],
+      }]);
       setStatus((current) => current ? { ...current, analyzed: data.indexedImages ?? current.analyzed } : current);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong. Try again.");
@@ -85,51 +96,109 @@ export function FleetVehicleFinder() {
         className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] right-4 z-[45] flex items-center gap-2 rounded-full border border-blueprint bg-ink px-4 py-3 text-sm font-semibold text-background shadow-xl transition hover:-translate-y-0.5 hover:bg-blueprint sm:right-7"
         aria-label="Open Gemini Fleet Ledger chat"
       >
-        <span aria-hidden="true">✦</span> Ask Gemini
+        <span aria-hidden="true" className="text-base text-blueprint">✦</span> Ask Gemini
       </button>
       {open && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-0 sm:items-center sm:p-5" onMouseDown={(event) => { if (event.target === event.currentTarget) setOpen(false); }}>
-          <section role="dialog" aria-modal="true" aria-labelledby="vehicle-finder-title" className="flex max-h-[88vh] w-full max-w-xl flex-col overflow-hidden rounded-t-[24px] border border-border bg-background shadow-2xl sm:rounded-[24px]">
-            <header className="flex items-start justify-between gap-4 border-b border-border px-5 py-4">
-              <div>
-                <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-blueprint">Gemini · Fleet Ledger</p>
-                <h2 id="vehicle-finder-title" className="mt-1 text-lg font-semibold text-foreground">Ask about your fleet</h2>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {status ? `${status.analyzed} photos indexed${status.pending ? ` · ${status.pending} waiting` : ""}${!status.geminiConfigured ? " · Gemini needs environment setup" : ""}` : "Checking your photo index…"}
-                </p>
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/65 backdrop-blur-sm sm:items-center sm:p-5"
+          onMouseDown={(event) => { if (event.target === event.currentTarget) setOpen(false); }}
+        >
+          <section role="dialog" aria-modal="true" aria-labelledby="vehicle-finder-title" className="flex h-[min(88dvh,780px)] w-full flex-col overflow-hidden rounded-t-[26px] border border-border bg-background shadow-2xl sm:h-[min(82vh,760px)] sm:max-w-2xl sm:rounded-[26px]">
+            <header className="flex shrink-0 items-center justify-between gap-4 border-b border-border bg-panel/90 px-4 py-4 sm:px-6">
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-blueprint text-xl text-white shadow-sm" aria-hidden="true">✦</div>
+                <div className="min-w-0">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-blueprint">Fleet Ledger AI</p>
+                  <h2 id="vehicle-finder-title" className="truncate text-base font-semibold text-foreground sm:text-lg">Your fleet assistant</h2>
+                  <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+                    {status ? `${status.analyzed} photos analysed${status.pending ? ` · ${status.pending} processing` : ""}` : "Connecting to your ledger…"}
+                    {status && !status.geminiConfigured ? " · AI not configured" : ""}
+                  </p>
+                </div>
               </div>
-              <button type="button" onClick={() => setOpen(false)} className="grid h-9 w-9 place-items-center rounded-full border border-border text-xl text-muted-foreground hover:text-foreground" aria-label="Close vehicle finder">×</button>
+              <button type="button" onClick={() => setOpen(false)} className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-2xl text-muted-foreground transition hover:bg-background hover:text-foreground" aria-label="Close chat">×</button>
             </header>
-            <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4" aria-live="polite">
+
+            <div ref={scrollRef} className="flex-1 space-y-5 overflow-y-auto bg-background px-4 py-5 sm:px-6" aria-live="polite">
               {messages.length === 0 && (
-                <div className="rounded-2xl border border-border bg-panel p-4 text-sm leading-6 text-muted-foreground">
-                  Ask Gemini about account balances, notes, car counts, or describe a build — for example, <span className="text-foreground">“Which account has the Chrysler 300C with the Demon-style build?”</span>
-                  {status?.pending ? <p className="mt-3 text-xs">I’m automatically analysing existing and newly uploaded account photos in the background. {status.pending} photo{status.pending === 1 ? " is" : "s are"} still waiting.</p> : null}
-                  {status && !status.geminiConfigured ? <p className="mt-2 text-xs">Gemini analysis is paused because this deployment has no GEMINI_API_KEY configured.</p> : null}
-                  {status?.failed ? <p className="mt-2 text-xs">{status.failed} photo{status.failed === 1 ? " needs" : "s need"} analysis retry. Check the Gemini key or image storage if this persists.</p> : null}
+                <div className="mx-auto max-w-lg py-4 sm:py-8">
+                  <div className="mx-auto grid h-14 w-14 place-items-center rounded-[20px] bg-blueprint/10 text-2xl text-blueprint" aria-hidden="true">✦</div>
+                  <h3 className="mt-4 text-center text-xl font-semibold tracking-tight text-foreground">What can I help you find?</h3>
+                  <p className="mx-auto mt-2 max-w-md text-center text-sm leading-6 text-muted-foreground">Ask about your accounts, balances, garage, or a vehicle in your photos. Answers are based on your Fleet Ledger records.</p>
+                  <div className="mt-6 grid gap-2 sm:grid-cols-3">
+                    {starterQuestions.map((prompt) => (
+                      <button key={prompt} type="button" onClick={() => setQuestion(prompt)} className="rounded-2xl border border-border bg-panel px-3 py-3 text-left text-xs font-medium leading-5 text-foreground transition hover:border-blueprint hover:bg-blueprint/5">{prompt}</button>
+                    ))}
+                  </div>
+                  {status?.pending ? <p className="mt-5 text-center text-xs text-muted-foreground">New and existing account photos are analysed automatically. {status.pending} still in the queue.</p> : null}
+                  {status && !status.geminiConfigured ? <p className="mt-3 text-center text-xs text-muted-foreground">AI chat is currently unavailable because this deployment needs its Gemini configuration.</p> : null}
+                  {status?.failed ? <p className="mt-2 text-center text-xs text-muted-foreground">{status.failed} photo{status.failed === 1 ? " needs" : "s need"} analysis retry.</p> : null}
                 </div>
               )}
-              {messages.map((message, index) => (
-                <div key={`${index}-${message.role}`} className={message.role === "user" ? "ml-8 rounded-2xl rounded-br-sm bg-ink px-4 py-3 text-sm text-background" : "mr-4 rounded-2xl rounded-bl-sm border border-border bg-panel px-4 py-3 text-sm leading-6 text-foreground"}>
+              {messages.map((message, index) => message.role === "user" ? (
+                <div key={`${index}-user`} className="ml-auto max-w-[88%] rounded-[20px] rounded-br-md bg-ink px-4 py-3 text-sm leading-6 text-background shadow-sm sm:max-w-[78%]">
                   <p className="whitespace-pre-wrap">{message.text}</p>
-                  {message.matches?.map((match) => (
-                    <Link key={match.imageId} href={`/accounts/${match.accountId}`} onClick={() => setOpen(false)} className="mt-3 flex gap-3 rounded-xl border border-border bg-background p-2 transition hover:border-blueprint">
-                      <img src={match.imageUrl} alt={match.vehicleName} className="h-16 w-24 shrink-0 rounded-lg object-cover" />
-                      <span className="min-w-0 self-center">
-                        <span className="block truncate text-xs font-semibold text-foreground">{match.vehicleName}</span>
-                        <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">{match.accountLabel} · {match.game.toUpperCase()} · account #{match.accountId}</span>
-                        <span className="mt-1 block line-clamp-2 text-[10px] leading-4 text-muted-foreground">{match.designNotes || match.description}</span>
-                      </span>
-                    </Link>
-                  ))}
+                </div>
+              ) : (
+                <div key={`${index}-assistant`} className="flex max-w-full items-start gap-2.5 sm:gap-3">
+                  <div className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-blueprint/10 text-sm text-blueprint" aria-hidden="true">✦</div>
+                  <div className="min-w-0 flex-1 space-y-3">
+                    <div className="rounded-[20px] rounded-tl-md border border-border bg-panel px-4 py-3 text-sm leading-6 text-foreground">
+                      <p className="whitespace-pre-wrap">{message.text}</p>
+                    </div>
+                    {message.accounts?.map((account) => (
+                      <Link
+                        key={account.accountId}
+                        href={`/accounts/${account.accountId}`}
+                        onClick={() => setOpen(false)}
+                        className="group flex items-center justify-between gap-3 rounded-2xl border border-blueprint/30 bg-blueprint/5 p-4 transition hover:border-blueprint hover:bg-blueprint/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint"
+                        aria-label={`Open account ${account.accountLabel}, ${account.game.toUpperCase()}, account ${account.accountId}`}
+                      >
+                        <span className="flex min-w-0 items-center gap-3">
+                          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-background text-lg" aria-hidden="true">{account.archived ? "▤" : "▣"}</span>
+                          <span className="min-w-0">
+                            <span className="block text-[10px] font-bold uppercase tracking-[0.14em] text-blueprint">Matching account</span>
+                            <span className="mt-0.5 block break-all text-sm font-semibold leading-5 text-foreground">{account.accountLabel}</span>
+                            <span className="mt-1 block text-xs text-muted-foreground">{account.game.toUpperCase()} · Account #{account.accountId}{account.archived ? " · Archived" : ""}</span>
+                          </span>
+                        </span>
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-blueprint px-3 py-2 text-xs font-semibold text-white transition group-hover:bg-ink">Open account <span aria-hidden="true">↗</span></span>
+                      </Link>
+                    ))}
+                    {message.matches?.map((match) => (
+                      <article key={match.imageId} className="overflow-hidden rounded-2xl border border-border bg-background">
+                        <div className="flex items-center justify-between gap-3 px-3.5 py-3">
+                          <div className="min-w-0">
+                            <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-blueprint">Photo match</p>
+                            <h3 className="mt-0.5 truncate text-sm font-semibold text-foreground">{match.vehicleName || "Analysed vehicle"}</h3>
+                          </div>
+                          {match.confidence !== null ? <span className="shrink-0 rounded-full bg-panel px-2.5 py-1 text-[10px] font-medium text-muted-foreground">{Math.round(match.confidence * 100)}% confidence</span> : null}
+                        </div>
+                        <a href={match.imageUrl} target="_blank" rel="noreferrer" aria-label={`Open full-size photo for ${match.vehicleName || "matched vehicle"}`} className="block bg-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blueprint">
+                          <img src={match.imageUrl} alt={`${match.vehicleName || "Vehicle"} — Fleet Ledger photo match`} className="aspect-video w-full object-contain" />
+                        </a>
+                        <div className="space-y-2.5 p-3.5">
+                          <p className="text-xs leading-5 text-foreground">{match.designNotes || match.description || "This photo was linked to the matching account."}</p>
+                          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2.5">
+                            <span className="min-w-0 break-all text-[11px] text-muted-foreground">{match.accountLabel} · {match.game.toUpperCase()} · Account #{match.accountId}</span>
+                            <Link href={`/accounts/${match.accountId}`} onClick={() => setOpen(false)} className="shrink-0 rounded-full bg-blueprint px-3 py-2 text-xs font-semibold text-white transition hover:bg-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint">Open account ↗</Link>
+                          </div>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
                 </div>
               ))}
-              {busy && <p className="text-xs text-muted-foreground">Gemini is checking your ledger and analysed photos…</p>}
-              {error && <p role="alert" className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">{error}</p>}
+              {busy && <div className="flex items-center gap-2.5 text-sm text-muted-foreground"><span className="grid h-8 w-8 place-items-center rounded-xl bg-blueprint/10 text-blueprint" aria-hidden="true">✦</span><span>Checking your ledger and analysed photos…</span></div>}
+              {error && <p role="alert" className="ml-10 rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">{error}</p>}
             </div>
-            <form onSubmit={submit} className="flex gap-2 border-t border-border p-4">
-              <input value={question} onChange={(event) => setQuestion(event.target.value)} maxLength={500} placeholder="Ask anything about your fleet…" className="min-w-0 flex-1 rounded-full border border-border bg-background px-4 py-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus:border-blueprint" aria-label="Ask Gemini about your Fleet Ledger" />
-              <button type="submit" disabled={busy || question.trim().length < 3} className="rounded-full bg-blueprint px-5 py-3 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-45">{busy ? "…" : "Ask"}</button>
+
+            <form onSubmit={submit} className="shrink-0 border-t border-border bg-panel/90 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:px-5 sm:py-4">
+              <div className="flex items-end gap-2 rounded-[20px] border border-border bg-background p-1.5 shadow-sm focus-within:border-blueprint">
+                <input value={question} onChange={(event) => setQuestion(event.target.value)} maxLength={500} placeholder="Ask anything about your fleet…" className="min-h-11 min-w-0 flex-1 bg-transparent px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground" aria-label="Ask Gemini about your Fleet Ledger" />
+                <button type="submit" disabled={busy || question.trim().length < 3} className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-blueprint text-lg font-semibold text-white transition hover:bg-ink disabled:cursor-not-allowed disabled:opacity-40" aria-label="Send question">↑</button>
+              </div>
+              <p className="mt-2 text-center text-[10px] text-muted-foreground">AI answers can be imperfect. Confirm important account details in your ledger.</p>
             </form>
           </section>
         </div>

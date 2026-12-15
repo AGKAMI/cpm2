@@ -81,7 +81,12 @@ export async function POST(request: Request) {
     const result = await askFleetLedgerQuestion(question, images, accounts, history);
     const byId = new Map(images.map((match) => [match.imageId, match]));
     const matches = result.imageIds.map((id) => byId.get(id)).filter((entry) => entry !== undefined);
-    return ok({ answer: result.answer, matches, indexedImages: images.length });
+    const accountsById = new Map(accounts.map((account) => [account.accountId, account]));
+    const matchedAccounts = result.accountIds
+      .map((id) => accountsById.get(id))
+      .filter((account) => account !== undefined)
+      .map(({ accountId, accountLabel, game, archived }) => ({ accountId, accountLabel, game, archived }));
+    return ok({ answer: result.answer, matches, accounts: matchedAccounts, indexedImages: images.length });
   } catch (error) {
     return fail(error);
   }

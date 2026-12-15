@@ -15,6 +15,7 @@ import { ExportConfirmModal, SlotPurchaseConfirmModal } from "@/components/Confi
 import { ImportModal } from "@/components/ImportModal";
 import { FleetProvider, useFleet } from "@/components/FleetProvider";
 import { ThemeMenu } from "@/components/ThemeMenu";
+import { FleetChatFab } from "@/components/FleetChatFab";
 import { cn } from "@/lib/utils";
 
 export type ConfirmOptions = {
@@ -395,11 +396,15 @@ export function AppShell({ children }: { children: ReactNode }) {
         )}
 
         <main
-          id="main"
-          className="relative mx-auto max-w-[1440px] scroll-mt-20 px-4 py-6 sm:px-6 sm:py-8 bg-background pb-28 sm:pb-24"
-        >
-          {children}
-        </main>
+                  id="main"
+                  className="relative mx-auto max-w-[1440px] scroll-mt-20 px-4 py-6 sm:px-6 sm:py-8 bg-background pb-28 sm:pb-24"
+                >
+                  {children}
+                </main>
+
+                {pathname === "/" || pathname.startsWith("/store") || pathname.startsWith("/legal") ? null : (
+                  <FleetChatFab />
+                )}
 
         <footer className="relative mx-auto max-w-[1440px] px-4 pb-12 pt-4 sm:px-6 sm:pb-16">
           <div className="border-t border-border mb-4" />

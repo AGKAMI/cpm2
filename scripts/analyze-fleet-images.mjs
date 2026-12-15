@@ -60,8 +60,24 @@ console.log(`analyzing images for user ${userId} (max ${MAX_BATCHES} batches)...
 
 let analyzed = 0;
 let failed = 0;
+let zeroRuns = 0;
 for (let i = 1; i <= MAX_BATCHES; i++) {
-  const r = await analyzeUserImages(userId, 1);
+  // Turso connections flake transiently (known) - retry the batch once
+  // before counting it as a failure.
+  let r;
+  try {
+    r = await analyzeUserImages(userId, 1);
+  } catch (err) {
+    console.log(`batch ${i}: transient error (${String(err).slice(0, 80)}) - retrying in 5s`);
+    await new Promise((res) => setTimeout(res, 5000));
+    try {
+      r = await analyzeUserImages(userId, 1);
+    } catch (err2) {
+      console.log(`batch ${i}: retry failed (${String(err2).slice(0, 80)}) - waiting 15s`);
+      await new Promise((res) => setTimeout(res, 15000));
+      continue;
+    }
+  }
   if (r.analyzed === 0 && r.failed === 0) {
     console.log(`batch ${i}: nothing left unanalyzed - done`);
     break;
@@ -70,9 +86,14 @@ for (let i = 1; i <= MAX_BATCHES; i++) {
   failed += r.failed;
   console.log(`batch ${i}: +${r.analyzed} analyzed, ${r.failed} failed${r.errors.length ? ` | ${r.errors[0].slice(0, 120)}` : ""}`);
   if (r.analyzed === 0 && r.failed > 0) {
-    console.error("batch produced zero progress - stopping (re-run to retry)");
-    break;
+    zeroRuns++;
+    if (zeroRuns >= 3) {
+      console.error("3 consecutive zero-progress batches - stopping (re-run to retry)");
+      break;
+    }
+  } else {
+    zeroRuns = 0;
   }
-  await new Promise((res) => setTimeout(res, 1500)); // gentle pacing under rate limits
+  await new Promise((res) => setTimeout(res, 1200)); // gentle pacing under rate limits
 }
 console.log(`TOTAL: ${analyzed} analyzed, ${failed} failed`);

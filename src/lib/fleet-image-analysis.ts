@@ -112,6 +112,16 @@ type GeminiResponse = {
 
 type ParsedAnalysis = { index: number; vehicleName: string; description: string };
 
+/** Content type from the stored upload row, with the filename as backup. */
+function mimeFromName(filename: string): string {
+  const ext = filename.split(".").pop()?.toLowerCase() ?? "";
+  if (ext === "png") return "image/png";
+  if (ext === "jpg" || ext === "jpeg") return "image/jpeg";
+  if (ext === "gif") return "image/gif";
+  if (ext === "webp") return "image/webp";
+  return "image/jpeg";
+}
+
 function parseAnalyses(text: string, count: number): ParsedAnalysis[] {
   const cleaned = text
     .trim()
@@ -155,27 +165,43 @@ export async function analyzeImageBatch(
   }
 
   // Load every byte first; a missing upload marks only its own image failed.
-  const parts: GeminiPart[] = [{ text: PROMPT }];
-  const usable: { image: UnanalyzedImage; base64: string }[] = [];
-  const errors: string[] = [];
-  for (const image of images) {
-    const upload = await getFleetUpload(image.filename);
-    if (!upload) {
-      errors.push(`image ${image.imageId}: upload bytes missing`);
-      continue;
-    }
-    usable.push({ image, base64: upload.buffer.toString("base64") });
-  }
+      const parts: GeminiPart[] = [{ text: PROMPT }];
+      const usable: { image: UnanalyzedImage; base64: string }[] = [];
+      const mimes: string[] = [];
+      const errors: string[] = [];
+      const db = await getFleetDb();
+    for (const image of images) {
+      let upload = await getFleetUpload(image.filename);
+      if (!upload) {
+        // Three legacy rows (account 44) stored the URL with the file
+        // extension stripped, so the exact filename misses. Resolve by the
+        // server-generated uuid prefix instead of dropping the image.
+        const stem = image.filename.split(".")[0];
+        if (stem) {
+          const hit = await db.execute({
+            sql: `SELECT filename FROM fleet_uploads WHERE filename LIKE ?1 LIMIT 1`,
+            args: [`${stem}%`],
+          });
+          const real = hit.rows[0]?.[0] ? String(hit.rows[0][0]) : "";
+          if (real) {
+            upload = await getFleetUpload(real);
+            image.filename = real;
+          }
+        }
+      }
+      if (!upload) {
+        errors.push(`image ${image.imageId}: upload bytes missing`);
+        continue;
+      }
+      usable.push({ image, base64: upload.buffer.toString("base64") });
+            mimes.push(upload.contentType || mimeFromName(image.filename));
+          }
 
-  for (const { image, base64 } of usable) {
-    void image; // index in the prompt = array position
-  }
   usable.forEach(({ base64 }, i) => {
-    parts.push({
-      text: `image ${i + 1}`,
-      inline_data: { mime_type: "image/jpeg", data: base64 },
+      parts.push({
+        inline_data: { mime_type: mimes[i] ?? "image/jpeg", data: base64 },
+      });
     });
-  });
 
   if (usable.length === 0) {
     return { analyzed: 0, failed: images.length, errors };
@@ -217,9 +243,8 @@ export async function analyzeImageBatch(
   }
 
   // Persist per image: parsed rows -> done row; unparsed -> error row so the
-  // next pass can retry exactly the ones Gemini missed.
-  const db = await getFleetDb();
-  await ensureTable(db);
+    // next pass can retry exactly the ones Gemini missed.
+    await ensureTable(db);
   let analyzed = 0;
   let failed = 0;
   for (let i = 0; i < usable.length; i++) {

@@ -93,10 +93,10 @@ export function FleetVehicleFinder() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] right-4 z-[45] flex items-center gap-2 rounded-full border border-blueprint bg-ink px-4 py-3 text-sm font-semibold text-background shadow-xl transition hover:-translate-y-0.5 hover:bg-blueprint sm:right-7"
+        className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] right-4 z-[45] flex items-center gap-2 rounded-full border border-blueprint bg-ink px-4 py-3 text-sm font-semibold text-background shadow-xl transition hover:-translate-y-0.5 hover:bg-primary sm:right-7"
         aria-label="Open Gemini Fleet Ledger chat"
       >
-        <span aria-hidden="true" className="text-base text-blueprint">✦</span> Ask Gemini
+        <span aria-hidden="true" className="text-base text-background">✦</span> Ask Gemini
       </button>
       {open && (
         <div
@@ -106,7 +106,7 @@ export function FleetVehicleFinder() {
           <section role="dialog" aria-modal="true" aria-labelledby="vehicle-finder-title" className="flex h-[min(88dvh,780px)] w-full flex-col overflow-hidden rounded-t-[26px] border border-border bg-background shadow-2xl sm:h-[min(82vh,760px)] sm:max-w-2xl sm:rounded-[26px]">
             <header className="flex shrink-0 items-center justify-between gap-4 border-b border-border bg-panel/90 px-4 py-4 sm:px-6">
               <div className="flex min-w-0 items-center gap-3">
-                <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-blueprint text-xl text-white shadow-sm" aria-hidden="true">✦</div>
+                <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-primary text-xl text-primary-foreground shadow-sm" aria-hidden="true">✦</div>
                 <div className="min-w-0">
                   <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-blueprint">Fleet Ledger AI</p>
                   <h2 id="vehicle-finder-title" className="truncate text-base font-semibold text-foreground sm:text-lg">Your fleet assistant</h2>
@@ -162,7 +162,7 @@ export function FleetVehicleFinder() {
                             <span className="mt-1 block text-xs text-muted-foreground">{account.game.toUpperCase()} · Account #{account.accountId}{account.archived ? " · Archived" : ""}</span>
                           </span>
                         </span>
-                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-blueprint px-3 py-2 text-xs font-semibold text-white transition group-hover:bg-ink">Open account <span aria-hidden="true">↗</span></span>
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground transition group-hover:bg-ink">Open account <span aria-hidden="true">↗</span></span>
                       </Link>
                     ))}
                     {message.matches?.map((match) => (
@@ -181,7 +181,7 @@ export function FleetVehicleFinder() {
                           <p className="text-xs leading-5 text-foreground">{match.designNotes || match.description || "This photo was linked to the matching account."}</p>
                           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2.5">
                             <span className="min-w-0 break-all text-[11px] text-muted-foreground">{match.accountLabel} · {match.game.toUpperCase()} · Account #{match.accountId}</span>
-                            <Link href={`/accounts/${match.accountId}`} onClick={() => setOpen(false)} className="shrink-0 rounded-full bg-blueprint px-3 py-2 text-xs font-semibold text-white transition hover:bg-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint">Open account ↗</Link>
+                            <Link href={`/accounts/${match.accountId}`} onClick={() => setOpen(false)} className="shrink-0 rounded-full bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground transition hover:bg-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint">Open account ↗</Link>
                           </div>
                         </div>
                       </article>
@@ -196,7 +196,7 @@ export function FleetVehicleFinder() {
             <form onSubmit={submit} className="shrink-0 border-t border-border bg-panel/90 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:px-5 sm:py-4">
               <div className="flex items-end gap-2 rounded-[20px] border border-border bg-background p-1.5 shadow-sm focus-within:border-blueprint">
                 <input value={question} onChange={(event) => setQuestion(event.target.value)} maxLength={500} placeholder="Ask anything about your fleet…" className="min-h-11 min-w-0 flex-1 bg-transparent px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground" aria-label="Ask Gemini about your Fleet Ledger" />
-                <button type="submit" disabled={busy || question.trim().length < 3} className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-blueprint text-lg font-semibold text-white transition hover:bg-ink disabled:cursor-not-allowed disabled:opacity-40" aria-label="Send question">↑</button>
+                <button type="submit" disabled={busy || question.trim().length < 3} className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-primary text-lg font-semibold text-primary-foreground transition hover:bg-ink disabled:cursor-not-allowed disabled:opacity-40" aria-label="Send question">↑</button>
               </div>
               <p className="mt-2 text-center text-[10px] text-muted-foreground">AI answers can be imperfect. Confirm important account details in your ledger.</p>
             </form>

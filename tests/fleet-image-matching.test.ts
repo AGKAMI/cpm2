@@ -1,0 +1,172 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+
+const {
+  fleetImageDisplayUrl,
+  isFleetPhotoLookup,
+  matchFleetImageDescriptions,
+  topFleetPhotoMatches,
+} = await import("../src/lib/fleet-image-matching.ts");
+const { askFleetLedgerQuestion } = await import("../src/lib/fleet-image-analysis.ts");
+
+const images = [
+  {
+    imageId: 1, accountId: 40, accountLabel: "demon@example.test", game: "cpm1",
+    vehicleName: "Dodge Challenger SRT Demon (black)",
+    description: "Black two-door Dodge Challenger SRT Demon with a red Demon logo on the bonnet, carbon-fibre hood, silver wheels, large rear spoiler and visible registration plate.",
+    designNotes: "SRT Demon; black paint; red hood logo; silver rims; rear wing; custom plate.", confidence: 0.95, imageUrl: "",
+  },
+  {
+    imageId: 2, accountId: 41, accountLabel: "redcar@example.test", game: "cpm2",
+    vehicleName: "Dodge Challenger SRT Demon (red)",
+    description: "Red Dodge Challenger SRT Demon with a white side stripe and silver wheels.",
+    designNotes: "Red body; white stripe; silver rims.", confidence: 0.88, imageUrl: "",
+  },
+  {
+    imageId: 3, accountId: 42, accountLabel: "yellowcar@example.test", game: "cpm1",
+    vehicleName: "Dodge Challenger R/T (yellow)",
+    description: "Yellow Dodge Challenger coupe with black wheels and an R/T badge.",
+    designNotes: "Yellow paint; black wheels; R/T badge.", confidence: 0.9, imageUrl: "",
+  },
+  {
+    imageId: 4, accountId: 43, accountLabel: "golf@example.test", game: "cpm1",
+    vehicleName: "Volkswagen Golf Mk7 VR6 (blue-grey)",
+    description: "Blue-grey Volkswagen Golf Mk7 hatchback with a roof cargo box, lowered stance, silver multi-spoke wheels and a VR6 badge.",
+    designNotes: "Blue grey paint; roof box; lowered; silver rims; VR6.", confidence: 0.92, imageUrl: "",
+  },
+  {
+    imageId: 5, accountId: 44, accountLabel: "bmw@example.test", game: "cpm2",
+    vehicleName: "BMW M5 Competition (black)",
+    description: "Black BMW M5 Competition sedan with a trunk lip spoiler and quad exhaust.",
+    designNotes: "Black paint; trunk spoiler; quad exhaust.", confidence: 0.93, imageUrl: "",
+  },
+  {
+    imageId: 6, accountId: 45, accountLabel: "redhair@example.test", game: "cpm1",
+    vehicleName: "Red sedan with driver avatar",
+    description: "A red sedan is parked in the garage. A red-haired game character is visible in the driver's seat.",
+    designNotes: "Red body; avatar has red hair.", confidence: 0.7, imageUrl: "",
+  },
+  {
+    imageId: 7, accountId: 46, accountLabel: "chrysler@example.test", game: "cpm1",
+    vehicleName: "Chrysler 300C sedan (black)",
+    description: "Black four-door Chrysler 300C with a long bonnet and a prominent chrome accent strip. Parked on a yellow and black checkered surface.",
+    designNotes: "Black paint; four doors; chrome strip on bonnet; stock appearance.", confidence: 0.85, imageUrl: "",
+  },
+] as const;
+
+const queryCases: Array<{ name: string; query: string; expected: number[] }> = [
+  { name: "1 exact keyword", query: "demon", expected: [1, 2] },
+  { name: "2 all uppercase", query: "DEMON", expected: [1, 2] },
+  { name: "3 mixed case", query: "DeMoN", expected: [1, 2] },
+  { name: "4 punctuation around a keyword", query: "...demon!!!", expected: [1, 2] },
+  { name: "5 leading and trailing whitespace", query: "  demon  ", expected: [1, 2] },
+  { name: "6 repeated whitespace", query: "the   one   with   the   demon", expected: [1, 2] },
+  { name: "7 diacritics", query: "demón", expected: [1, 2] },
+  { name: "8 plural form", query: "demons", expected: [1, 2] },
+  { name: "9 one-character typo", query: "demom", expected: [1, 2] },
+  { name: "10 does not match a longer different word", query: "demonic", expected: [] },
+  { name: "11 does not match a longer suffix", query: "demonology", expected: [] },
+  { name: "12 rejects a two-edit typo", query: "daimon", expected: [] },
+  { name: "13 make plus model", query: "Dodge Demon", expected: [1, 2] },
+  { name: "14 badge plus model", query: "SRT Demon", expected: [1, 2] },
+  { name: "15 color narrows the model", query: "red demon", expected: [2] },
+  { name: "16 black narrows the model", query: "black demon", expected: [1] },
+  { name: "17 explicit negation excludes black", query: "not black demon", expected: [2] },
+  { name: "18 stop words after negation do not cancel it", query: "not the black demon", expected: [2] },
+  { name: "19 negative-only query has no fabricated positive result", query: "without black", expected: [] },
+  { name: "20 exclude a model term", query: "without the demon", expected: [] },
+  { name: "21 negated model term does not become a positive hit", query: "not with demon", expected: [] },
+  { name: "22 short follow-up with one-with phrasing", query: "one with demon", expected: [1, 2] },
+  { name: "23 natural follow-up phrasing", query: "I want the one with the demon", expected: [1, 2] },
+  { name: "24 trims competing Challenger trims", query: "Dodge Challenger R/T", expected: [3] },
+  { name: "25 make and model can return several trims", query: "Dodge Challenger", expected: [1, 2, 3] },
+  { name: "26 make-only query", query: "Chrysler", expected: [7] },
+  { name: "27 exact Chrysler model", query: "CHRYSLER 300C", expected: [7] },
+  { name: "28 spaced BMW model number", query: "M 5", expected: [5] },
+  { name: "29 exact BMW model number", query: "M5", expected: [5] },
+  { name: "30 make name", query: "BMW", expected: [5] },
+  { name: "31 VW abbreviation", query: "VW", expected: [4] },
+  { name: "32 full Volkswagen make", query: "Volkswagen", expected: [4] },
+  { name: "33 compound paint name", query: "blue grey", expected: [4] },
+  { name: "34 US spelling alias", query: "gray", expected: [4] },
+  { name: "35 UK spelling", query: "grey", expected: [4] },
+  { name: "36 unrelated color", query: "purple", expected: [] },
+  { name: "37 search synonyms match saved wheel wording", query: "rims", expected: [1, 2, 3, 4] },
+  { name: "38 bonnet and hood synonyms", query: "bonnet logo", expected: [1] },
+  { name: "39 trunk and boot synonyms", query: "boot spoiler", expected: [5] },
+  { name: "40 emojis do not break word lookup", query: "🚗 demon 🔥", expected: [1, 2] },
+];
+
+describe("Fleet saved-description search · 50 edge cases", () => {
+  for (const testCase of queryCases) {
+    it(testCase.name, () => {
+      const hits = topFleetPhotoMatches(matchFleetImageDescriptions(testCase.query, [...images]));
+      const ids = hits.map((hit) => hit.record.imageId).sort((a, b) => a - b);
+      assert.deepEqual(ids, testCase.expected);
+    });
+  }
+
+  it("41 ignores filler-only queries", () => {
+    assert.deepEqual(matchFleetImageDescriptions("please show me which car", [...images]), []);
+  });
+
+  it("42 returns no matches for an empty query", () => {
+    assert.deepEqual(matchFleetImageDescriptions("   ", [...images]), []);
+  });
+
+  it("43 ranks saved vehicle-name evidence above description-only evidence", () => {
+    const hits = matchFleetImageDescriptions("demon", [...images]);
+    assert.equal(hits[0]?.record.imageId, 1);
+  });
+
+  it("44 breaks exact-score ties deterministically by image ID", () => {
+    const duplicate = { ...images[0], imageId: 99, confidence: 0.95 };
+    const hits = matchFleetImageDescriptions("demon", [{ ...duplicate }, { ...images[0] }]);
+    assert.deepEqual(hits.map((hit) => hit.record.imageId), [1, 99]);
+  });
+
+  it("45 returns only equal-best matches for an ambiguous tie group", () => {
+    const hits = matchFleetImageDescriptions("demon", [...images]);
+    assert.deepEqual(topFleetPhotoMatches(hits).map((hit) => hit.record.imageId), [1, 2]);
+  });
+
+  it("46 routes an indexed-photo follow-up without calling Gemini again", async () => {
+    const hits = matchFleetImageDescriptions("one with the demon", [...images]);
+    assert.equal(isFleetPhotoLookup("I want the one with the demon", hits), true);
+    assert.equal(isFleetPhotoLookup("what is my cash balance for the black Demon", hits), false);
+
+    const oldFetch = globalThis.fetch;
+    globalThis.fetch = async () => { throw new Error("Gemini should not be called for a saved-description hit"); };
+    try {
+      const result = await askFleetLedgerQuestion("I want the one with the demon", [...images], [
+        { accountId: 40, accountLabel: "demon@example.test", game: "cpm1", cash: 0, coins: 0, cars: 1, baseSlots: 0, extraSlots: 0, notes: "", archived: false },
+        { accountId: 41, accountLabel: "redcar@example.test", game: "cpm2", cash: 0, coins: 0, cars: 1, baseSlots: 0, extraSlots: 0, notes: "", archived: false },
+      ]);
+      assert.deepEqual(result.imageIds, [1, 2]);
+      assert.match(result.answer, /no image re-analysis needed/);
+    } finally {
+      globalThis.fetch = oldFetch;
+    }
+  });
+
+  it("47 does not classify a missing text hit as a photo lookup", () => {
+    assert.equal(isFleetPhotoLookup("show me the purple car", [],), false);
+  });
+
+  it("48 routes internal UUID image paths through the durable account image API", () => {
+    assert.equal(
+      fleetImageDisplayUrl(82, "/uploads/fleet/1fe422a3-d9bf-47b8-98ba-79d33ae13967.png"),
+      "/api/accounts/82/images/1fe422a3-d9bf-47b8-98ba-79d33ae13967.png",
+    );
+  });
+
+  it("49 rejects unsafe protocol-relative and script URLs", () => {
+    assert.equal(fleetImageDisplayUrl(82, "//evil.example/image.png"), "");
+    assert.equal(fleetImageDisplayUrl(82, "javascript:alert(1)"), "");
+    assert.equal(fleetImageDisplayUrl(82, "data:image/png;base64,abc"), "");
+  });
+
+  it("50 keeps valid external HTTPS URLs for legacy images", () => {
+    assert.equal(fleetImageDisplayUrl(82, "https://images.example.test/car.jpg"), "https://images.example.test/car.jpg");
+  });
+});

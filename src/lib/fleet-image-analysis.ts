@@ -1,5 +1,11 @@
 import { getTursoDb } from "./db-turso.ts";
 import { getFleetUpload } from "./fleet-uploads.ts";
+import {
+  fleetImageDisplayUrl,
+  isFleetPhotoLookup,
+  matchFleetImageDescriptions,
+  topFleetPhotoMatches,
+} from "./fleet-image-matching.ts";
 
 const GEMINI_ENDPOINT =
   "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent";
@@ -237,8 +243,7 @@ export async function fleetVehicleSearchContext(userId: number): Promise<FleetVe
             JOIN fleet_account_images i ON i.id = t.image_id
             JOIN accounts a ON a.id = i.account_id
            WHERE a.user_id = ? AND t.status = 'analyzed'
-           ORDER BY t.confidence DESC, t.analyzed_at DESC
-           LIMIT 500`,
+           ORDER BY t.analyzed_at DESC, i.id DESC`,
     args: [userId],
   });
   return result.rows.map((row) => ({
@@ -250,7 +255,7 @@ export async function fleetVehicleSearchContext(userId: number): Promise<FleetVe
     description: String(row.description ?? ""),
     designNotes: String(row.design_notes ?? ""),
     confidence: row.confidence === null ? null : Number(row.confidence),
-    imageUrl: String(row.image_url),
+    imageUrl: fleetImageDisplayUrl(Number(row.account_id), String(row.image_url ?? "")),
   }));
 }
 
@@ -317,6 +322,20 @@ export async function askFleetLedgerQuestion(
   if (!accounts.length) {
     return { answer: "I can't see any Fleet Ledger accounts for this signed-in profile yet. Check that you're in the right account, then try again.", imageIds: [], accountIds: [] };
   }
+  const descriptionHits = matchFleetImageDescriptions(question, matches);
+  if (isFleetPhotoLookup(question, descriptionHits)) {
+    const topHits = topFleetPhotoMatches(descriptionHits);
+    const matchedImages = topHits.map((hit) => hit.record);
+    const labels = matchedImages.map((image) =>
+      `${image.vehicleName || "Analysed vehicle"} — ${image.accountLabel} (${image.game.toUpperCase()}, account #${image.accountId})`,
+    );
+    return {
+      answer: `I matched your question against the saved photo descriptions—no image re-analysis needed.\n${labels.map((label) => `• ${label}`).join("\n")}`,
+      imageIds: matchedImages.map((image) => image.imageId),
+      accountIds: [...new Set(matchedImages.map((image) => image.accountId))],
+    };
+  }
+
   const selectedImages = relevantImageRecords(question, matches);
   const safeAccounts = accounts.map(({ accountId, accountLabel, game, cash, coins, cars, baseSlots, extraSlots, notes, archived }) => ({
     accountId, accountLabel, game, cash, coins, cars, baseSlots, extraSlots, notes, archived,

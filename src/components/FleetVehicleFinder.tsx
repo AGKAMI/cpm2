@@ -23,6 +23,27 @@ const starterQuestions = [
   "Summarise my CPM2 garage",
 ];
 
+function FleetMatchImage({ match }: { match: Match }) {
+  const [failed, setFailed] = useState(false);
+  if (!match.imageUrl || failed) {
+    return (
+      <div className="flex aspect-video w-full items-center justify-center bg-panel px-5 text-center text-xs text-muted-foreground" role="img" aria-label="Photo unavailable; the saved description is still searchable">
+        Photo unavailable — the saved description is still searchable.
+      </div>
+    );
+  }
+  return (
+    <a href={match.imageUrl} target="_blank" rel="noreferrer" aria-label={`Open full-size photo for ${match.vehicleName || "matched vehicle"}`} className="block bg-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blueprint">
+      <img
+        src={match.imageUrl}
+        alt={`${match.vehicleName || "Vehicle"} — Fleet Ledger photo match`}
+        className="aspect-video w-full object-contain"
+        onError={() => setFailed(true)}
+      />
+    </a>
+  );
+}
+
 export function FleetVehicleFinder() {
   const [open, setOpen] = useState(false);
   const [question, setQuestion] = useState("");
@@ -80,7 +101,6 @@ export function FleetVehicleFinder() {
         matches: data.matches ?? [],
         accounts: data.accounts ?? [],
       }]);
-      setStatus((current) => current ? { ...current, analyzed: data.indexedImages ?? current.analyzed } : current);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong. Try again.");
     } finally {
@@ -174,9 +194,7 @@ export function FleetVehicleFinder() {
                           </div>
                           {match.confidence !== null ? <span className="shrink-0 rounded-full bg-panel px-2.5 py-1 text-[10px] font-medium text-muted-foreground">{Math.round(match.confidence * 100)}% confidence</span> : null}
                         </div>
-                        <a href={match.imageUrl} target="_blank" rel="noreferrer" aria-label={`Open full-size photo for ${match.vehicleName || "matched vehicle"}`} className="block bg-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blueprint">
-                          <img src={match.imageUrl} alt={`${match.vehicleName || "Vehicle"} — Fleet Ledger photo match`} className="aspect-video w-full object-contain" />
-                        </a>
+                        <FleetMatchImage match={match} />
                         <div className="space-y-2.5 p-3.5">
                           <p className="text-xs leading-5 text-foreground">{match.designNotes || match.description || "This photo was linked to the matching account."}</p>
                           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2.5">
@@ -189,7 +207,7 @@ export function FleetVehicleFinder() {
                   </div>
                 </div>
               ))}
-              {busy && <div className="flex items-center gap-2.5 text-sm text-muted-foreground"><span className="grid h-8 w-8 place-items-center rounded-xl bg-blueprint/10 text-blueprint" aria-hidden="true">✦</span><span>Checking your ledger and analysed photos…</span></div>}
+              {busy && <div className="flex items-center gap-2.5 text-sm text-muted-foreground"><span className="grid h-8 w-8 place-items-center rounded-xl bg-blueprint/10 text-blueprint" aria-hidden="true">✦</span><span>Searching saved descriptions and ledger records…</span></div>}
               {error && <p role="alert" className="ml-10 rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">{error}</p>}
             </div>
 

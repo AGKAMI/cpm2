@@ -3,6 +3,7 @@ import { getFleetUpload } from "./fleet-uploads.ts";
 import {
   fleetImageDisplayUrl,
   isFleetPhotoLookup,
+  isFleetPhotoLookupIntent,
   matchFleetImageDescriptions,
   topFleetPhotoMatches,
 } from "./fleet-image-matching.ts";
@@ -322,8 +323,18 @@ export async function askFleetLedgerQuestion(
   if (!accounts.length) {
     return { answer: "I can't see any Fleet Ledger accounts for this signed-in profile yet. Check that you're in the right account, then try again.", imageIds: [], accountIds: [] };
   }
-  const descriptionHits = matchFleetImageDescriptions(question, matches);
-  if (isFleetPhotoLookup(question, descriptionHits)) {
+  const partialDescriptionHits = matchFleetImageDescriptions(question, matches);
+  if (isFleetPhotoLookupIntent(question) || isFleetPhotoLookup(question, partialDescriptionHits)) {
+    const descriptionHits = matchFleetImageDescriptions(question, matches, 8, true);
+    if (!descriptionHits.length) {
+      return {
+        answer: partialDescriptionHits.length
+          ? "I found partial description matches, but none mention every detail you asked for. I won't present a partial hit as a confirmed match. No photos were re-analysed—try a different spelling or one distinctive detail."
+          : "I couldn't find a saved photo description matching those details. No photos were re-analysed—try a different spelling or a shorter description.",
+        imageIds: [],
+        accountIds: [],
+      };
+    }
     const topHits = topFleetPhotoMatches(descriptionHits);
     const matchedImages = topHits.map((hit) => hit.record);
     const labels = matchedImages.map((image) =>

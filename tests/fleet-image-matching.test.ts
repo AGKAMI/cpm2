@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 const {
   fleetImageDisplayUrl,
   isFleetPhotoLookup,
+  isFleetPhotoLookupIntent,
   matchFleetImageDescriptions,
   topFleetPhotoMatches,
 } = await import("../src/lib/fleet-image-matching.ts");
@@ -168,5 +169,55 @@ describe("Fleet saved-description search · 50 edge cases", () => {
 
   it("50 keeps valid external HTTPS URLs for legacy images", () => {
     assert.equal(fleetImageDisplayUrl(82, "https://images.example.test/car.jpg"), "https://images.example.test/car.jpg");
+  });
+
+  it("51 refuses a Chrysler/Mopar partial hit when the query also requires a Demon", async () => {
+    const query = "I'm looking for the Chrysler with a demon mopar";
+    const wrongPartial = { ...images[6] };
+    const rightMatch = {
+      imageId: 8, accountId: 47, accountLabel: "demonmopar@example.test", game: "cpm1",
+      vehicleName: "Chrysler 300C with Demon Mopar decal",
+      description: "Black Chrysler 300C with a red Demon Mopar decal across the hood and front doors.",
+      designNotes: "Chrysler 300C; Demon Mopar graphic; red hood decal.", confidence: 0.9, imageUrl: "",
+    };
+
+    assert.deepEqual(matchFleetImageDescriptions(query, [wrongPartial], 8, true), []);
+    assert.deepEqual(matchFleetImageDescriptions(query, [rightMatch], 8, true).map((hit) => hit.record.imageId), [8]);
+
+    const oldFetch = globalThis.fetch;
+    globalThis.fetch = async () => { throw new Error("This explicit photo lookup should not call Gemini"); };
+    try {
+      const wrongResult = await askFleetLedgerQuestion(query, [wrongPartial], [
+        { accountId: 46, accountLabel: "chrysler@example.test", game: "cpm1", cash: 0, coins: 0, cars: 1, baseSlots: 0, extraSlots: 0, notes: "", archived: false },
+      ]);
+      assert.deepEqual(wrongResult.imageIds, []);
+      assert.match(wrongResult.answer, /partial description matches/i);
+
+      const rightResult = await askFleetLedgerQuestion(query, [rightMatch], [
+        { accountId: 47, accountLabel: "demonmopar@example.test", game: "cpm1", cash: 0, coins: 0, cars: 1, baseSlots: 0, extraSlots: 0, notes: "", archived: false },
+      ]);
+      assert.deepEqual(rightResult.imageIds, [8]);
+    } finally {
+      globalThis.fetch = oldFetch;
+    }
+  });
+
+  it("52 explicit photo searches with zero hits return a grounded no-match, not a Gemini guess", async () => {
+    const question = "I'm looking for the green Lamborghini with a star decal";
+    assert.equal(isFleetPhotoLookupIntent(question), true);
+    assert.equal(isFleetPhotoLookupIntent("Show my highest cash balance"), false);
+
+    const oldFetch = globalThis.fetch;
+    globalThis.fetch = async () => { throw new Error("A zero-hit photo lookup must not call Gemini"); };
+    try {
+      const result = await askFleetLedgerQuestion(question, [], [
+        { accountId: 1, accountLabel: "owner@example.test", game: "cpm1", cash: 0, coins: 0, cars: 1, baseSlots: 0, extraSlots: 0, notes: "", archived: false },
+      ]);
+      assert.deepEqual(result.imageIds, []);
+      assert.deepEqual(result.accountIds, []);
+      assert.match(result.answer, /couldn't find a saved photo description/i);
+    } finally {
+      globalThis.fetch = oldFetch;
+    }
   });
 });

@@ -16,7 +16,7 @@ export type FleetImageSearchHit = {
 };
 
 const STOP_WORDS = new Set([
-  "a", "about", "an", "and", "are", "at", "car", "cars", "can", "do", "does", "find", "for", "give", "has", "have", "i", "image", "images", "in", "is", "it", "me", "my", "of", "on", "one", "photo", "photos", "picture", "pictures", "please", "show", "that", "the", "there", "this", "to", "vehicle", "vehicles", "want", "was", "what", "which", "who", "with", "you", "your",
+  "a", "about", "an", "am", "and", "are", "at", "car", "cars", "can", "do", "does", "find", "for", "give", "has", "have", "i", "im", "image", "images", "in", "is", "it", "look", "looking", "me", "my", "of", "on", "one", "photo", "photos", "picture", "pictures", "please", "search", "searching", "show", "that", "the", "there", "this", "to", "trying", "vehicle", "vehicles", "want", "was", "what", "which", "who", "with", "you", "your",
 ]);
 
 // Expand everyday wording into terms commonly used in saved photo descriptions.
@@ -149,6 +149,7 @@ export function matchFleetImageDescriptions(
   question: string,
   records: FleetImageSearchRecord[],
   limit = 8,
+  requireAllTerms = false,
 ): FleetImageSearchHit[] {
   const { positive, negative } = queryTerms(question);
   if (!positive.length || !Number.isFinite(limit) || limit < 1) return [];
@@ -171,7 +172,7 @@ export function matchFleetImageDescriptions(
   });
 
   return ranked
-    .filter((hit) => hit.score > 0)
+    .filter((hit) => hit.score > 0 && (!requireAllTerms || hit.matchedTerms.length === positive.length))
     .sort((a, b) => b.score - a.score
       || (b.record.confidence ?? -1) - (a.record.confidence ?? -1)
       || a.record.imageId - b.record.imageId)
@@ -199,12 +200,19 @@ export function fleetImageDisplayUrl(accountId: number, rawUrl: string): string 
   return "";
 }
 
-/** Identify short follow-ups that are asking to choose a saved photo/vehicle. */
+/** Identify explicit photo/vehicle lookups even when there are zero text hits. */
+export function isFleetPhotoLookupIntent(question: string): boolean {
+  const text = fold(question);
+  if (/\b(?:balance|cash|coin|slot|account note|garage summary|how many cars|car count)\b/.test(text)) return false;
+  return /\b(?:car|vehicle|photo|picture|image|truck|van|sedan|bike|one with|one that|one in|which one|the one|find|show|looking for|match|matching)\b/.test(text);
+}
+
+/** Identify a likely description lookup from the question plus any partial text hit. */
 export function isFleetPhotoLookup(question: string, hits: FleetImageSearchHit[]): boolean {
   if (!hits.length) return false;
   const text = fold(question);
-  if (/\b(?:balance|cash|coin|slot|account note|garage summary|how many cars)\b/.test(text)) return false;
-  return /\b(?:car|vehicle|photo|picture|image|truck|van|sedan|bike|one with|one that|one in|which one|the one|find|show|looking for|match|matching)\b/.test(text)
+  if (/\b(?:balance|cash|coin|slot|account note|garage summary|how many cars|car count)\b/.test(text)) return false;
+  return isFleetPhotoLookupIntent(question)
     || queryTerms(question).positive.some((term) => term.length >= 4 && hits[0]!.matchedTerms.includes(term));
 }
 

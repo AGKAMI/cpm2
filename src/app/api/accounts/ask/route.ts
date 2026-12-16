@@ -7,6 +7,7 @@ import {
   askFleetLedgerQuestion,
   fleetLedgerAccountContext,
   fleetVehicleSearchContext,
+  importLegacyFleetImageAnalyses,
 } from "@/lib/fleet-image-analysis";
 import { rateLimited } from "@/lib/auth";
 
@@ -22,6 +23,7 @@ export async function GET(request: Request) {
     const identity = await resolveFleetUser(request);
     if (!identity) return fail({ status: 401, body: { error: { code: "UNAUTHORIZED", message: "Sign in to search your fleet." } } });
     const db = await getTursoDb();
+    await importLegacyFleetImageAnalyses(identity.userId);
     const result = await db.execute({
       sql: `SELECT
               SUM(CASE WHEN t.status = 'analyzed' THEN 1 ELSE 0 END) AS analyzed,

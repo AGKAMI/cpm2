@@ -111,7 +111,7 @@ export function FleetVehicleFinder() {
                   <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-blueprint">Fleet Ledger AI</p>
                   <h2 id="vehicle-finder-title" className="truncate text-base font-semibold text-foreground sm:text-lg">Your fleet assistant</h2>
                   <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
-                    {status ? `${status.analyzed} photos analysed${status.pending ? ` · ${status.pending} processing` : ""}` : "Connecting to your ledger…"}
+                    {status ? `${status.analyzed.toLocaleString()} indexed${status.pending ? ` · ${status.pending.toLocaleString()} unindexed` : ""}${status.failed ? ` · ${status.failed.toLocaleString()} failed` : ""}` : "Loading fleet…"}
                     {status && !status.geminiConfigured ? " · AI not configured" : ""}
                   </p>
                 </div>
@@ -136,7 +136,7 @@ export function FleetVehicleFinder() {
                 </div>
               )}
               {messages.map((message, index) => message.role === "user" ? (
-                <div key={`${index}-user`} className="ml-auto max-w-[88%] rounded-[20px] rounded-br-md bg-ink px-4 py-3 text-sm leading-6 text-background shadow-sm sm:max-w-[78%]">
+                <div key={`${index}-user`} className="ml-auto max-w-[88%] rounded-[20px] rounded-br-md bg-primary px-4 py-3 text-sm leading-6 text-primary-foreground shadow-sm sm:max-w-[78%]">
                   <p className="whitespace-pre-wrap">{message.text}</p>
                 </div>
               ) : (

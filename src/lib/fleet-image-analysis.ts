@@ -88,6 +88,44 @@ export async function queueFleetImageAnalysis(
   }
 }
 
+/** Import completed descriptions written by the previous plural-table analyzer. */
+export async function importLegacyFleetImageAnalyses(userId: number): Promise<void> {
+  if (!Number.isInteger(userId) || userId <= 0) return;
+  const db = await getTursoDb();
+  const legacyTable = await db.execute({
+    sql: `SELECT 1 AS present FROM sqlite_master WHERE type = 'table' AND name = 'fleet_image_analyses' LIMIT 1`,
+    args: [],
+  });
+  if (!legacyTable.rows.length) return;
+
+  // Older Hermes/analyzer runs wrote verified descriptions to
+  // fleet_image_analyses (plural). The current chat reads fleet_image_analysis
+  // (singular), so copy completed rows across instead of asking Gemini to
+  // analyse those same images again. Scope both sides to the signed-in owner.
+  await db.execute({
+    sql: `INSERT INTO fleet_image_analysis
+            (image_id, account_id, status, vehicle_name, description, design_notes, confidence, analyzed_at, error)
+          SELECT i.id, i.account_id, 'analyzed', legacy.vehicle_name, legacy.description, '', NULL, legacy.analyzed_at, ''
+            FROM fleet_image_analyses legacy
+            JOIN fleet_account_images i ON i.id = legacy.image_id
+            JOIN accounts a ON a.id = i.account_id
+           WHERE a.user_id = ?
+             AND legacy.user_id = ?
+             AND legacy.status IN ('done', 'analyzed')
+          ON CONFLICT(image_id) DO UPDATE SET
+            account_id = excluded.account_id,
+            status = 'analyzed',
+            vehicle_name = excluded.vehicle_name,
+            description = excluded.description,
+            design_notes = '',
+            confidence = NULL,
+            analyzed_at = excluded.analyzed_at,
+            error = ''
+          WHERE fleet_image_analysis.status IN ('pending', 'processing', 'failed')`,
+    args: [userId, userId],
+  });
+}
+
 /**
  * Analyze a bounded batch. Also discovers legacy images with no analysis row,
  * so the same cron pass gradually backfills existing account galleries.
@@ -190,6 +228,7 @@ export type FleetVehicleMatch = {
 
 /** Restrict vehicle search context to the authenticated owner's accounts. */
 export async function fleetVehicleSearchContext(userId: number): Promise<FleetVehicleMatch[]> {
+  await importLegacyFleetImageAnalyses(userId);
   const db = await getTursoDb();
   const result = await db.execute({
     sql: `SELECT i.id AS image_id, i.account_id, i.image_url, a.email, a.game,
@@ -293,7 +332,7 @@ export async function askFleetLedgerQuestion(
     confidence: match.confidence,
   }));
   const raw = await geminiJson(
-    `You are the private Gemini assistant for this user's Fleet Ledger. Answer questions about their accounts, recorded balances/vehicle counts/notes, and the vehicles/designs visible in their analysed account photos. Use ONLY the supplied account and image records as factual sources. Conversation history may resolve follow-ups but is not a source of new facts. Never invent an account, vehicle, balance, or modification. Never reveal or ask for passwords, credentials, tokens, or secrets; none are supplied. For visual questions, explain which visible details support a match, flag uncertain model/trim guesses, and give the account email and account number when known. For ledger questions, state which field your answer uses. If the data does not answer the question, say what is missing. Keep answers useful and concise. Return JSON only: {"answer":"...","accountIds":[numeric account IDs you are confident match, otherwise []],"imageIds":[numeric image IDs that support those account matches, if any]}. Include every matching account ID explicitly; never invent IDs.\n\nRecent conversation:\n${JSON.stringify(history)}\n\nUser question: ${question}\n\nOwner's account records:\n${JSON.stringify(safeAccounts)}\n\nRelevant analysed gallery images:\n${JSON.stringify(imageContext)}`,
+    `You are the private Gemini assistant for this user's Fleet Ledger. Answer questions about their accounts, recorded balances/vehicle counts/notes, and the vehicles/designs visible in their analysed account photos. Use ONLY the supplied account and image records as factual sources. Conversation history may resolve follow-ups but is not a source of new facts. Never invent an account, vehicle, balance, or modification. Never reveal or ask for passwords, credentials, tokens, or secrets; none are supplied. For visual questions, explain which visible details support a match, flag uncertain model/trim guesses, and give the account email and account number when known. For ledger questions, state which field your answer uses. If the data does not answer the question, say what is missing. For vehicle/account lookups, name an account only when relevant analysed-image evidence supports it. If there are no analysed images, say the photos are still being indexed and you cannot confirm a match yet; do not claim the vehicle is absent from the ledger. Keep answers useful and concise. Return JSON only: {"answer":"...","accountIds":[numeric account IDs you are confident match, otherwise []],"imageIds":[numeric image IDs that support those account matches, if any]}. Include every matching account ID explicitly; never invent IDs.\n\nRecent conversation:\n${JSON.stringify(history)}\n\nUser question: ${question}\n\nOwner's account records:\n${JSON.stringify(safeAccounts)}\n\nRelevant analysed gallery images:\n${JSON.stringify(imageContext)}`,
   );
   const parsed = JSON.parse(raw) as { answer?: unknown; imageIds?: unknown; accountIds?: unknown };
   const allowedImages = new Set(selectedImages.map((match) => match.imageId));

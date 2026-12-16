@@ -194,15 +194,22 @@ export const api = {
     }>("/api/fleet/analyze", { method: "POST", body: JSON.stringify(payload ?? {}) }),
 
   /** Fleet Ledger: ask "which account has <vehicle>?" from the vehicle log. */
-  fleetAsk: (question: string) =>
-    request<{
-      answer: string;
-      accountId: number | null;
-      vehicleName: string;
-      evidenceImageId: number | null;
-      matchedCount: number;
-    }>("/api/fleet/ask", {
-      method: "POST",
-      body: JSON.stringify({ question }),
-    }),
+    fleetAsk: (question: string) =>
+      request<{
+        answer: string;
+        vehicleName: string;
+        matches: Array<{
+          accountId: number;
+          email: string;
+          notes: string;
+          game: string;
+          vehicleName: string;
+          description: string;
+        }>;
+        evidenceImageId: number | null;
+        matchedCount: number;
+      }>("/api/fleet/ask", {
+        method: "POST",
+        body: JSON.stringify({ question }),
+      }),
 };

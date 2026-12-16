@@ -1477,6 +1477,42 @@ html {
     opacity: 1;
   }
 }
+/* Fleet chat: message entry + typing dots */
+@keyframes chat-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.chat-msg {
+  animation: chat-in 180ms var(--ease-smooth-out) both;
+}
+@keyframes chat-dot-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.8);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+.chat-dot {
+  animation: chat-dot-pulse 900ms ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {.chat-msg {
+    animation: none !important;
+  }
+  .chat-dot {
+    animation: none !important;
+    opacity: 1;
+  }
+}
 /* Carousel/slider styles */
 .carousel {
   display: flex;

@@ -402,9 +402,11 @@ export function AppShell({ children }: { children: ReactNode }) {
                   {children}
                 </main>
 
-                {pathname === "/" || pathname.startsWith("/store") || pathname.startsWith("/legal") ? null : (
-                  <FleetChatFab />
-                )}
+                {/* The fleet register renders its own in-page "Ask" button, so the
+                                    global FAB stands down there and avoids doubling up. */}
+                                {pathname === "/" || pathname.startsWith("/store") || pathname.startsWith("/legal") || pathname.startsWith("/fleet") ? null : (
+                                  <FleetChatFab />
+                                )}
 
         <footer className="relative mx-auto max-w-[1440px] px-4 pb-12 pt-4 sm:px-6 sm:pb-16">
           <div className="border-t border-border mb-4" />

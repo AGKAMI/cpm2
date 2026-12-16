@@ -300,100 +300,194 @@ export async function analyzeUserImages(
   return { analyzed, failed, errors };
 }
 
+export type FleetAccountHit = {
+  accountId: number;
+  email: string;
+  notes: string;
+  game: string;
+  vehicleName: string;
+  description: string;
+};
+
 /**
- * Ask "which account has <car>" — every analysis row for the user's fleet is
- * fed to Gemini as the context, with account numbers it can point at.
+ * Ask "which account has <car>?".
+ *
+ * RETRIEVAL IS SQL, NOT THE LLM. Measured failure (2026-12-15): asking Gemini
+ * to pick one row out of ~1,030 logged analyses made it latch onto bombastic
+ * tokens - a "white Chrysler with the demon design" query came back "Dodge
+ * Charger SUPER BEE", because LLMs rank by salience, not by filters. So:
+ *
+ * 1. The question is tokenised and pre-filtered IN SQL against vehicle_name /
+ *    description, then scored in JS (name hit = 3, description hit = 1).
+ * 2. Only the top shortlist is phrased by Gemini into a human sentence.
+ * 3. The account cards are the SQL hits themselves - correct by construction,
+ *    not by Gemini goodwill. If Gemini's sentence disagrees with the cards,
+ *    the cards win.
  */
+
+const STOPWORDS = new Set([
+  "which", "what", "where", "who", "how", "the", "a", "an", "and", "or", "of",
+  "for", "with", "has", "have", "me", "my", "find", "show", "give", "get",
+  "account", "accounts", "car", "cars", "vehicle", "please", "there", "is",
+  "in", "on", "at", "to", "does", "did", "do", "any", "that", "this", "design",
+  "one", "some", "can", "you", "your", "it", "its", "was", "were", "be", "been",
+]);
+
+/** Small alias map so "demon" also reaches "demonic face" rows. */
+const ALIASES: Record<string, string[]> = {
+  demon: ["demonic"],
+  demonic: ["demon"],
+};
+
+function extractKeywords(question: string): string[] {
+  const words = question
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, " ")
+    .split(/\s+/)
+    .filter((w) => w.length >= 3 && !STOPWORDS.has(w));
+  const expanded = new Set(words);
+  for (const w of words) {
+    for (const alt of ALIASES[w] ?? []) expanded.add(alt);
+  }
+  return [...expanded];
+}
+
 export async function askFleetQuestion(
   userId: number,
   question: string,
 ): Promise<{
   answer: string;
-  accountId: number | null;
   vehicleName: string;
-  evidenceImageId: number | null;
+  matches: FleetAccountHit[];
   matchedCount: number;
 }> {
-  const key = process.env.GEMINI_API_KEY?.trim();
-  if (!key) {
-    throw new Error("GEMINI_API_KEY not configured");
-  }
-
   const db = await getFleetDb();
   await ensureTable(db);
+
+  const keywords = extractKeywords(question);
+  if (keywords.length === 0) {
+    return {
+      answer: "Give me a car name, colour, or livery to look for (e.g. white Chrysler demon).",
+      vehicleName: "",
+      matches: [],
+      matchedCount: 0,
+    };
+  }
+
+  // Step 1 - SQL pre-filter: only rows hitting at least one keyword survive.
+  const likeClauses = keywords
+    .map((_, i) => `(an.vehicle_name LIKE ?${i + 1} OR an.description LIKE ?${i + 1})`)
+    .join(" OR ");
   const res = await db.execute({
     sql: `
-      SELECT an.image_id, an.account_id, a.email, an.vehicle_name, an.description
+      SELECT an.image_id, an.account_id, a.email, a.notes, a.game, an.vehicle_name, an.description
       FROM fleet_image_analyses an
       JOIN accounts a ON a.id = an.account_id
-      WHERE an.user_id = ?1 AND an.status = 'done'
-      ORDER BY an.analyzed_at DESC`,
-    args: [userId],
+      WHERE an.user_id = ?0 AND an.status = 'done'
+        AND an.vehicle_name != 'UNKNOWN'
+        AND (${likeClauses})`,
+    args: [
+      { type: "integer", value: userId },
+      ...keywords.map((k) => ({ type: "text", value: `%${k}%` })),
+    ],
   });
 
-  const entries = res.rows.map((r: unknown) => {
+  type Entry = {
+    imageId: number;
+    accountId: number;
+    email: string;
+    notes: string;
+    game: string;
+    vehicleName: string;
+    description: string;
+    score: number;
+  };
+  const entries: Entry[] = res.rows.map((r: unknown) => {
     const row = r as Record<string, unknown>;
+    const name = String(row.vehicle_name ?? "").toLowerCase();
+    const desc = String(row.description ?? "").toLowerCase();
+    let score = 0;
+    for (const kw of keywords) {
+      if (name.includes(kw)) score += 3;
+      if (desc.includes(kw)) score += 1;
+    }
     return {
       imageId: Number(row.image_id),
       accountId: Number(row.account_id),
       email: String(row.email),
-      vehicleName: String(row.vehicle_name),
-      description: String(row.description),
+      notes: String(row.notes ?? ""),
+      game: String(row.game ?? ""),
+      vehicleName: String(row.vehicle_name ?? ""),
+      description: String(row.description ?? ""),
+      score,
     };
   });
 
-  const context =
-    entries.length === 0
-      ? "(no analyzed vehicles yet)"
-      : entries
-          .map((e, i) => {
-            const entry = e as Record<string, unknown>;
-            return `${i + 1}. account ${entry.accountId} (${entry.email}) - ${entry.vehicleName || "UNKNOWN"} - ${entry.description}`;
-          })
-          .join("\n");
-
-  const prompt = `You are KAMI's fleet memory. Below is the logged inventory of analysed garage screenshots (account number, vehicle, description).
-
-INVENTORY:
-${context}
-
-KAMI asks: ${question}
-
-Answer with JSON only:
-{"answer": "<short direct answer naming the account and vehicle>", "account_id": <number or null>, "vehicle_name": "<best matching vehicle name or ''>", "evidence_image_id": <the inventory entry's image id (number) or null>, "confidence": "high|medium|low"}`;
-
-  const response = await fetch(GEMINI_ENDPOINT, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: { responseMimeType: "application/json", temperature: 0 },
-    }),
-    signal: AbortSignal.timeout(60_000),
-  });
-
-  if (!response.ok) {
-    const body = await response.text().catch(() => "");
-    throw new Error(`gemini http ${response.status}: ${body.slice(0, 160)}`);
+  entries.sort((a, b) => b.score - a.score);
+  const top = entries.slice(0, 8);
+  if (top.length === 0 || top[0].score === 0) {
+    return {
+      answer: `Nothing in the fleet ledger matches "${question}". Log the garage screen and it'll be searchable.`,
+      vehicleName: "",
+      matches: [],
+      matchedCount: 0,
+    };
   }
-  const data = (await response.json()) as GeminiResponse;
-  const text = data.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
-  const cleaned = text
-    .trim()
-    .replace(/^```(?:json)?\s*/i, "")
-    .replace(/```$/, "")
-    .trim();
-  let parsed: Record<string, unknown> = {};
-  try {
-    parsed = JSON.parse(cleaned) as Record<string, unknown>;
-  } catch {
-    parsed = { answer: cleaned.slice(0, 300), account_id: null };
+
+  // Step 2 - Gemini phrases the sentence from the SHORTLIST only.
+  const shortlist = top
+    .map((e) => `- account ${e.accountId} (${e.email || "no email"}): ${e.vehicleName} - ${e.description}`)
+    .join("\n");
+  const prompt = `Fleet question: "${question}"
+
+These are the only matching vehicles from KAMI's logged inventory:
+${shortlist}
+
+Write one short, direct sentence naming the vehicle that best answers the question and which account holds it (use the exact account number above). No markdown.`;
+
+  let answerText = `${top[0].vehicleName} is in account ${top[0].accountId}${top[0].email ? ` (${top[0].email})` : ""}.${top.length > 1 ? ` ${top.length} close matches in the ledger.` : ""}`;
+  const key = process.env.GEMINI_API_KEY?.trim();
+  if (key) {
+    try {
+      const response = await fetch(GEMINI_ENDPOINT, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { temperature: 0 },
+        }),
+        signal: AbortSignal.timeout(60_000),
+      });
+      if (response.ok) {
+        const data = (await response.json()) as GeminiResponse;
+        const text = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() ?? "";
+        if (text) answerText = text;
+      }
+    } catch {
+      // Deterministic fallback sentence already set above - never fail on Gemini.
+    }
   }
+
+  // Step 3 - cards are the SQL hits, scored order, capped at 8 distinct accounts.
+  const matches: FleetAccountHit[] = [];
+  const seen = new Set<number>();
+  for (const e of top) {
+    if (seen.has(e.accountId)) continue;
+    seen.add(e.accountId);
+    matches.push({
+      accountId: e.accountId,
+      email: e.email,
+      notes: e.notes,
+      game: e.game,
+      vehicleName: e.vehicleName,
+      description: e.description,
+    });
+  }
+
   return {
-    answer: String(parsed.answer ?? "No answer came back."),
-    accountId: parsed.account_id == null ? null : Number(parsed.account_id),
-    vehicleName: String(parsed.vehicle_name ?? ""),
-    evidenceImageId: parsed.evidence_image_id == null ? null : Number(parsed.evidence_image_id),
-    matchedCount: entries.length,
+    answer: answerText,
+    vehicleName: top[0].vehicleName,
+    matches,
+    matchedCount: top.length,
   };
 }

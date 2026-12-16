@@ -166,7 +166,7 @@ export function FleetVehicleFinder() {
                     <div className="rounded-[20px] rounded-tl-md border border-border bg-panel px-4 py-3 text-sm leading-6 text-foreground">
                       <p className="whitespace-pre-wrap">{message.text}</p>
                     </div>
-                    {message.accounts?.map((account) => (
+                    {message.accounts?.filter((account) => !message.matches?.some((match) => match.accountId === account.accountId)).map((account) => (
                       <Link
                         key={account.accountId}
                         href={`/accounts/${account.accountId}`}

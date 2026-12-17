@@ -143,11 +143,22 @@ export const SECTION_COVERS: Record<GameKey, Record<string, CoverPanel[]>> = {
 };
 
 /**
- * Category art the app and the bot both show. These six CPM 2 categories use the
- * app's own 16:9 files in place of the database artwork. A category not listed
- * here keeps whatever artwork the database holds.
+ * Category art the app and the bot both show. A listed category always uses
+ * its purpose-made 16:9 asset instead of stale or generic database artwork.
+ * Categories not listed here keep whatever artwork the database holds.
  */
 export const CATEGORY_ART: Record<string, string> = {
+  "cpm1:flags": "/covers/categories/cpm1-flags.jpg",
+  "cpm1:flag-cars": "/covers/categories/cpm1-flags.jpg",
+  "cpm1:police": "/covers/categories/cpm1-police-saps.jpg",
+  "cpm1:saps": "/covers/categories/cpm1-police-saps.jpg",
+  "cpm1:police-saps": "/covers/categories/cpm1-police-saps.jpg",
+  "cpm1:saps-police": "/covers/categories/cpm1-police-saps.jpg",
+  "cpm1:security": "/covers/categories/cpm1-security.jpg",
+  "cpm1:durban-metro-police": "/covers/categories/cpm1-police-durban.jpg",
+  "cpm1:durban-metro": "/covers/categories/cpm1-police-durban.jpg",
+  "cpm1:metro-police": "/covers/categories/cpm1-police-durban.jpg",
+  "cpm1:police-durban": "/covers/categories/cpm1-police-durban.jpg",
   "cpm2:coupes": "/covers/categories/cpm2-coupes.jpg",
   "cpm2:sedans": "/covers/categories/cpm2-sedans.jpg",
   "cpm2:suvs": "/covers/categories/cpm2-suvs.jpg",
@@ -159,7 +170,7 @@ export const CATEGORY_ART: Record<string, string> = {
 /**
  * Reduce a slug or name to the key the art table is written in. Slugs are free
  * text typed in the admin, so "Coupes", "coupes", "coupe" or "cpm2-coupes" must
- * all reach the same picture: lowercase, letters and digits only, no "cpm2"
+ * all reach the same picture: lowercase, letters and digits only, no game
  * prefix, and no plural "s".
  */
 function artKey(text: string): string {
@@ -168,7 +179,7 @@ function artKey(text: string): string {
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "")
-    .replace(/^cpm2/, "")
+    .replace(/^cpm[12]/, "")
     .replace(/s$/, "");
   return key;
 }

@@ -210,6 +210,17 @@ describe("category art", () => {
     assert.equal(categoryArt("cpm2", "suv", "SUV"), "/covers/categories/cpm2-suvs.jpg");
   });
 
+  it("uses the purpose-made CPM1 banners in both slug and category-name forms", () => {
+    assert.equal(categoryArt("cpm1", "flags", "Flags"), "/covers/categories/cpm1-flags.jpg");
+    assert.equal(categoryArt("cpm1", "cpm1-flags", ""), "/covers/categories/cpm1-flags.jpg");
+    assert.equal(categoryArt("cpm1", "flag-cars", "Flag Cars"), "/covers/categories/cpm1-flags.jpg");
+    assert.equal(categoryArt("cpm1", "police", "Police"), "/covers/categories/cpm1-police-saps.jpg");
+    assert.equal(categoryArt("cpm1", "police-saps", "SAPS Police"), "/covers/categories/cpm1-police-saps.jpg");
+    assert.equal(categoryArt("cpm1", "saps-police", "SAPS Police"), "/covers/categories/cpm1-police-saps.jpg");
+    assert.equal(categoryArt("cpm1", "durban-metro-police", "Durban Metro Police"), "/covers/categories/cpm1-police-durban.jpg");
+    assert.equal(categoryArt("cpm1", "security", "Security"), "/covers/categories/cpm1-security.jpg");
+  });
+
   it("leaves other games and unknown categories to the database artwork", () => {
     assert.equal(categoryArt("cpm1", "coupes", "Coupes"), null);
     assert.equal(categoryArt("cpm2", "flag-cab", "Flag cab"), null);

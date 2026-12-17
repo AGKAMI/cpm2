@@ -238,7 +238,17 @@ export class TursoHttpClient {
     if (typeof v === "string") return { type: "text", value: v };
     if (typeof v === "boolean") return { type: "integer", value: v ? "1" : "0" };
     if (v === null || v === undefined) return { type: "null", value: null };
-    return { type: "text", value: String(v) };
+        // Pre-typed Hrana args ({ type: "text", value: "x" }) pass through with
+        // their type intact. Without this branch every typed arg stringifies to
+        // "[object Object]" and every LIKE '%...%' matches nothing - silently.
+        if (typeof v === "object" && typeof (v as { type?: unknown }).type === "string") {
+          const typed = v as { type: string; value?: unknown };
+          return {
+            type: typed.type,
+            value: typed.value === null || typed.value === undefined ? null : String(typed.value),
+          };
+        }
+        return { type: "text", value: String(v) };
   }
 
   async execute(

@@ -193,8 +193,19 @@ export const api = {
       errors: string[];
     }>("/api/fleet/analyze", { method: "POST", body: JSON.stringify(payload ?? {}) }),
 
-  /** Fleet Ledger: ask "which account has <vehicle>?" from the vehicle log. */
-    fleetAsk: (question: string) =>
+  /** Fleet Ledger: ask "which account has <vehicle>?" from the vehicle log.
+     * Optional category filters (brands / bodyTypes / colours / stances /
+     * hdBadge) pre-filter the SQL before Gemini phrases the shortlist. */
+    fleetAsk: (
+      question: string,
+      filters?: {
+        brands?: string[];
+        bodyTypes?: string[];
+        colours?: string[];
+        hdBadge?: string | null;
+        stances?: string[];
+      },
+    ) =>
       request<{
         answer: string;
         vehicleName: string;
@@ -205,11 +216,57 @@ export const api = {
           game: string;
           vehicleName: string;
           description: string;
+          brand: string;
+          bodyType: string;
+          colour: string;
+          livery: string;
+          hdBadge: string;
+          stance: string;
+          catalogId: number | null;
+          evidenceImageId: number | null;
+          evidenceImageUrl: string | null;
         }>;
         evidenceImageId: number | null;
+        evidenceImageUrl: string | null;
         matchedCount: number;
       }>("/api/fleet/ask", {
         method: "POST",
-        body: JSON.stringify({ question }),
+        body: JSON.stringify({ question, filters }),
       }),
-};
+
+    /** Fleet Ledger: confirm or correct one image's Gemini judgement (inline review). */
+    fleetReview: (
+      imageId: number,
+      patch?: {
+        vehicleName?: string;
+        brand?: string;
+        bodyType?: string;
+        colour?: string;
+        livery?: string;
+        hdBadge?: string;
+        stance?: string;
+        catalogId?: number | null;
+      },
+    ) =>
+      request<{
+        imageId: number;
+        reviewed: boolean;
+        catalogId: number | null;
+        canonicalName: string | null;
+        row: {
+          vehicleName: string;
+          brand: string;
+          bodyType: string;
+          colour: string;
+          livery: string;
+          hdBadge: string;
+          stance: string;
+          catalogId: number | null;
+          reviewed: boolean;
+          reviewedAt: string;
+        };
+      }>("/api/fleet/review", {
+        method: "POST",
+        body: JSON.stringify({ imageId, patch }),
+      }),
+  };

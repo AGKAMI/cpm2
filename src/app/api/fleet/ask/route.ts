@@ -9,7 +9,7 @@
 import { fail, ok, readJson } from "@/lib/route";
 import { resolveFleetUser } from "@/lib/fleet-identity";
 import { rateLimited } from "@/lib/auth";
-import { askFleetQuestion } from "@/lib/fleet-image-analysis";
+import { askFleetQuestion, type FleetFilters } from "@/lib/fleet-image-analysis";
 
 export const dynamic = "force-dynamic";
 
@@ -36,17 +36,27 @@ export async function POST(request: Request) {
       });
     }
 
-    const body = (await readJson(request)) as { question?: string };
-    const question = String(body?.question ?? "").trim();
-    if (question.length < 2) {
-      return fail({
-        status: 400,
-        body: { error: { code: "EMPTY_QUESTION", message: "Describe the vehicle you're looking for." } },
-      });
-    }
+    const body = (await readJson(request)) as {
+          question?: string;
+          filters?: FleetFilters;
+        };
+        const question = String(body?.question ?? "").trim();
+        const filters = body?.filters ?? {};
+        const hasFilters =
+          (filters.brands?.length ?? 0) > 0 ||
+          (filters.bodyTypes?.length ?? 0) > 0 ||
+          (filters.colours?.length ?? 0) > 0 ||
+          (filters.stances?.length ?? 0) > 0 ||
+          Boolean(filters.hdBadge);
+        if (question.length < 2 && !hasFilters) {
+          return fail({
+            status: 400,
+            body: { error: { code: "EMPTY_QUESTION", message: "Describe the vehicle you're looking for." } },
+          });
+        }
 
-    const result = await askFleetQuestion(userId, question);
-    return ok(result);
+        const result = await askFleetQuestion(userId, question, filters);
+        return ok(result);
   } catch (err) {
     return fail(err);
   }

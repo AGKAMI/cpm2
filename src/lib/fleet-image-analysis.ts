@@ -16,6 +16,7 @@
 
 import { getFleetUpload } from "@/lib/fleet-uploads";
 import { getFleetDb } from "@/lib/db-turso";
+import { ensureCatalogSchema, writeStructuredAnalysis, normalizeName, normalizeHdBadge } from "@/lib/fleet-catalog";
 
 const GEMINI_ENDPOINT =
   "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent";
@@ -43,6 +44,7 @@ let tableReady = false;
 async function ensureTable(db: Awaited<ReturnType<typeof getFleetDb>>): Promise<void> {
   if (tableReady) return;
   await db.execute({ sql: CREATE_TABLE, args: [] });
+  await ensureCatalogSchema(db);
   tableReady = true;
 }
 
@@ -98,18 +100,28 @@ export async function listUnanalyzedImages(
 
 const PROMPT = `You label garage screenshots from Car Parking Multiplayer (CPM) accounts.
 For EACH image you receive, answer with one JSON object:
-{"index": <the image's 1-based position>, "vehicle_name": "<exact in-game car name if readable (make + model), otherwise best guess>", "description": "<paint/livery: base color, decal/stripe/livery design name (e.g. demon more power), wheels, stance, body mods, anything visually distinctive, in <= 40 words>"}
+{"index": <the image's 1-based position>, "vehicle_name": "<exact in-game car name if readable (make + model), otherwise best guess>", "brand": "<make only, e.g. CHRYSLER>", "body_type": "<SEDAN|COUPE|CONVERTIBLE|PICKUP|SUV|HATCHBACK|WAGON|VAN|TRUCK|UNKNOWN>", "colour": "<one dominant colour: WHITE|BLACK|GREY|RED|BLUE|GREEN|YELLOW|ORANGE|PURPLE|PINK|BROWN|GOLD|SILVER|MULTI>", "livery": "<named custom design/decal if any, e.g. DEMON, SUBUWU, LIBERTY WALK, else NONE>", "hd_badge": "<HD|STOCK|NONE: HD = a realistic aftermarket badge/emblem render; STOCK = plain CPM badge; NONE = no badge visible>", "stance": "<LOWERED|WIDEBODY|LIFTED|OFFROAD|RACE|DRIFT|SHOW|STOCK|UNKNOWN: the build posture you can SEE>", "description": "<paint/livery: base color, decal/stripe/livery design name (e.g. demon more power), wheels, stance, body mods, anything visually distinctive, in <= 40 words>"}
 Rules:
 - JSON only, no markdown fences.
 - The vehicle is the centred/hero car in the garage shot, not background traffic or UI.
-- If an image shows no readable car, still answer: vehicle_name "UNKNOWN", description "no readable vehicle".`;
+- If an image shows no readable car, still answer: vehicle_name "UNKNOWN", description "no readable vehicle", brand "", body_type "UNKNOWN", colour "UNKNOWN", livery "NONE", hd_badge "NONE", stance "UNKNOWN".`;
 
 type GeminiPart = { text?: string; inline_data?: { mime_type: string; data: string } };
 type GeminiResponse = {
   candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
 };
 
-type ParsedAnalysis = { index: number; vehicleName: string; description: string };
+type ParsedAnalysis = {
+  index: number;
+  vehicleName: string;
+  description: string;
+  brand: string;
+  bodyType: string;
+  colour: string;
+  livery: string;
+  hdBadge: string;
+  stance: string;
+};
 
 /** Content type from the stored upload row, with the filename as backup. */
 function mimeFromName(filename: string): string {
@@ -133,10 +145,16 @@ function parseAnalyses(text: string, count: number): ParsedAnalysis[] {
   } catch {
     return [];
   }
-  const arr: unknown = Array.isArray(parsed)
+  // Accept: a bare array, a {results|analyses} wrapper, or a SINGLE bare
+  // object (single-image batches often answer with just the one object).
+  let arr: unknown = Array.isArray(parsed)
     ? parsed
     : (parsed as Record<string, unknown>)?.results ??
       (parsed as Record<string, unknown>)?.analyses;
+  if (!Array.isArray(arr)) {
+    const o = parsed as Record<string, unknown> | null;
+    if (o && typeof o === "object" && o.index !== undefined) arr = [o];
+  }
   if (!Array.isArray(arr)) return [];
   const out: ParsedAnalysis[] = [];
   for (const item of arr) {
@@ -148,6 +166,12 @@ function parseAnalyses(text: string, count: number): ParsedAnalysis[] {
       index: idx,
       vehicleName: String(o.vehicle_name ?? o.vehicleName ?? "").trim() || "UNKNOWN",
       description: String(o.description ?? "").trim(),
+      brand: String(o.brand ?? "").trim(),
+      bodyType: String(o.body_type ?? o.bodyType ?? "").trim(),
+      colour: String(o.colour ?? "").trim(),
+      livery: String(o.livery ?? "").trim(),
+      hdBadge: String(o.hd_badge ?? o.hdBadge ?? "").trim(),
+      stance: String(o.stance ?? "").trim(),
     });
   }
   return out;
@@ -257,6 +281,16 @@ export async function analyzeImageBatch(
                   analyzed_at = datetime('now')`,
           args: [image.imageId, image.accountId, image.userId, hit.vehicleName, hit.description],
         });
+        // Structured fields + deterministic catalog link (brand/model/body/colour/livery/hd badge)
+        await writeStructuredAnalysis(db, image.imageId, {
+          brand: hit.brand,
+          bodyType: hit.bodyType,
+          colour: hit.colour,
+          livery: hit.livery,
+          hdBadge: hit.hdBadge,
+          stance: hit.stance,
+          vehicleName: hit.vehicleName,
+        }).catch(() => {});
         analyzed++;
       } else {
         await db.execute({
@@ -307,6 +341,27 @@ export type FleetAccountHit = {
   game: string;
   vehicleName: string;
   description: string;
+  // Structured category fields (KAMI's taxonomy) - populate the card chips
+  // and drive the inline review queue.
+  brand: string;
+  bodyType: string;
+  colour: string;
+  livery: string;
+  hdBadge: string;
+  stance: string;
+  catalogId: number | null;
+  // Deterministic evidence for the top hit (the chat shows its thumbnail).
+  evidenceImageId: number | null;
+  evidenceImageUrl: string | null;
+};
+
+/** Category chips KAMI can pre-filter the ledger with (all optional). */
+export type FleetFilters = {
+  brands?: string[];
+  bodyTypes?: string[];
+  colours?: string[];
+  hdBadge?: string | null;
+  stances?: string[];
 };
 
 /**
@@ -340,12 +395,15 @@ const ALIASES: Record<string, string[]> = {
 };
 
 function extractKeywords(question: string): string[] {
-  const words = question
-    .toLowerCase()
+  const lower = question.toLowerCase();
+  const words = lower
     .replace(/[^a-z0-9\s-]/g, " ")
     .split(/\s+/)
     .filter((w) => w.length >= 3 && !STOPWORDS.has(w));
   const expanded = new Set(words);
+  // Edge case: "HD badge" is only 2 characters - the >=3 filter would drop
+  // the single most searchable filter in the ledger. Keep it explicitly.
+  if (/\bhd\b/.test(lower)) expanded.add("hd");
   for (const w of words) {
     for (const alt of ALIASES[w] ?? []) expanded.add(alt);
   }
@@ -355,97 +413,201 @@ function extractKeywords(question: string): string[] {
 export async function askFleetQuestion(
   userId: number,
   question: string,
+  filters: FleetFilters = {},
 ): Promise<{
   answer: string;
   vehicleName: string;
   matches: FleetAccountHit[];
+  evidenceImageId: number | null;
+  evidenceImageUrl: string | null;
   matchedCount: number;
 }> {
   const db = await getFleetDb();
   await ensureTable(db);
 
   const keywords = extractKeywords(question);
-  if (keywords.length === 0) {
+
+  // Category chips can fire without any text (pure browse: "all white 300Cs").
+  const brandList = (filters.brands ?? []).map((b) => normalizeName(b)).filter(Boolean);
+  const bodyList = (filters.bodyTypes ?? []).map((b) => normalizeName(b)).filter(Boolean);
+  const colourList = (filters.colours ?? []).map((c) => normalizeName(c)).filter(Boolean);
+  const stanceList = (filters.stances ?? []).map((s) => normalizeName(s)).filter(Boolean);
+  const badge = filters.hdBadge ? normalizeHdBadge(filters.hdBadge) : "";
+  const hasFilters =
+    brandList.length > 0 || bodyList.length > 0 || colourList.length > 0 ||
+    stanceList.length > 0 || badge !== "";
+
+  if (keywords.length === 0 && !hasFilters) {
     return {
       answer: "Give me a car name, colour, or livery to look for (e.g. white Chrysler demon).",
       vehicleName: "",
       matches: [],
+      evidenceImageId: null,
+      evidenceImageUrl: null,
       matchedCount: 0,
     };
   }
 
-  // Step 1 - SQL pre-filter: only rows hitting at least one keyword survive.
+  // Numbered args are 1-BASED (libsql/SQLite): ?1 = userId, ?2..?N+1 = keywords,
+  // filters continue after. (?0 is invalid SQLite and throws at execute.)
+  let argIndex = 1 + keywords.length;
+  const filterClauses: string[] = [];
+  const filterArgs: Array<{ type: "text"; value: string }> = [];
+  const addIn = (col: string, values: string[]): void => {
+    if (values.length === 0) return;
+    const marks: string[] = [];
+    for (const v of values) {
+      argIndex += 1;
+      marks.push(`?${argIndex}`);
+      filterArgs.push({ type: "text", value: v });
+    }
+    filterClauses.push(`(${col} IN (${marks.join(", ")}))`);
+  };
+  addIn("an.brand", brandList);
+  addIn("an.body_type", bodyList);
+  addIn("an.colour", colourList);
+  addIn("an.stance", stanceList);
+  if (badge) {
+    // Legacy rows carry the prompt's raw vocabulary (HD / STOCK); rows written
+    // after normalization carry yes / no. Accept both, never mix HD and STOCK.
+    const badgeValues = badge === "yes" ? ["yes", "hd"] : ["no", "stock"];
+    const marks: string[] = [];
+    for (const v of badgeValues) {
+      argIndex += 1;
+      marks.push(`?${argIndex}`);
+      filterArgs.push({ type: "text", value: v });
+    }
+    filterClauses.push(`(an.hd_badge IN (${marks.join(", ")}))`);
+  }
+  const filterSql = filterClauses.length > 0 ? `AND ${filterClauses.join(" AND ")}` : "";
+
+  // Step 1 - SQL pre-filter across BOTH free text and the structured catalog
+  // columns (brand / colour / livery / body_type / hd_badge). Only rows hitting
+  // at least one keyword survive; exact structured hits outrank in scoring.
   const likeClauses = keywords
-    .map((_, i) => `(an.vehicle_name LIKE ?${i + 1} OR an.description LIKE ?${i + 1})`)
+    .map((_, i) => `(an.vehicle_name LIKE ?${i + 2} OR an.description LIKE ?${i + 2}
+        OR an.brand LIKE ?${i + 2} OR an.colour LIKE ?${i + 2}
+        OR an.livery LIKE ?${i + 2} OR an.body_type LIKE ?${i + 2}
+        OR an.hd_badge LIKE ?${i + 2} OR an.stance LIKE ?${i + 2})`)
     .join(" OR ");
+  const keywordSql = likeClauses ? `AND (${likeClauses})` : "";
   const res = await db.execute({
     sql: `
-      SELECT an.image_id, an.account_id, a.email, a.notes, a.game, an.vehicle_name, an.description
+      SELECT an.image_id, an.account_id, i.image_url, a.email, a.notes, a.game,
+             an.vehicle_name, an.description, an.brand, an.body_type,
+             an.colour, an.livery, an.hd_badge, an.stance, an.catalog_id
       FROM fleet_image_analyses an
       JOIN accounts a ON a.id = an.account_id
-      WHERE an.user_id = ?0 AND an.status = 'done'
+      JOIN fleet_account_images i ON i.id = an.image_id
+      WHERE an.user_id = ?1 AND an.status = 'done'
         AND an.vehicle_name != 'UNKNOWN'
-        AND (${likeClauses})`,
+        ${keywordSql}
+        ${filterSql}`,
     args: [
       { type: "integer", value: userId },
       ...keywords.map((k) => ({ type: "text", value: `%${k}%` })),
+      ...filterArgs,
     ],
   });
 
   type Entry = {
     imageId: number;
     accountId: number;
+    imageUrl: string;
     email: string;
     notes: string;
     game: string;
     vehicleName: string;
     description: string;
+    brand: string;
+    bodyType: string;
+    colour: string;
+    livery: string;
+    hdBadge: string;
+    stance: string;
+    catalogId: number | null;
     score: number;
   };
   const entries: Entry[] = res.rows.map((r: unknown) => {
     const row = r as Record<string, unknown>;
     const name = String(row.vehicle_name ?? "").toLowerCase();
     const desc = String(row.description ?? "").toLowerCase();
+    const brand = String(row.brand ?? "").toLowerCase();
+    const colour = String(row.colour ?? "").toLowerCase();
+    const livery = String(row.livery ?? "").toLowerCase();
+    const body = String(row.body_type ?? "").toLowerCase();
+    const badge = String(row.hd_badge ?? "").toLowerCase();
+    const stance = String(row.stance ?? "").toLowerCase();
     let score = 0;
     for (const kw of keywords) {
+      if (brand === kw) score += 5;
+      else if (brand.includes(kw)) score += 3;
       if (name.includes(kw)) score += 3;
+      if (colour === kw) score += 2;
+      if (livery === kw) score += 3;
+      else if (livery.includes(kw) && livery !== "none") score += 2;
+      if (body === kw) score += 2;
+      if (badge === kw && kw !== "none") score += 2;
+      if (stance === kw && stance !== "unknown") score += 2;
+      else if (stance.includes(kw) && stance !== "unknown") score += 1;
       if (desc.includes(kw)) score += 1;
     }
     return {
       imageId: Number(row.image_id),
       accountId: Number(row.account_id),
+      imageUrl: String(row.image_url ?? ""),
       email: String(row.email),
       notes: String(row.notes ?? ""),
       game: String(row.game ?? ""),
       vehicleName: String(row.vehicle_name ?? ""),
       description: String(row.description ?? ""),
+      brand: String(row.brand ?? ""),
+      bodyType: String(row.body_type ?? ""),
+      colour: String(row.colour ?? ""),
+      livery: String(row.livery ?? ""),
+      hdBadge: String(row.hd_badge ?? ""),
+      stance: String(row.stance ?? ""),
+      catalogId: row.catalog_id == null ? null : Number(row.catalog_id),
       score,
     };
   });
 
   entries.sort((a, b) => b.score - a.score);
   const top = entries.slice(0, 8);
-  if (top.length === 0 || top[0].score === 0) {
+  // A filters-only browse has no keywords, so EVERY row scores 0 - the
+  // score gate must not read that as "no match" (it discarded the whole
+  // chip-browse path until 2026-12-16). Zero-score rows are still SQL hits.
+  if (top.length === 0 || (top[0].score === 0 && keywords.length > 0)) {
     return {
       answer: `Nothing in the fleet ledger matches "${question}". Log the garage screen and it'll be searchable.`,
       vehicleName: "",
       matches: [],
+      evidenceImageId: null,
+      evidenceImageUrl: null,
       matchedCount: 0,
     };
   }
 
   // Step 2 - Gemini phrases the sentence from the SHORTLIST only.
+  const chipLine = [
+    brandList.length ? `brands ${brandList.join("/")}` : "",
+    bodyList.length ? `body ${bodyList.join("/")}` : "",
+    colourList.length ? `colour ${colourList.join("/")}` : "",
+    stanceList.length ? `stance ${stanceList.join("/")}` : "",
+    badge ? `hd badge ${badge}` : "",
+  ].filter(Boolean).join(", ");
   const shortlist = top
     .map((e) => `- account ${e.accountId} (${e.email || "no email"}): ${e.vehicleName} - ${e.description}`)
     .join("\n");
-  const prompt = `Fleet question: "${question}"
+  const prompt = `Fleet question: "${question || "(no text - category filter only)"}"${chipLine ? `\nActive category filters: ${chipLine}` : ""}
 
 These are the only matching vehicles from KAMI's logged inventory:
 ${shortlist}
 
 Write one short, direct sentence naming the vehicle that best answers the question and which account holds it (use the exact account number above). No markdown.`;
 
-  let answerText = `${top[0].vehicleName} is in account ${top[0].accountId}${top[0].email ? ` (${top[0].email})` : ""}.${top.length > 1 ? ` ${top.length} close matches in the ledger.` : ""}`;
+  const topAccount = top[0].accountId;
+  let answerText = `${top[0].vehicleName} is in account ${topAccount}${top[0].email ? ` (${top[0].email})` : ""}.${top.length > 1 ? ` ${top.length} close matches in the ledger.` : ""}`;
   const key = process.env.GEMINI_API_KEY?.trim();
   if (key) {
     try {
@@ -461,7 +623,15 @@ Write one short, direct sentence naming the vehicle that best answers the questi
       if (response.ok) {
         const data = (await response.json()) as GeminiResponse;
         const text = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() ?? "";
-        if (text) answerText = text;
+        // GATE: the sentence must name the TOP SQL account. Measured failure
+        // (2026-12-16): Gemini rephrased a "white demon Chrysler" query as
+        // "Dodge Challenger in account 32" while the SQL top hit was the
+        // Chrysler in account 73 - the salience bug in a new costume. A
+        // sentence that re-points the account is worse than a boring
+        // sentence, so it gets discarded, not displayed.
+        if (text && new RegExp(`\\baccount\\s+#?${topAccount}\\b`).test(text)) {
+          answerText = text;
+        }
       }
     } catch {
       // Deterministic fallback sentence already set above - never fail on Gemini.
@@ -481,6 +651,15 @@ Write one short, direct sentence naming the vehicle that best answers the questi
       game: e.game,
       vehicleName: e.vehicleName,
       description: e.description,
+      brand: e.brand,
+      bodyType: e.bodyType,
+      colour: e.colour,
+      livery: e.livery,
+      hdBadge: e.hdBadge,
+      stance: e.stance,
+      catalogId: e.catalogId,
+      evidenceImageId: e.imageId,
+      evidenceImageUrl: e.imageUrl || null,
     });
   }
 
@@ -488,6 +667,9 @@ Write one short, direct sentence naming the vehicle that best answers the questi
     answer: answerText,
     vehicleName: top[0].vehicleName,
     matches,
+    // Evidence = top SQL hit's image, deterministic — not Gemini's guess.
+    evidenceImageId: top[0].imageId,
+    evidenceImageUrl: top[0].imageUrl || null,
     matchedCount: top.length,
   };
 }

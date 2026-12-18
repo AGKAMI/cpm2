@@ -144,7 +144,7 @@ describe("Fleet saved-description search · 50 edge cases", () => {
         { accountId: 41, accountLabel: "redcar@example.test", game: "cpm2", cash: 0, coins: 0, cars: 1, baseSlots: 0, extraSlots: 0, notes: "", archived: false },
       ]);
       assert.deepEqual(result.imageIds, [1, 2]);
-      assert.match(result.answer, /no image re-analysis needed/);
+      assert.match(result.answer, /found 2 matching photos/i);
     } finally {
       globalThis.fetch = oldFetch;
     }
@@ -152,6 +152,8 @@ describe("Fleet saved-description search · 50 edge cases", () => {
 
   it("47 does not classify a missing text hit as a photo lookup", () => {
     assert.equal(isFleetPhotoLookup("show me the purple car", [],), false);
+    assert.equal(isFleetPhotoLookupIntent("show me the purple car"), true);
+    assert.equal(isFleetPhotoLookupIntent("Which account has my red leather handbag?"), true);
   });
 
   it("48 routes internal UUID image paths through the durable account image API", () => {
@@ -191,7 +193,7 @@ describe("Fleet saved-description search · 50 edge cases", () => {
         { accountId: 46, accountLabel: "chrysler@example.test", game: "cpm1", cash: 0, coins: 0, cars: 1, baseSlots: 0, extraSlots: 0, notes: "", archived: false },
       ]);
       assert.deepEqual(wrongResult.imageIds, []);
-      assert.match(wrongResult.answer, /partial description matches/i);
+      assert.match(wrongResult.answer, /possible photo matches/i);
 
       const rightResult = await askFleetLedgerQuestion(query, [rightMatch], [
         { accountId: 47, accountLabel: "demonmopar@example.test", game: "cpm1", cash: 0, coins: 0, cars: 1, baseSlots: 0, extraSlots: 0, notes: "", archived: false },
@@ -200,6 +202,30 @@ describe("Fleet saved-description search · 50 edge cases", () => {
     } finally {
       globalThis.fetch = oldFetch;
     }
+  });
+
+
+  it("54 searches non-vehicle items across all accounts and returns inline-image candidates", async () => {
+    const items = [
+      { imageId: 80, accountId: 81, accountLabel: "one@example.test", game: "cpm1", vehicleName: "Brown leather handbag", description: "Small brown leather handbag with a gold clasp and shoulder strap.", designNotes: "Brown leather; gold clasp.", confidence: 0.91, imageUrl: "/api/accounts/81/images/bag1.jpg" },
+      { imageId: 81, accountId: 82, accountLabel: "two@example.test", game: "cpm2", vehicleName: "Tan leather satchel", description: "Tan leather shoulder bag with a brass clasp.", designNotes: "Leather satchel; brass clasp.", confidence: 0.89, imageUrl: "/api/accounts/82/images/bag2.jpg" },
+    ];
+    const hits = matchFleetImageDescriptions("find my leather bag", items);
+    assert.deepEqual(topFleetPhotoMatches(hits, 8, true).map((hit) => hit.record.accountId).sort(), [81, 82]);
+    assert.deepEqual(matchFleetImageDescriptions("Which account has my leather handbag?", items, 8, true).map((hit) => hit.record.imageId).sort(), [80, 81]);
+    const result = await askFleetLedgerQuestion("find my leather bag", items, [
+      { accountId: 81, accountLabel: "one@example.test", game: "cpm1", cash: 0, coins: 0, cars: 0, baseSlots: 0, extraSlots: 0, notes: "", archived: false },
+      { accountId: 82, accountLabel: "two@example.test", game: "cpm2", cash: 0, coins: 0, cars: 0, baseSlots: 0, extraSlots: 0, notes: "", archived: false },
+    ]);
+    assert.deepEqual(result.imageIds.sort((a, b) => a - b), [80, 81]);
+    assert.deepEqual(result.accountIds.sort((a, b) => a - b), [81, 82]);
+  });
+
+  it("55 includes near-best matching photos instead of only exact-score ties", () => {
+    const richer = { ...images[0], imageId: 100, accountId: 47, vehicleName: "Black Dodge Challenger SRT Demon", description: "Black Dodge Challenger SRT Demon with red hood logo, silver wheels, and spoiler.", designNotes: "Demon; black; red hood logo; silver wheels; spoiler." };
+    const lowerRank = { ...images[1], imageId: 101, vehicleName: "Demon", description: "Black Dodge Challenger SRT Demon with a white side stripe." };
+    const hits = matchFleetImageDescriptions("black Demon", [lowerRank, richer]);
+    assert.deepEqual(topFleetPhotoMatches(hits, 8, true).map((hit) => hit.record.imageId), [100, 101]);
   });
 
   it("52 explicit photo searches with zero hits return a grounded no-match, not a Gemini guess", async () => {
@@ -215,7 +241,7 @@ describe("Fleet saved-description search · 50 edge cases", () => {
       ]);
       assert.deepEqual(result.imageIds, []);
       assert.deepEqual(result.accountIds, []);
-      assert.match(result.answer, /couldn't find a saved photo description/i);
+      assert.match(result.answer, /couldn't find an indexed photo/i);
     } finally {
       globalThis.fetch = oldFetch;
     }

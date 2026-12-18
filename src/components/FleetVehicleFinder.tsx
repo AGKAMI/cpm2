@@ -17,10 +17,10 @@ type Match = {
 type AccountMatch = { accountId: number; accountLabel: string; game: string; archived: boolean };
 type Message = { role: "user" | "assistant"; text: string; matches?: Match[]; accounts?: AccountMatch[] };
 
-const starterQuestions = [
-  "Which account has my Chrysler 300C?",
-  "Show my highest cash balance",
-  "Summarise my CPM2 garage",
+const progressMessages = [
+  "Understanding what you’re looking for…",
+  "Searching indexed photos across all your accounts…",
+  "Matching image details and preparing previews…",
 ];
 
 function FleetMatchImage({ match }: { match: Match }) {
@@ -33,10 +33,10 @@ function FleetMatchImage({ match }: { match: Match }) {
     );
   }
   return (
-    <a href={match.imageUrl} target="_blank" rel="noreferrer" aria-label={`Open full-size photo for ${match.vehicleName || "matched vehicle"}`} className="block bg-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blueprint">
+    <a href={match.imageUrl} target="_blank" rel="noreferrer" aria-label={`Open full-size photo for ${match.vehicleName || "matched item"}`} className="block bg-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blueprint">
       <img
         src={match.imageUrl}
-        alt={`${match.vehicleName || "Vehicle"} — Fleet Ledger photo match`}
+        alt={`${match.vehicleName || "Matched item"} — Fleet Ledger photo match`}
         className="aspect-video w-full object-contain"
         onError={() => setFailed(true)}
       />
@@ -49,7 +49,8 @@ export function FleetVehicleFinder() {
   const [question, setQuestion] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
   const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState<{ analyzed: number; pending: number; failed: number; geminiConfigured: boolean } | null>(null);
+  const [progressIndex, setProgressIndex] = useState(0);
+  const [status, setStatus] = useState<{ analyzed: number; pending: number; failed: number; total?: number; geminiConfigured: boolean } | null>(null);
   const [error, setError] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -76,6 +77,12 @@ export function FleetVehicleFinder() {
   }, []);
 
   useEffect(() => {
+    if (!busy) { setProgressIndex(0); return; }
+    const timer = window.setInterval(() => setProgressIndex((step) => Math.min(step + 1, progressMessages.length - 1)), 1800);
+    return () => window.clearInterval(timer);
+  }, [busy]);
+
+  useEffect(() => {
     if (open) scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
   }, [messages, busy, open]);
 
@@ -95,6 +102,7 @@ export function FleetVehicleFinder() {
       });
       const data = await response.json();
       if (!response.ok || data.error) throw new Error(data.error?.message ?? "I couldn't search your fleet right now.");
+      if (data.coverage) setStatus((previous) => ({ ...previous, ...data.coverage } as NonNullable<typeof previous>));
       setMessages((items) => [...items, {
         role: "assistant",
         text: data.answer,
@@ -114,9 +122,9 @@ export function FleetVehicleFinder() {
         type="button"
         onClick={() => setOpen(true)}
         className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] right-4 z-[45] flex items-center gap-2 rounded-full border border-primary bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground shadow-xl transition hover:-translate-y-0.5 hover:brightness-110 sm:right-7"
-        aria-label="Open Gemini Fleet Ledger chat"
+        aria-label="Open fleet photo search"
       >
-        <span aria-hidden="true" className="text-base text-primary-foreground">✦</span> Ask Gemini
+        <span aria-hidden="true" className="text-base text-primary-foreground">⌕</span> Find a photo
       </button>
       {open && (
         <div
@@ -128,11 +136,10 @@ export function FleetVehicleFinder() {
               <div className="flex min-w-0 items-center gap-3">
                 <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-primary text-xl text-primary-foreground shadow-sm" aria-hidden="true">✦</div>
                 <div className="min-w-0">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-blueprint">Fleet Ledger AI</p>
-                  <h2 id="vehicle-finder-title" className="truncate text-base font-semibold text-foreground sm:text-lg">Your fleet assistant</h2>
+                  <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-blueprint">FLEET PHOTO SEARCH</p>
+                  <h2 id="vehicle-finder-title" className="truncate text-base font-semibold text-foreground sm:text-lg">Find anything in your photos</h2>
                   <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
-                    {status ? `${status.analyzed.toLocaleString()} indexed${status.pending ? ` · ${status.pending.toLocaleString()} unindexed` : ""}${status.failed ? ` · ${status.failed.toLocaleString()} failed` : ""}` : "Loading fleet…"}
-                    {status && !status.geminiConfigured ? " · AI not configured" : ""}
+                    {status ? `${status.analyzed.toLocaleString()} indexed · ${status.total?.toLocaleString() ?? status.analyzed.toLocaleString()} photos across your accounts` : "Preparing photo search…"}
                   </p>
                 </div>
               </div>
@@ -143,16 +150,11 @@ export function FleetVehicleFinder() {
               {messages.length === 0 && (
                 <div className="mx-auto max-w-lg py-4 sm:py-8">
                   <div className="mx-auto grid h-14 w-14 place-items-center rounded-[20px] bg-blueprint/10 text-2xl text-blueprint" aria-hidden="true">✦</div>
-                  <h3 className="mt-4 text-center text-xl font-semibold tracking-tight text-foreground">What can I help you find?</h3>
-                  <p className="mx-auto mt-2 max-w-md text-center text-sm leading-6 text-muted-foreground">Ask about your accounts, balances, garage, or a vehicle in your photos. Answers are based on your Fleet Ledger records.</p>
-                  <div className="mt-6 grid gap-2 sm:grid-cols-3">
-                    {starterQuestions.map((prompt) => (
-                      <button key={prompt} type="button" onClick={() => setQuestion(prompt)} className="rounded-2xl border border-border bg-panel px-3 py-3 text-left text-xs font-medium leading-5 text-foreground transition hover:border-blueprint hover:bg-blueprint/5">{prompt}</button>
-                    ))}
-                  </div>
-                  {status?.pending ? <p className="mt-5 text-center text-xs text-muted-foreground">New and existing account photos are analysed automatically. {status.pending} still in the queue.</p> : null}
-                  {status && !status.geminiConfigured ? <p className="mt-3 text-center text-xs text-muted-foreground">AI chat is currently unavailable because this deployment needs its Gemini configuration.</p> : null}
-                  {status?.failed ? <p className="mt-2 text-center text-xs text-muted-foreground">{status.failed} photo{status.failed === 1 ? " needs" : "s need"} analysis retry.</p> : null}
+                  <h3 className="mt-4 text-center text-xl font-semibold tracking-tight text-foreground">Find a photo in your accounts</h3>
+                  <p className="mx-auto mt-2 max-w-sm text-center text-sm leading-6 text-muted-foreground">Describe anything you remember—an item, colour, detail, or vehicle. I’ll search across your accounts and show the photos here.</p>
+                  {status?.pending ? <p className="mt-4 text-center text-xs text-muted-foreground">{status.pending.toLocaleString()} {status.pending === 1 ? "photo is" : "photos are"} still being indexed; new uploads become searchable automatically.</p> : null}
+                  {status && !status.geminiConfigured ? <p className="mt-3 text-center text-xs text-muted-foreground">Photo analysis is temporarily unavailable, but already indexed photos can still be searched.</p> : null}
+                  {status?.failed ? <p className="mt-2 text-center text-xs text-muted-foreground">{status.failed.toLocaleString()} {status.failed === 1 ? "photo needs" : "photos need"} analysis retry.</p> : null}
                 </div>
               )}
               {messages.map((message, index) => message.role === "user" ? (
@@ -189,8 +191,8 @@ export function FleetVehicleFinder() {
                       <article key={match.imageId} className="overflow-hidden rounded-2xl border border-border bg-background">
                         <div className="flex items-center justify-between gap-3 px-3.5 py-3">
                           <div className="min-w-0">
-                            <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-blueprint">Photo match</p>
-                            <h3 className="mt-0.5 truncate text-sm font-semibold text-foreground">{match.vehicleName || "Analysed vehicle"}</h3>
+                            <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-blueprint">Photo found</p>
+                            <h3 className="mt-0.5 truncate text-sm font-semibold text-foreground">{match.vehicleName || "Matched item"}</h3>
                           </div>
                           {match.confidence !== null ? <span className="shrink-0 rounded-full bg-panel px-2.5 py-1 text-[10px] font-medium text-muted-foreground">{Math.round(match.confidence * 100)}% confidence</span> : null}
                         </div>
@@ -207,13 +209,13 @@ export function FleetVehicleFinder() {
                   </div>
                 </div>
               ))}
-              {busy && <div className="flex items-center gap-2.5 text-sm text-muted-foreground"><span className="grid h-8 w-8 place-items-center rounded-xl bg-blueprint/10 text-blueprint" aria-hidden="true">✦</span><span>Searching saved descriptions and ledger records…</span></div>}
+              {busy && <div className="flex items-center gap-2.5 text-sm text-muted-foreground" role="status" aria-live="polite"><span className="grid h-8 w-8 place-items-center rounded-xl bg-blueprint/10 text-blueprint" aria-hidden="true">✦</span><span>{progressMessages[progressIndex]}{status?.pending ? ` ${status.pending.toLocaleString()} photos are still being indexed.` : ""}</span></div>}
               {error && <p role="alert" className="ml-10 rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">{error}</p>}
             </div>
 
             <form onSubmit={submit} className="shrink-0 border-t border-border bg-panel/90 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:px-5 sm:py-4">
               <div className="flex items-end gap-2 rounded-[20px] border border-border bg-background p-1.5 shadow-sm focus-within:border-blueprint">
-                <input value={question} onChange={(event) => setQuestion(event.target.value)} maxLength={500} placeholder="Ask anything about your fleet…" className="min-h-11 min-w-0 flex-1 bg-transparent px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground" aria-label="Ask Gemini about your Fleet Ledger" />
+                <input value={question} onChange={(event) => setQuestion(event.target.value)} maxLength={500} placeholder="Describe the item or photo you’re looking for…" className="min-h-11 min-w-0 flex-1 bg-transparent px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground" aria-label="Describe a photo or item to find" />
                 <button type="submit" disabled={busy || question.trim().length < 3} className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-primary text-lg font-semibold text-primary-foreground transition hover:bg-ink disabled:cursor-not-allowed disabled:opacity-40" aria-label="Send question">↑</button>
               </div>
               <p className="mt-2 text-center text-[10px] text-muted-foreground">AI answers can be imperfect. Confirm important account details in your ledger.</p>

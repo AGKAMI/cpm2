@@ -16,7 +16,7 @@ export type FleetImageSearchHit = {
 };
 
 const STOP_WORDS = new Set([
-  "a", "about", "an", "am", "and", "are", "at", "car", "cars", "can", "do", "does", "find", "for", "give", "has", "have", "i", "im", "image", "images", "in", "is", "it", "look", "looking", "me", "my", "of", "on", "one", "photo", "photos", "picture", "pictures", "please", "search", "searching", "show", "that", "the", "there", "this", "to", "trying", "vehicle", "vehicles", "want", "was", "what", "which", "who", "with", "you", "your",
+  "a", "about", "all", "an", "am", "and", "any", "are", "at", "account", "accounts", "car", "cars", "can", "did", "do", "does", "find", "for", "give", "got", "has", "have", "i", "if", "im", "image", "images", "in", "is", "it", "know", "look", "looking", "me", "my", "of", "on", "one", "photo", "photos", "picture", "pictures", "please", "search", "searching", "see", "show", "tell", "that", "the", "there", "this", "to", "trying", "upload", "uploaded", "vehicle", "vehicles", "want", "was", "what", "whats", "where", "which", "who", "with", "you", "your",
 ]);
 
 // Expand everyday wording into terms commonly used in saved photo descriptions.
@@ -52,6 +52,12 @@ const SEARCH_ALIASES: Record<string, string[]> = {
   chrysler: ["300c"],
   bmw: ["beemer"],
   beemer: ["bmw"],
+  bag: ["handbag", "purse", "satchel", "backpack"],
+  handbag: ["bag", "purse", "satchel"],
+  purse: ["bag", "handbag", "satchel"],
+  satchel: ["bag", "handbag", "purse"],
+  backpack: ["bag", "rucksack"],
+  rucksack: ["backpack", "bag"],
   volkswagen: ["vw"],
   vw: ["volkswagen"],
 };
@@ -204,7 +210,8 @@ export function fleetImageDisplayUrl(accountId: number, rawUrl: string): string 
 export function isFleetPhotoLookupIntent(question: string): boolean {
   const text = fold(question);
   if (/\b(?:balance|cash|coin|slot|account note|garage summary|how many cars|car count)\b/.test(text)) return false;
-  return /\b(?:car|vehicle|photo|picture|image|truck|van|sedan|bike|one with|one that|one in|which one|the one|find|show|looking for|match|matching)\b/.test(text);
+  return /\b(?:photo|picture|image|one with|one that|one in|which one|the one|find|search|show|looking for|match|matching|where is|where are|do i have|do you have|does my|which account has|any of my)\b/.test(text)
+    || /\b(?:car|vehicle|truck|van|sedan|bike|bag|backpack|purse|handbag|shoe|shoes|jacket|shirt|dress|watch|phone|hat|cap|animal|dog|cat|item|thing)\b/.test(text);
 }
 
 /** Identify a likely description lookup from the question plus any partial text hit. */
@@ -216,9 +223,9 @@ export function isFleetPhotoLookup(question: string, hits: FleetImageSearchHit[]
     || queryTerms(question).positive.some((term) => term.length >= 4 && hits[0]!.matchedTerms.includes(term));
 }
 
-/** Select only the strongest tie group for a deterministic description lookup. */
-export function topFleetPhotoMatches(hits: FleetImageSearchHit[], limit = 5): FleetImageSearchHit[] {
-  if (!hits.length) return [];
-  const topScore = hits[0]!.score;
-  return hits.filter((hit) => hit.score === topScore).slice(0, limit);
+/** Keep a deterministic best-score tie for exploratory matches, or all verified exact matches. */
+export function topFleetPhotoMatches(hits: FleetImageSearchHit[], limit = 8, includeAllRanked = false): FleetImageSearchHit[] {
+  if (!Number.isFinite(limit) || limit < 1 || !hits.length) return [];
+  const ranked = includeAllRanked ? hits : hits.filter((hit) => hit.score === hits[0]!.score);
+  return ranked.slice(0, Math.floor(limit));
 }

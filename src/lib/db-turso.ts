@@ -207,6 +207,7 @@ CREATE TABLE IF NOT EXISTS fleet_image_analysis (
   description  TEXT    NOT NULL DEFAULT '',
   design_notes TEXT    NOT NULL DEFAULT '',
   confidence   REAL,
+  analysis_version INTEGER NOT NULL DEFAULT 0,
   analyzed_at  TEXT,
   error        TEXT    NOT NULL DEFAULT '',
   FOREIGN KEY (image_id) REFERENCES fleet_account_images(id) ON DELETE CASCADE,
@@ -401,6 +402,17 @@ export async function createTursoClient(): Promise<TursoHttpClient> {
     } catch {
       // Probe failure means the table didn't exist yet — SCHEMA above created it
       // with user_id included, so nothing to migrate.
+    }
+
+    // Older gallery analyses were vehicle-only. Add a version marker so the
+    // background worker can refresh them using the broader visual description.
+    try {
+      const analysisColumns = await client.execute({ sql: `PRAGMA table_info(fleet_image_analysis)`, args: [] });
+      if (!analysisColumns.rows.some((row) => row.name === "analysis_version")) {
+        await client.execute({ sql: `ALTER TABLE fleet_image_analysis ADD COLUMN analysis_version INTEGER NOT NULL DEFAULT 0`, args: [] });
+      }
+    } catch {
+      // The idempotent schema above creates this table for new databases.
     }
 
     return client;

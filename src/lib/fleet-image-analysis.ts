@@ -2,6 +2,7 @@ import { getTursoDb } from "./db-turso.ts";
 import { getFleetUpload } from "./fleet-uploads.ts";
 import {
   fleetImageDisplayUrl,
+  fleetImageQueryTermCount,
   isFleetPhotoLookup,
   isFleetPhotoLookupIntent,
   matchFleetImageDescriptions,
@@ -267,28 +268,42 @@ export async function askFleetLedgerQuestion(
   matches: FleetVehicleMatch[],
   accounts: FleetLedgerAccount[],
   history: Array<{ role: "user" | "assistant"; text: string }> = [],
-): Promise<{ answer: string; imageIds: number[]; accountIds: number[] }> {
+): Promise<{ answer: string; imageIds: number[]; accountIds: number[]; partialImageIds?: number[] }> {
   if (!accounts.length) {
     return { answer: "I can't see any Fleet Ledger accounts for this signed-in profile yet. Check that you're in the right account, then try again.", imageIds: [], accountIds: [] };
   }
   const partialDescriptionHits = matchFleetImageDescriptions(question, matches);
   if (isFleetPhotoLookupIntent(question) || isFleetPhotoLookup(question, partialDescriptionHits)) {
     const descriptionHits = matchFleetImageDescriptions(question, matches, 8, true);
-    if (!descriptionHits.length) {
+    if (descriptionHits.length) {
+      const topHits = topFleetPhotoMatches(descriptionHits, 8, true);
+      const matchedImages = topHits.map((hit) => hit.record);
       return {
-        answer: partialDescriptionHits.length
-          ? "I found some possible photo matches, but none include every detail you mentioned. I won't present a partial hit as confirmed—try a different spelling or one distinctive detail."
-          : "I couldn't find an indexed photo matching those details yet. New and existing photos are indexed in the background—try another detail or a shorter description.",
-        imageIds: [],
-        accountIds: [],
+        answer: `I found ${matchedImages.length} matching photo${matchedImages.length === 1 ? "" : "s"} across your accounts. Here${matchedImages.length === 1 ? " it is" : " they are"}:`,
+        imageIds: matchedImages.map((image) => image.imageId),
+        accountIds: [...new Set(matchedImages.map((image) => image.accountId))],
       };
     }
-    const topHits = topFleetPhotoMatches(descriptionHits, 8, true);
-    const matchedImages = topHits.map((hit) => hit.record);
+
+    const termCount = fleetImageQueryTermCount(question);
+    const minimumMatchedTerms = Math.max(1, Math.ceil(termCount * 0.6));
+    const possibleHits = partialDescriptionHits.filter((hit) => hit.matchedTerms.length >= minimumMatchedTerms);
+    if (possibleHits.length) {
+      const topHits = topFleetPhotoMatches(possibleHits, 5, true);
+      const possibleImages = topHits.map((hit) => hit.record);
+      const partialImageIds = possibleImages.map((image) => image.imageId);
+      return {
+        answer: "These are the closest photos I found, but I couldn't confirm every detail. Could one be right?",
+        imageIds: partialImageIds,
+        partialImageIds,
+        accountIds: [...new Set(possibleImages.map((image) => image.accountId))],
+      };
+    }
+
     return {
-      answer: `I found ${matchedImages.length} matching photo${matchedImages.length === 1 ? "" : "s"} across your accounts. Here${matchedImages.length === 1 ? " it is" : " they are"}:`,
-      imageIds: matchedImages.map((image) => image.imageId),
-      accountIds: [...new Set(matchedImages.map((image) => image.accountId))],
+      answer: "I couldn't find an indexed photo matching that description yet. Try one or two distinctive details, or a different spelling.",
+      imageIds: [],
+      accountIds: [],
     };
   }
 

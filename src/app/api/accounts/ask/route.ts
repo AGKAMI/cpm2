@@ -26,8 +26,9 @@ export async function GET(request: Request) {
     await importLegacyFleetImageAnalyses(identity.userId);
     const result = await db.execute({
       sql: `SELECT
-              SUM(CASE WHEN t.status = 'analyzed' AND t.analysis_version = 2 THEN 1 ELSE 0 END) AS analyzed,
-              SUM(CASE WHEN i.id IS NOT NULL AND (t.status IS NULL OR t.status IN ('pending', 'processing') OR (t.status = 'analyzed' AND t.analysis_version < 2)) THEN 1 ELSE 0 END) AS pending,
+              SUM(CASE WHEN t.status = 'analyzed' THEN 1 ELSE 0 END) AS analyzed,
+              SUM(CASE WHEN i.id IS NOT NULL AND (t.status IS NULL OR t.status IN ('pending', 'processing')) THEN 1 ELSE 0 END) AS pending,
+              SUM(CASE WHEN t.status = 'analyzed' AND t.analysis_version < 2 THEN 1 ELSE 0 END) AS refreshing,
               SUM(CASE WHEN t.status = 'failed' THEN 1 ELSE 0 END) AS failed,
               COUNT(i.id) AS total
             FROM accounts a
@@ -37,11 +38,11 @@ export async function GET(request: Request) {
       args: [identity.userId],
     });
     const row = result.rows[0] ?? {};
-    const status = { analyzed: Number(row.analyzed ?? 0), pending: Number(row.pending ?? 0), failed: Number(row.failed ?? 0), total: Number(row.total ?? 0) };
+    const status = { analyzed: Number(row.analyzed ?? 0), pending: Number(row.pending ?? 0), refreshing: Number(row.refreshing ?? 0), failed: Number(row.failed ?? 0), total: Number(row.total ?? 0) };
     // Opening the finder starts (or advances) the legacy-gallery backfill after
     // the status response. Claims in the worker prevent overlapping requests
     // from analysing the same photo twice.
-    if (status.pending > 0 && process.env.GEMINI_API_KEY?.trim()) {
+    if (status.pending + status.refreshing > 0 && process.env.GEMINI_API_KEY?.trim()) {
       after(async () => {
         try {
           await analyzeFleetImageBatch(2);
@@ -84,7 +85,11 @@ export async function POST(request: Request) {
     ]);
     const result = await askFleetLedgerQuestion(question, images, accounts, history);
     const byId = new Map(images.map((match) => [match.imageId, match]));
-    const matches = result.imageIds.map((id) => byId.get(id)).filter((entry) => entry !== undefined);
+    const partialImageIds = new Set(result.partialImageIds ?? []);
+    const matches = result.imageIds.flatMap((id) => {
+      const match = byId.get(id);
+      return match ? [{ ...match, partialMatch: partialImageIds.has(id) }] : [];
+    });
     const accountsById = new Map(accounts.map((account) => [account.accountId, account]));
     const matchedAccounts = result.accountIds
       .map((id) => accountsById.get(id))
@@ -92,8 +97,9 @@ export async function POST(request: Request) {
       .map(({ accountId, accountLabel, game, archived }) => ({ accountId, accountLabel, game, archived }));
     const coverageResult = await db.execute({
       sql: `SELECT COUNT(i.id) AS total,
-              SUM(CASE WHEN t.status = 'analyzed' AND t.analysis_version = 2 THEN 1 ELSE 0 END) AS analyzed,
-              SUM(CASE WHEN i.id IS NOT NULL AND (t.status IS NULL OR t.status IN ('pending', 'processing') OR (t.status = 'analyzed' AND t.analysis_version < 2)) THEN 1 ELSE 0 END) AS pending,
+              SUM(CASE WHEN t.status = 'analyzed' THEN 1 ELSE 0 END) AS analyzed,
+              SUM(CASE WHEN i.id IS NOT NULL AND (t.status IS NULL OR t.status IN ('pending', 'processing')) THEN 1 ELSE 0 END) AS pending,
+              SUM(CASE WHEN t.status = 'analyzed' AND t.analysis_version < 2 THEN 1 ELSE 0 END) AS refreshing,
               SUM(CASE WHEN t.status = 'failed' THEN 1 ELSE 0 END) AS failed
             FROM accounts a
             LEFT JOIN fleet_account_images i ON i.account_id = a.id
@@ -104,7 +110,7 @@ export async function POST(request: Request) {
     const coverage = coverageResult.rows[0] ?? {};
     return ok({ answer: result.answer, matches, accounts: matchedAccounts, coverage: {
       analyzed: Number(coverage.analyzed ?? 0), pending: Number(coverage.pending ?? 0),
-      failed: Number(coverage.failed ?? 0), total: Number(coverage.total ?? 0),
+      refreshing: Number(coverage.refreshing ?? 0), failed: Number(coverage.failed ?? 0), total: Number(coverage.total ?? 0),
     } });
   } catch (error) {
     return fail(error);

@@ -13,6 +13,7 @@ type Match = {
   designNotes: string;
   confidence: number | null;
   imageUrl: string;
+  partialMatch?: boolean;
 };
 type AccountMatch = { accountId: number; accountLabel: string; game: string; archived: boolean };
 type Message = { role: "user" | "assistant"; text: string; matches?: Match[]; accounts?: AccountMatch[] };
@@ -50,7 +51,7 @@ export function FleetVehicleFinder() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [busy, setBusy] = useState(false);
   const [progressIndex, setProgressIndex] = useState(0);
-  const [status, setStatus] = useState<{ analyzed: number; pending: number; failed: number; total?: number; geminiConfigured: boolean } | null>(null);
+  const [status, setStatus] = useState<{ analyzed: number; pending: number; refreshing?: number; failed: number; total?: number; geminiConfigured: boolean } | null>(null);
   const [error, setError] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -64,7 +65,7 @@ export function FleetVehicleFinder() {
         if (!alive || data.error) return;
         setStatus(data);
         // Advance the existing-photo backfill while the Fleet Ledger is open.
-        if (data.pending > 0 && data.geminiConfigured) timer = window.setTimeout(refresh, 25_000);
+        if (data.pending + (data.refreshing ?? 0) > 0 && data.geminiConfigured) timer = window.setTimeout(refresh, 25_000);
       } catch {
         if (alive) timer = window.setTimeout(refresh, 30_000);
       }
@@ -139,7 +140,7 @@ export function FleetVehicleFinder() {
                   <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-blueprint">FLEET PHOTO SEARCH</p>
                   <h2 id="vehicle-finder-title" className="truncate text-base font-semibold text-foreground sm:text-lg">Find anything in your photos</h2>
                   <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
-                    {status ? `${status.analyzed.toLocaleString()} indexed · ${status.total?.toLocaleString() ?? status.analyzed.toLocaleString()} photos across your accounts` : "Preparing photo search…"}
+                    {status ? `${status.analyzed.toLocaleString()} indexed · ${status.total?.toLocaleString() ?? status.analyzed.toLocaleString()} account photos` : "Preparing photo search…"}
                   </p>
                 </div>
               </div>
@@ -152,7 +153,8 @@ export function FleetVehicleFinder() {
                   <div className="mx-auto grid h-14 w-14 place-items-center rounded-[20px] bg-blueprint/10 text-2xl text-blueprint" aria-hidden="true">✦</div>
                   <h3 className="mt-4 text-center text-xl font-semibold tracking-tight text-foreground">Find a photo in your accounts</h3>
                   <p className="mx-auto mt-2 max-w-sm text-center text-sm leading-6 text-muted-foreground">Describe anything you remember—an item, colour, detail, or vehicle. I’ll search across your accounts and show the photos here.</p>
-                  {status?.pending ? <p className="mt-4 text-center text-xs text-muted-foreground">{status.pending.toLocaleString()} {status.pending === 1 ? "photo is" : "photos are"} still being indexed; new uploads become searchable automatically.</p> : null}
+                  {status?.pending ? <p className="mt-4 text-center text-xs text-muted-foreground">{status.pending.toLocaleString()} new {status.pending === 1 ? "photo is" : "photos are"} still being indexed; uploads become searchable automatically.</p> : null}
+                  {(status?.refreshing ?? 0) > 0 ? <p className="mt-2 text-center text-xs text-muted-foreground">Refreshing descriptions for {status?.refreshing?.toLocaleString()} existing photos in the background; their current descriptions remain searchable.</p> : null}
                   {status && !status.geminiConfigured ? <p className="mt-3 text-center text-xs text-muted-foreground">Photo analysis is temporarily unavailable, but already indexed photos can still be searched.</p> : null}
                   {status?.failed ? <p className="mt-2 text-center text-xs text-muted-foreground">{status.failed.toLocaleString()} {status.failed === 1 ? "photo needs" : "photos need"} analysis retry.</p> : null}
                 </div>
@@ -191,7 +193,7 @@ export function FleetVehicleFinder() {
                       <article key={match.imageId} className="overflow-hidden rounded-2xl border border-border bg-background">
                         <div className="flex items-center justify-between gap-3 px-3.5 py-3">
                           <div className="min-w-0">
-                            <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-blueprint">Photo found</p>
+                            <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-blueprint">{match.partialMatch ? "Possible photo match" : "Photo found"}</p>
                             <h3 className="mt-0.5 truncate text-sm font-semibold text-foreground">{match.vehicleName || "Matched item"}</h3>
                           </div>
                           {match.confidence !== null ? <span className="shrink-0 rounded-full bg-panel px-2.5 py-1 text-[10px] font-medium text-muted-foreground">{Math.round(match.confidence * 100)}% confidence</span> : null}
@@ -209,7 +211,7 @@ export function FleetVehicleFinder() {
                   </div>
                 </div>
               ))}
-              {busy && <div className="flex items-center gap-2.5 text-sm text-muted-foreground" role="status" aria-live="polite"><span className="grid h-8 w-8 place-items-center rounded-xl bg-blueprint/10 text-blueprint" aria-hidden="true">✦</span><span>{progressMessages[progressIndex]}{status?.pending ? ` ${status.pending.toLocaleString()} photos are still being indexed.` : ""}</span></div>}
+              {busy && <div className="flex items-center gap-2.5 text-sm text-muted-foreground" role="status" aria-live="polite"><span className="grid h-8 w-8 place-items-center rounded-xl bg-blueprint/10 text-blueprint" aria-hidden="true">✦</span><span>{progressMessages[progressIndex]}{status?.pending ? ` ${status.pending.toLocaleString()} new photos are being indexed.` : ""}{status?.refreshing ? ` Updating ${status.refreshing.toLocaleString()} existing descriptions in the background.` : ""}</span></div>}
               {error && <p role="alert" className="ml-10 rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive">{error}</p>}
             </div>
 

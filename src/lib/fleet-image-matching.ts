@@ -16,7 +16,7 @@ export type FleetImageSearchHit = {
 };
 
 const STOP_WORDS = new Set([
-  "a", "about", "all", "an", "am", "and", "any", "are", "at", "account", "accounts", "car", "cars", "can", "did", "do", "does", "find", "for", "give", "got", "has", "have", "i", "if", "im", "image", "images", "in", "is", "it", "know", "look", "looking", "me", "my", "of", "on", "one", "photo", "photos", "picture", "pictures", "please", "search", "searching", "see", "show", "tell", "that", "the", "there", "this", "to", "trying", "upload", "uploaded", "vehicle", "vehicles", "want", "was", "what", "whats", "where", "which", "who", "with", "you", "your",
+  "a", "about", "all", "an", "am", "and", "any", "are", "at", "account", "accounts", "car", "cars", "can", "design", "designs", "did", "do", "does", "find", "for", "give", "got", "has", "have", "i", "if", "im", "image", "images", "in", "is", "it", "know", "look", "looking", "me", "my", "of", "on", "one", "photo", "photos", "picture", "pictures", "please", "search", "searching", "see", "show", "style", "styles", "tell", "that", "the", "there", "this", "to", "trying", "upload", "uploaded", "vehicle", "vehicles", "want", "was", "what", "whats", "where", "which", "who", "with", "you", "your",
 ]);
 
 // Expand everyday wording into terms commonly used in saved photo descriptions.
@@ -110,6 +110,10 @@ function queryTerms(question: string): { positive: string[]; negative: string[] 
     negateNext = false;
   }
   return { positive, negative };
+}
+
+export function fleetImageQueryTermCount(question: string): number {
+  return queryTerms(question).positive.length;
 }
 
 function editDistanceAtMostOne(a: string, b: string): boolean {
@@ -211,7 +215,8 @@ export function isFleetPhotoLookupIntent(question: string): boolean {
   const text = fold(question);
   if (/\b(?:balance|cash|coin|slot|account note|garage summary|how many cars|car count)\b/.test(text)) return false;
   return /\b(?:photo|picture|image|one with|one that|one in|which one|the one|find|search|show|looking for|match|matching|where is|where are|do i have|do you have|does my|which account has|any of my)\b/.test(text)
-    || /\b(?:car|vehicle|truck|van|sedan|bike|bag|backpack|purse|handbag|shoe|shoes|jacket|shirt|dress|watch|phone|hat|cap|animal|dog|cat|item|thing)\b/.test(text);
+    || /\b(?:car|vehicle|truck|van|sedan|bike|bag|backpack|purse|handbag|shoe|shoes|jacket|shirt|dress|watch|phone|hat|cap|animal|dog|cat|item|thing)\b/.test(text)
+    || /\b(?:[a-z]{2,}\s?\d{1,4}[a-z]?|\d{2,4}[a-z]{1,3})\b/i.test(text);
 }
 
 /** Identify a likely description lookup from the question plus any partial text hit. */

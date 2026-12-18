@@ -193,7 +193,7 @@ describe("Fleet saved-description search · 50 edge cases", () => {
         { accountId: 46, accountLabel: "chrysler@example.test", game: "cpm1", cash: 0, coins: 0, cars: 1, baseSlots: 0, extraSlots: 0, notes: "", archived: false },
       ]);
       assert.deepEqual(wrongResult.imageIds, []);
-      assert.match(wrongResult.answer, /possible photo matches/i);
+      assert.match(wrongResult.answer, /couldn't find an indexed photo/i);
 
       const rightResult = await askFleetLedgerQuestion(query, [rightMatch], [
         { accountId: 47, accountLabel: "demonmopar@example.test", game: "cpm1", cash: 0, coins: 0, cars: 1, baseSlots: 0, extraSlots: 0, notes: "", archived: false },
@@ -204,6 +204,37 @@ describe("Fleet saved-description search · 50 edge cases", () => {
     }
   });
 
+
+  it("52 treats generic word 'design' as filler so Chrysler 300C Demon searches can match", async () => {
+    const item = {
+      imageId: 88, accountId: 49, accountLabel: "garage@example.test", game: "cpm1",
+      vehicleName: "Chrysler 300C with Demon Mopar decal",
+      description: "Black Chrysler 300C sedan with a red Demon Mopar decal on the doors.",
+      designNotes: "Black body; red Demon Mopar graphic.", confidence: 0.9, imageUrl: "/api/accounts/49/images/300c.jpg",
+    };
+    const query = "The Chrysler 300C with a demon design";
+    const result = await askFleetLedgerQuestion(query, [item], [
+      { accountId: 49, accountLabel: "garage@example.test", game: "cpm1", cash: 0, coins: 0, cars: 1, baseSlots: 0, extraSlots: 0, notes: "", archived: false },
+    ]);
+    assert.deepEqual(result.imageIds, [88]);
+    assert.deepEqual(result.partialImageIds, undefined);
+  });
+
+  it("53 returns inline previews for useful near-matches and marks them uncertain", async () => {
+    const item = {
+      imageId: 89, accountId: 50, accountLabel: "mopar@example.test", game: "cpm1",
+      vehicleName: "Chrysler 300C with a red Demon graphic",
+      description: "Black Chrysler 300C sedan with a large red Demon decal on the hood and doors.",
+      designNotes: "Demon graphic; black body; red decal.", confidence: 0.92, imageUrl: "/api/accounts/50/images/300c.jpg",
+    };
+    const result = await askFleetLedgerQuestion("Find the Demon Mopar 300C", [item], [
+      { accountId: 50, accountLabel: "mopar@example.test", game: "cpm1", cash: 0, coins: 0, cars: 1, baseSlots: 0, extraSlots: 0, notes: "", archived: false },
+    ]);
+    assert.deepEqual(result.imageIds, [89]);
+    assert.deepEqual(result.partialImageIds, [89]);
+    assert.deepEqual(result.accountIds, [50]);
+    assert.match(result.answer, /couldn't confirm every detail/i);
+  });
 
   it("54 searches non-vehicle items across all accounts and returns inline-image candidates", async () => {
     const items = [

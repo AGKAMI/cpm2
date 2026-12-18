@@ -17,8 +17,8 @@ type Match = {
   partialMatch?: boolean;
 };
 type AccountMatch = { accountId: number; accountLabel: string; game: string; archived: boolean };
-type Message = { role: "user" | "assistant"; text: string; matches?: Match[]; accounts?: AccountMatch[] };
-type PhotoSearchState = { query: string; excludedImageIds: number[]; shownImageIds: number[] };
+type Message = { role: "user" | "assistant"; text: string; matches?: Match[]; accounts?: AccountMatch[]; searchId?: string; photoQuery?: string; hasMore?: boolean };
+type PhotoSearchState = { query: string; searchId: string; excludedImageIds: number[]; shownImageIds: number[] };
 
 const progressMessages = [
   "Understanding what you’re looking for…",
@@ -96,11 +96,12 @@ export function FleetVehicleFinder() {
     const continuing = Boolean(photoSearch && isFleetPhotoSearchContinuation(text));
     if ((text.length < 3 && !continuing) || busy) return;
     const query = continuing && photoSearch ? photoSearch.query : text;
+    const searchId = continuing && photoSearch ? photoSearch.searchId : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
     const newlyExcluded = continuing && photoSearch ? photoSearch.shownImageIds : [];
     const excludedImageIds = continuing && photoSearch
       ? [...new Set([...photoSearch.excludedImageIds, ...newlyExcluded])]
       : [];
-    if (!continuing) setPhotoSearch({ query, excludedImageIds: [], shownImageIds: [] });
+    if (!continuing) setPhotoSearch({ query, searchId, excludedImageIds: [], shownImageIds: [] });
     else if (photoSearch) setPhotoSearch({ ...photoSearch, excludedImageIds });
     setQuestion("");
     setError("");
@@ -121,7 +122,7 @@ export function FleetVehicleFinder() {
       if (data.coverage) setStatus((previous) => ({ ...previous, ...data.coverage } as NonNullable<typeof previous>));
       const resultMatches = (data.matches ?? []) as Match[];
       setPhotoSearch((previous) => {
-        const current = continuing && previous ? previous : { query, excludedImageIds: [], shownImageIds: [] };
+        const current = continuing && previous ? previous : { query, searchId, excludedImageIds: [], shownImageIds: [] };
         return { ...current, excludedImageIds, shownImageIds: [...new Set([...current.shownImageIds, ...resultMatches.map((match) => match.imageId)])] };
       });
       setMessages((items) => [...items, {
@@ -129,7 +130,54 @@ export function FleetVehicleFinder() {
         text: data.answer,
         matches: resultMatches,
         accounts: data.accounts ?? [],
+        searchId,
+        photoQuery: query,
+        hasMore: Boolean(data.hasMore),
       }]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function loadMorePhotos(searchId: string, query: string) {
+    if (busy) return;
+    const excludedImageIds = [...new Set(messages
+      .filter((message) => message.role === "assistant" && message.searchId === searchId)
+      .flatMap((message) => message.matches ?? [])
+      .map((match) => match.imageId))];
+    setError("");
+    setBusy(true);
+    try {
+      const response = await fetch("/api/accounts/ask", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          question: query,
+          excludedImageIds,
+          history: messages.slice(-8).map(({ role, text }) => ({ role, text })),
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok || data.error) throw new Error(data.error?.message ?? "I couldn't load more photos right now.");
+      if (data.coverage) setStatus((previous) => ({ ...previous, ...data.coverage } as NonNullable<typeof previous>));
+      const resultMatches = (data.matches ?? []) as Match[];
+      setPhotoSearch((previous) => previous?.searchId === searchId
+        ? { ...previous, excludedImageIds, shownImageIds: [...new Set([...previous.shownImageIds, ...resultMatches.map((match) => match.imageId)])] }
+        : previous);
+      setMessages((items) => [
+        ...items.map((message) => message.searchId === searchId ? { ...message, hasMore: false } : message),
+        {
+          role: "assistant",
+          text: data.answer,
+          matches: resultMatches,
+          accounts: data.accounts ?? [],
+          searchId,
+          photoQuery: query,
+          hasMore: Boolean(data.hasMore),
+        },
+      ]);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong. Try again.");
     } finally {
@@ -228,6 +276,11 @@ export function FleetVehicleFinder() {
                         </div>
                       </article>
                     ))}
+                    {message.hasMore && message.searchId && message.photoQuery ? (
+                      <button type="button" disabled={busy} onClick={() => void loadMorePhotos(message.searchId!, message.photoQuery!)} className="w-full rounded-2xl border border-blueprint/40 bg-blueprint/5 px-4 py-3 text-sm font-semibold text-blueprint transition hover:bg-blueprint/10 disabled:opacity-50">
+                        Load the next 8 matching photos
+                      </button>
+                    ) : null}
                   </div>
                 </div>
               ))}

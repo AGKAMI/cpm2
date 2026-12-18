@@ -271,7 +271,7 @@ export async function askFleetLedgerQuestion(
   accounts: FleetLedgerAccount[],
   history: Array<{ role: "user" | "assistant"; text: string }> = [],
   excludedImageIds: number[] = [],
-): Promise<{ answer: string; imageIds: number[]; accountIds: number[]; partialImageIds?: number[] }> {
+): Promise<{ answer: string; imageIds: number[]; accountIds: number[]; partialImageIds?: number[]; hasMore?: boolean }> {
   if (!accounts.length) {
     return { answer: "I can't see any Fleet Ledger accounts for this signed-in profile yet. Check that you're in the right account, then try again.", imageIds: [], accountIds: [] };
   }
@@ -291,6 +291,7 @@ export async function askFleetLedgerQuestion(
         answer: `I found ${matchedImages.length} matching photo${matchedImages.length === 1 ? "" : "s"} across your accounts. Here${matchedImages.length === 1 ? " it is" : " they are"}:`,
         imageIds: matchedImages.map((image) => image.imageId),
         accountIds: [...new Set(matchedImages.map((image) => image.accountId))],
+        hasMore: descriptionHits.length > matchedImages.length,
       };
     }
 
@@ -313,6 +314,7 @@ export async function askFleetLedgerQuestion(
         imageIds: partialImageIds,
         partialImageIds,
         accountIds: [...new Set(possibleImages.map((image) => image.accountId))],
+        hasMore: possibleHits.length > possibleImages.length,
       };
     }
 

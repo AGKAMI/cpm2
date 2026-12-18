@@ -112,7 +112,7 @@ export async function POST(request: Request) {
       args: [identity.userId],
     });
     const coverage = coverageResult.rows[0] ?? {};
-    return ok({ answer: result.answer, matches, accounts: matchedAccounts, coverage: {
+    return ok({ answer: result.answer, matches, accounts: matchedAccounts, hasMore: result.hasMore ?? false, coverage: {
       analyzed: Number(coverage.analyzed ?? 0), pending: Number(coverage.pending ?? 0),
       refreshing: Number(coverage.refreshing ?? 0), failed: Number(coverage.failed ?? 0), total: Number(coverage.total ?? 0),
     } });

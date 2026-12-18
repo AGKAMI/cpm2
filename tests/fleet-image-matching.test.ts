@@ -267,7 +267,28 @@ describe("Fleet saved-description search · 50 edge cases", () => {
     assert.deepEqual(next.imageIds, [312]);
   });
 
-  it("58 understands rejection and next-result follow-ups and never repeats excluded photos", async () => {
+  it("58 pages through every exact make-level result without imposing an eight-photo ceiling", async () => {
+    const candidates = Array.from({ length: 10 }, (_, index) => ({
+      imageId: 500 + index,
+      accountId: 70 + index,
+      accountLabel: `owner${index}@example.test`,
+      game: "cpm1",
+      vehicleName: `Mercedes-Benz custom build ${index + 1}`,
+      description: "Mercedes-Benz vehicle photo from the account garage.",
+      designNotes: "Mercedes-Benz.",
+      confidence: 0.9,
+      imageUrl: "",
+    }));
+    const accounts = candidates.map(({ accountId, accountLabel, game }) => ({ accountId, accountLabel, game, cash: 0, coins: 0, cars: 1, baseSlots: 0, extraSlots: 0, notes: "", archived: false }));
+    const firstPage = await askFleetLedgerQuestion("Mercedes", candidates, accounts);
+    assert.equal(firstPage.imageIds.length, 8);
+    assert.equal(firstPage.hasMore, true);
+    const nextPage = await askFleetLedgerQuestion("Mercedes", candidates, accounts, [], firstPage.imageIds);
+    assert.deepEqual(nextPage.imageIds, [508, 509]);
+    assert.equal(nextPage.hasMore, false);
+  });
+
+  it("59 understands rejection and next-result follow-ups and never repeats excluded photos", async () => {
     assert.equal(isFleetPhotoSearchContinuation("Nope"), true);
     assert.equal(isFleetPhotoSearchContinuation("Nah the last one ain't even a Mercedes"), true);
     assert.equal(isFleetPhotoSearchContinuation("Another one"), true);

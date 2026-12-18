@@ -75,6 +75,7 @@ export async function POST(request: Request) {
       vehicleName: evidence?.vehicleName ?? "",
       evidenceImageId: evidence?.imageId ?? null,
       matchedCount: images.length,
+      hasMore: result.hasMore ?? false,
     });
   } catch (error) {
     return fail(error);

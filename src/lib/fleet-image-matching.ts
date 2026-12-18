@@ -235,7 +235,8 @@ export function isFleetPhotoLookupIntent(question: string): boolean {
   if (/\b(?:balance|cash|coin|slot|account note|garage summary|how many cars|car count)\b/.test(text)) return false;
   return /\b(?:photo|picture|image|one with|one that|one in|which one|the one|find|search|show|looking for|match|matching|where is|where are|do i have|do you have|does my|which account has|any of my)\b/.test(text)
     || /\b(?:car|vehicle|truck|van|sedan|bike|bag|backpack|purse|handbag|shoe|shoes|jacket|shirt|dress|watch|phone|hat|cap|animal|dog|cat|item|thing)\b/.test(text)
-    || /\b(?:[a-z]{2,}\s?\d{1,4}[a-z]?|\d{2,4}[a-z]{1,3})\b/i.test(text);
+    || /\b(?:[a-z]{2,}\s?\d{1,4}[a-z]?|\d{2,4}[a-z]{1,3})\b/i.test(text)
+    || fleetImageAnchorTerms(question).length > 0;
 }
 
 /** Identify a likely description lookup from the question plus any partial text hit. */

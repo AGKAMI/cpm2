@@ -1,9 +1,11 @@
 import { getTursoDb } from "./db-turso.ts";
 import { getFleetUpload } from "./fleet-uploads.ts";
 import {
+  fleetImageAnchorTerms,
   fleetImageDisplayUrl,
   fleetImageQueryTermCount,
   isFleetPhotoLookup,
+  isFleetPhotoSearchContinuation,
   isFleetPhotoLookupIntent,
   matchFleetImageDescriptions,
   topFleetPhotoMatches,
@@ -268,13 +270,20 @@ export async function askFleetLedgerQuestion(
   matches: FleetVehicleMatch[],
   accounts: FleetLedgerAccount[],
   history: Array<{ role: "user" | "assistant"; text: string }> = [],
+  excludedImageIds: number[] = [],
 ): Promise<{ answer: string; imageIds: number[]; accountIds: number[]; partialImageIds?: number[] }> {
   if (!accounts.length) {
     return { answer: "I can't see any Fleet Ledger accounts for this signed-in profile yet. Check that you're in the right account, then try again.", imageIds: [], accountIds: [] };
   }
-  const partialDescriptionHits = matchFleetImageDescriptions(question, matches);
+  if (isFleetPhotoSearchContinuation(question)) {
+    return { answer: "Tell me what item, vehicle, or detail to search for first, and I can look for another photo after that.", imageIds: [], accountIds: [] };
+  }
+  const excluded = new Set(excludedImageIds.filter((id) => Number.isSafeInteger(id) && id > 0));
+  const searchableMatches = matches.filter((match) => !excluded.has(match.imageId));
+  const searchLimit = Math.max(8, searchableMatches.length);
+  const partialDescriptionHits = matchFleetImageDescriptions(question, searchableMatches, searchLimit);
   if (isFleetPhotoLookupIntent(question) || isFleetPhotoLookup(question, partialDescriptionHits)) {
-    const descriptionHits = matchFleetImageDescriptions(question, matches, 8, true);
+    const descriptionHits = matchFleetImageDescriptions(question, searchableMatches, searchLimit, true);
     if (descriptionHits.length) {
       const topHits = topFleetPhotoMatches(descriptionHits, 8, true);
       const matchedImages = topHits.map((hit) => hit.record);
@@ -286,8 +295,15 @@ export async function askFleetLedgerQuestion(
     }
 
     const termCount = fleetImageQueryTermCount(question);
+    const anchorTerms = fleetImageAnchorTerms(question);
     const minimumMatchedTerms = Math.max(1, Math.ceil(termCount * 0.6));
-    const possibleHits = partialDescriptionHits.filter((hit) => hit.matchedTerms.length >= minimumMatchedTerms);
+    const eligibleHits = partialDescriptionHits.filter((hit) =>
+      hit.matchedTerms.length >= minimumMatchedTerms
+      && anchorTerms.every((term) => hit.matchedTerms.includes(term)));
+    const bestCoverage = Math.max(0, ...eligibleHits.map((hit) => hit.matchedTerms.length));
+    const bestScore = Math.max(0, ...eligibleHits.map((hit) => hit.score));
+    const possibleHits = eligibleHits.filter((hit) =>
+      hit.matchedTerms.length >= bestCoverage - 1 && hit.score >= bestScore * 0.7);
     if (possibleHits.length) {
       const topHits = topFleetPhotoMatches(possibleHits, 5, true);
       const possibleImages = topHits.map((hit) => hit.record);
@@ -301,13 +317,15 @@ export async function askFleetLedgerQuestion(
     }
 
     return {
-      answer: "I couldn't find an indexed photo matching that description yet. Try one or two distinctive details, or a different spelling.",
+      answer: excluded.size
+        ? "I couldn't find another photo matching that description. Try a different detail or start a new search."
+        : "I couldn't find an indexed photo matching that description yet. Try one or two distinctive details, or a different spelling.",
       imageIds: [],
       accountIds: [],
     };
   }
 
-  const selectedImages = relevantImageRecords(question, matches);
+  const selectedImages = relevantImageRecords(question, searchableMatches);
   const safeAccounts = accounts.map(({ accountId, accountLabel, game, cash, coins, cars, baseSlots, extraSlots, notes, archived }) => ({
     accountId, accountLabel, game, cash, coins, cars, baseSlots, extraSlots, notes, archived,
   }));

@@ -9,7 +9,7 @@ import {
 
 export const dynamic = "force-dynamic";
 
-type Body = { question?: unknown; history?: unknown };
+type Body = { question?: unknown; history?: unknown; excludedImageIds?: unknown };
 
 /**
  * Compatibility endpoint for the compact Fleet chat UI, which posts to
@@ -54,11 +54,14 @@ export async function POST(request: Request) {
         })
       : [];
 
+    const excludedImageIds = Array.isArray(body.excludedImageIds)
+      ? body.excludedImageIds.map(Number).filter((id) => Number.isSafeInteger(id) && id > 0).slice(0, 300)
+      : [];
     const [images, accounts] = await Promise.all([
       fleetVehicleSearchContext(identity.userId),
       fleetLedgerAccountContext(identity.userId),
     ]);
-    const result = await askFleetLedgerQuestion(question, images, accounts, history);
+    const result = await askFleetLedgerQuestion(question, images, accounts, history, excludedImageIds);
     const imageById = new Map(images.map((image) => [image.imageId, image]));
     const accountId = result.accountIds[0] ?? null;
     const evidence = result.imageIds

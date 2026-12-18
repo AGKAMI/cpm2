@@ -14,6 +14,7 @@ import { rateLimited } from "@/lib/auth";
 type Body = {
   question?: unknown;
   history?: unknown;
+  excludedImageIds?: unknown;
 };
 
 export const dynamic = "force-dynamic";
@@ -79,11 +80,14 @@ export async function POST(request: Request) {
           return [{ role: item.role as "user" | "assistant", text: item.text.slice(0, 500) }];
         })
       : [];
+    const excludedImageIds = Array.isArray(body.excludedImageIds)
+      ? body.excludedImageIds.map(Number).filter((id) => Number.isSafeInteger(id) && id > 0).slice(0, 300)
+      : [];
     const [images, accounts] = await Promise.all([
       fleetVehicleSearchContext(identity.userId),
       fleetLedgerAccountContext(identity.userId),
     ]);
-    const result = await askFleetLedgerQuestion(question, images, accounts, history);
+    const result = await askFleetLedgerQuestion(question, images, accounts, history, excludedImageIds);
     const byId = new Map(images.map((match) => [match.imageId, match]));
     const partialImageIds = new Set(result.partialImageIds ?? []);
     const matches = result.imageIds.flatMap((id) => {

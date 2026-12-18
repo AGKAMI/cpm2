@@ -60,9 +60,16 @@ const SEARCH_ALIASES: Record<string, string[]> = {
   rucksack: ["backpack", "bag"],
   volkswagen: ["vw"],
   vw: ["volkswagen"],
+  badge: ["emblem", "logo", "insignia"],
+  emblem: ["badge", "logo", "insignia"],
+  logo: ["badge", "emblem", "insignia"],
+  insignia: ["badge", "emblem", "logo"],
 };
 
 const NEGATION_WORDS = new Set(["avoid", "except", "minus", "no", "not", "without"]);
+const VEHICLE_ANCHORS = new Set([
+  ...["acura", "alfa", "aston", "audi", "bentley", "bmw", "bugatti", "buick", "cadillac", "chevrolet", "chevy", "chrysler", "dodge", "ferrari", "fiat", "ford", "gmc", "honda", "hyundai", "infiniti", "jaguar", "jeep", "kia", "lamborghini", "landrover", "lexus", "lincoln", "lotus", "maserati", "mazda", "mclaren", "mercedes", "benz", "mini", "mitsubishi", "nissan", "opel", "pagani", "peugeot", "porsche", "ram", "renault", "rollsroyce", "subaru", "suzuki", "tesla", "toyota", "volkswagen", "vw", "volvo", "amg", "denali", "demon", "hellcat", "srt", "gti", "gtr", "type", "ralliart", "sti", "hd"].flatMap((anchor) => words(anchor)),
+]);
 
 function fold(value: string): string {
   return value
@@ -78,7 +85,7 @@ function fold(value: string): string {
 function words(value: string): string[] {
   const tokens = fold(value).split(" ").filter(Boolean).map((word) => {
     if (word.length > 4 && word.endsWith("ies")) return `${word.slice(0, -3)}y`;
-    if (word.length > 4 && word.endsWith("es")) return word.slice(0, -2);
+    if (word.length > 4 && /(?:ches|shes|xes|zes|sses|oes)$/.test(word)) return word.slice(0, -2);
     if (word.length > 3 && word.endsWith("s") && !word.endsWith("ss")) return word.slice(0, -1);
     return word;
   });
@@ -114,6 +121,18 @@ function queryTerms(question: string): { positive: string[]; negative: string[] 
 
 export function fleetImageQueryTermCount(question: string): number {
   return queryTerms(question).positive.length;
+}
+
+/** Brand, model-code, and trim terms are required even in a possible-match result. */
+export function fleetImageAnchorTerms(question: string): string[] {
+  return queryTerms(question).positive.filter((term) => VEHICLE_ANCHORS.has(term) || /^(?=.*\d)[a-z0-9]+$/i.test(term));
+}
+
+/** Detect short conversational feedback that means continue the previous photo search. */
+export function isFleetPhotoSearchContinuation(question: string): boolean {
+  const text = fold(question);
+  return /^(?:nope|nah|no thanks|not that|not this|the last one|last one|another(?: one)?|next|different(?: one)?|one more|show me another|try another)\b/.test(text)
+    || /^(?:no|nope|nah)$/.test(text);
 }
 
 function editDistanceAtMostOne(a: string, b: string): boolean {

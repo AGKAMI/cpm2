@@ -2,8 +2,10 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
 const {
+  fleetImageAnchorTerms,
   fleetImageDisplayUrl,
   isFleetPhotoLookup,
+  isFleetPhotoSearchContinuation,
   isFleetPhotoLookupIntent,
   matchFleetImageDescriptions,
   topFleetPhotoMatches,
@@ -234,6 +236,57 @@ describe("Fleet saved-description search · 50 edge cases", () => {
     assert.deepEqual(result.partialImageIds, [89]);
     assert.deepEqual(result.accountIds, [50]);
     assert.match(result.answer, /couldn't confirm every detail/i);
+  });
+
+  it("56 keeps vehicle brand and trim anchors in uncertain results", async () => {
+    const query = "Looking for a Mercedes HD badge";
+    const candidates = [
+      { imageId: 301, accountId: 51, accountLabel: "benz@example.test", game: "cpm1", vehicleName: "Mercedes-Benz S-Class", description: "Black sedan rear quarter with a Mercedes-Benz emblem and cyan tail light.", designNotes: "Mercedes-Benz emblem.", confidence: 0.94, imageUrl: "" },
+      { imageId: 302, accountId: 52, accountLabel: "gmc@example.test", game: "cpm1", vehicleName: "GMC Sierra HD Denali", description: "Blue pickup with a visible DENALI HD badge and black wheels.", designNotes: "HD badge on front fender.", confidence: 0.93, imageUrl: "" },
+    ];
+    assert.deepEqual(fleetImageAnchorTerms(query), ["mercede", "hd"]);
+    const result = await askFleetLedgerQuestion(query, candidates, [
+      { accountId: 51, accountLabel: "benz@example.test", game: "cpm1", cash: 0, coins: 0, cars: 1, baseSlots: 0, extraSlots: 0, notes: "", archived: false },
+      { accountId: 52, accountLabel: "gmc@example.test", game: "cpm1", cash: 0, coins: 0, cars: 1, baseSlots: 0, extraSlots: 0, notes: "", archived: false },
+    ]);
+    assert.deepEqual(result.imageIds, []);
+    assert.match(result.answer, /couldn't find an indexed photo/i);
+  });
+
+  it("57 finds badges described as emblems or logos without crossing into another make", async () => {
+    const candidates = [
+      { imageId: 311, accountId: 61, accountLabel: "benz1@example.test", game: "cpm1", vehicleName: "Mercedes-Benz S-Class", description: "Black sedan rear quarter with a Mercedes-Benz emblem and cyan tail light.", designNotes: "Mercedes-Benz emblem.", confidence: 0.94, imageUrl: "" },
+      { imageId: 312, accountId: 62, accountLabel: "benz2@example.test", game: "cpm1", vehicleName: "Mercedes-AMG GT", description: "Black Mercedes sports coupe with a large three-pointed-star logo on the grille.", designNotes: "Mercedes logo.", confidence: 0.93, imageUrl: "" },
+      { imageId: 313, accountId: 63, accountLabel: "gmc@example.test", game: "cpm1", vehicleName: "GMC Sierra HD Denali", description: "Blue pickup with a visible DENALI HD badge.", designNotes: "HD badge on front fender.", confidence: 0.93, imageUrl: "" },
+    ];
+    const accounts = candidates.map(({ accountId, accountLabel, game }) => ({ accountId, accountLabel, game, cash: 0, coins: 0, cars: 1, baseSlots: 0, extraSlots: 0, notes: "", archived: false }));
+    const result = await askFleetLedgerQuestion("Find all Mercedes badges", candidates, accounts);
+    assert.deepEqual(result.imageIds, [311, 312]);
+    assert.deepEqual(result.accountIds, [61, 62]);
+    const next = await askFleetLedgerQuestion("Find all Mercedes badges", candidates, accounts, [], [311]);
+    assert.deepEqual(next.imageIds, [312]);
+  });
+
+  it("58 understands rejection and next-result follow-ups and never repeats excluded photos", async () => {
+    assert.equal(isFleetPhotoSearchContinuation("Nope"), true);
+    assert.equal(isFleetPhotoSearchContinuation("Nah the last one ain't even a Mercedes"), true);
+    assert.equal(isFleetPhotoSearchContinuation("Another one"), true);
+    assert.equal(isFleetPhotoSearchContinuation("Find another Mercedes"), false);
+
+    const candidate = { ...images[5], imageId: 401, vehicleName: "Mercedes-Benz emblem close-up", description: "A Mercedes-Benz badge on a silver trunk lid." };
+    const accounts = [{ accountId: candidate.accountId, accountLabel: candidate.accountLabel, game: candidate.game, cash: 0, coins: 0, cars: 1, baseSlots: 0, extraSlots: 0, notes: "", archived: false }];
+    const oldFetch = globalThis.fetch;
+    globalThis.fetch = async () => { throw new Error("A continuation must stay grounded in indexed photos"); };
+    try {
+      const bareFollowUp = await askFleetLedgerQuestion("Nope", [candidate], accounts);
+      assert.deepEqual(bareFollowUp.imageIds, []);
+      assert.match(bareFollowUp.answer, /tell me what item/i);
+      const result = await askFleetLedgerQuestion("Find all Mercedes badges", [candidate], accounts, [], [candidate.imageId]);
+      assert.deepEqual(result.imageIds, []);
+      assert.match(result.answer, /couldn't find another photo/i);
+    } finally {
+      globalThis.fetch = oldFetch;
+    }
   });
 
   it("54 searches non-vehicle items across all accounts and returns inline-image candidates", async () => {

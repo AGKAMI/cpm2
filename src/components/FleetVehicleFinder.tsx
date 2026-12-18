@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { isFleetPhotoSearchContinuation } from "@/lib/fleet-image-matching";
 
 type Match = {
   imageId: number;
@@ -17,6 +18,7 @@ type Match = {
 };
 type AccountMatch = { accountId: number; accountLabel: string; game: string; archived: boolean };
 type Message = { role: "user" | "assistant"; text: string; matches?: Match[]; accounts?: AccountMatch[] };
+type PhotoSearchState = { query: string; excludedImageIds: number[]; shownImageIds: number[] };
 
 const progressMessages = [
   "Understanding what you’re looking for…",
@@ -49,6 +51,7 @@ export function FleetVehicleFinder() {
   const [open, setOpen] = useState(false);
   const [question, setQuestion] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
+  const [photoSearch, setPhotoSearch] = useState<PhotoSearchState | null>(null);
   const [busy, setBusy] = useState(false);
   const [progressIndex, setProgressIndex] = useState(0);
   const [status, setStatus] = useState<{ analyzed: number; pending: number; refreshing?: number; failed: number; total?: number; geminiConfigured: boolean } | null>(null);
@@ -90,7 +93,15 @@ export function FleetVehicleFinder() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const text = question.trim();
-    if (text.length < 3 || busy) return;
+    const continuing = Boolean(photoSearch && isFleetPhotoSearchContinuation(text));
+    if ((text.length < 3 && !continuing) || busy) return;
+    const query = continuing && photoSearch ? photoSearch.query : text;
+    const newlyExcluded = continuing && photoSearch ? photoSearch.shownImageIds : [];
+    const excludedImageIds = continuing && photoSearch
+      ? [...new Set([...photoSearch.excludedImageIds, ...newlyExcluded])]
+      : [];
+    if (!continuing) setPhotoSearch({ query, excludedImageIds: [], shownImageIds: [] });
+    else if (photoSearch) setPhotoSearch({ ...photoSearch, excludedImageIds });
     setQuestion("");
     setError("");
     setMessages((items) => [...items, { role: "user", text }]);
@@ -99,15 +110,24 @@ export function FleetVehicleFinder() {
       const response = await fetch("/api/accounts/ask", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: text, history: messages.slice(-8).map(({ role, text: content }) => ({ role, text: content })) }),
+        body: JSON.stringify({
+          question: query,
+          excludedImageIds,
+          history: messages.slice(-8).map(({ role, text: content }) => ({ role, text: content })),
+        }),
       });
       const data = await response.json();
       if (!response.ok || data.error) throw new Error(data.error?.message ?? "I couldn't search your fleet right now.");
       if (data.coverage) setStatus((previous) => ({ ...previous, ...data.coverage } as NonNullable<typeof previous>));
+      const resultMatches = (data.matches ?? []) as Match[];
+      setPhotoSearch((previous) => {
+        const current = continuing && previous ? previous : { query, excludedImageIds: [], shownImageIds: [] };
+        return { ...current, excludedImageIds, shownImageIds: [...new Set([...current.shownImageIds, ...resultMatches.map((match) => match.imageId)])] };
+      });
       setMessages((items) => [...items, {
         role: "assistant",
         text: data.answer,
-        matches: data.matches ?? [],
+        matches: resultMatches,
         accounts: data.accounts ?? [],
       }]);
     } catch (err) {
@@ -218,7 +238,7 @@ export function FleetVehicleFinder() {
             <form onSubmit={submit} className="shrink-0 border-t border-border bg-panel/90 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:px-5 sm:py-4">
               <div className="flex items-end gap-2 rounded-[20px] border border-border bg-background p-1.5 shadow-sm focus-within:border-blueprint">
                 <input value={question} onChange={(event) => setQuestion(event.target.value)} maxLength={500} placeholder="Describe the item or photo you’re looking for…" className="min-h-11 min-w-0 flex-1 bg-transparent px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground" aria-label="Describe a photo or item to find" />
-                <button type="submit" disabled={busy || question.trim().length < 3} className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-primary text-lg font-semibold text-primary-foreground transition hover:bg-ink disabled:cursor-not-allowed disabled:opacity-40" aria-label="Send question">↑</button>
+                <button type="submit" disabled={busy || (question.trim().length < 3 && !(photoSearch && isFleetPhotoSearchContinuation(question.trim())))} className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-primary text-lg font-semibold text-primary-foreground transition hover:bg-ink disabled:cursor-not-allowed disabled:opacity-40" aria-label="Send question">↑</button>
               </div>
               <p className="mt-2 text-center text-[10px] text-muted-foreground">AI answers can be imperfect. Confirm important account details in your ledger.</p>
             </form>

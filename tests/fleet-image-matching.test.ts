@@ -2,8 +2,10 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
 const {
+  extractFleetVehicleBrand,
   fleetImageAnchorTerms,
   fleetImageDisplayUrl,
+  safeFleetVehicleLabel,
   isFleetPhotoLookup,
   isFleetPhotoSearchContinuation,
   isFleetPhotoLookupIntent,
@@ -175,6 +177,33 @@ describe("Fleet saved-description search · 50 edge cases", () => {
     assert.equal(fleetImageDisplayUrl(82, "https://images.example.test/car.jpg"), "https://images.example.test/car.jpg");
   });
 
+  it("labels a brand without guessing a model and honors a catalog selection", () => {
+    assert.equal(extractFleetVehicleBrand("A silver Mercedes-Benz badge beside the tail light"), "Mercedes-Benz");
+    assert.equal(safeFleetVehicleLabel({
+      brandName: "Mercedes-Benz", modelName: "S-Class", modelConfidence: 0.54,
+      modelEvidence: "unclear", subjectType: "vehicle", fallbackName: "Mercedes-Benz S-Class",
+    }), "Mercedes-Benz · model unconfirmed");
+    assert.equal(safeFleetVehicleLabel({
+      brandName: "Mercedes-Benz", modelName: "", modelConfidence: null,
+      modelEvidence: "make_badge_only", subjectType: "vehicle", fallbackName: "Mercedes-Benz vehicle",
+      selectedModel: "MERCEDES-BENZ 280SL",
+    }), "MERCEDES-BENZ 280SL");
+  });
+
+  it("returns every matching brand photo in one result set", async () => {
+    const brandPhotos = Array.from({ length: 24 }, (_, index) => ({
+      imageId: 1000 + index, accountId: 200 + index, accountLabel: `owner${index}@example.test`, game: "cpm2",
+      vehicleName: `Mercedes-Benz · model unconfirmed`,
+      description: "A vehicle with a visible Mercedes-Benz badge.", designNotes: "", confidence: 0.9, imageUrl: "",
+    }));
+    const result = await askFleetLedgerQuestion("Mercedes-Benz", brandPhotos, brandPhotos.map((photo) => ({
+      accountId: photo.accountId, accountLabel: photo.accountLabel, game: photo.game,
+      cash: 0, coins: 0, cars: 1, baseSlots: 0, extraSlots: 0, notes: "", archived: false,
+    })));
+    assert.equal(result.imageIds.length, brandPhotos.length);
+    assert.deepEqual(new Set(result.imageIds), new Set(brandPhotos.map((photo) => photo.imageId)));
+  });
+
   it("51 refuses a Chrysler/Mopar partial hit when the query also requires a Demon", async () => {
     const query = "I'm looking for the Chrysler with a demon mopar";
     const wrongPartial = { ...images[6] };
@@ -267,7 +296,7 @@ describe("Fleet saved-description search · 50 edge cases", () => {
     assert.deepEqual(next.imageIds, [312]);
   });
 
-  it("58 pages through every exact make-level result without imposing an eight-photo ceiling", async () => {
+  it("58 returns every exact make-level photo in the first response", async () => {
     const candidates = Array.from({ length: 10 }, (_, index) => ({
       imageId: 500 + index,
       accountId: 70 + index,
@@ -280,12 +309,9 @@ describe("Fleet saved-description search · 50 edge cases", () => {
       imageUrl: "",
     }));
     const accounts = candidates.map(({ accountId, accountLabel, game }) => ({ accountId, accountLabel, game, cash: 0, coins: 0, cars: 1, baseSlots: 0, extraSlots: 0, notes: "", archived: false }));
-    const firstPage = await askFleetLedgerQuestion("Mercedes", candidates, accounts);
-    assert.equal(firstPage.imageIds.length, 8);
-    assert.equal(firstPage.hasMore, true);
-    const nextPage = await askFleetLedgerQuestion("Mercedes", candidates, accounts, [], firstPage.imageIds);
-    assert.deepEqual(nextPage.imageIds, [508, 509]);
-    assert.equal(nextPage.hasMore, false);
+    const firstResponse = await askFleetLedgerQuestion("Mercedes", candidates, accounts);
+    assert.deepEqual(firstResponse.imageIds, candidates.map(({ imageId }) => imageId));
+    assert.equal(firstResponse.hasMore, false);
   });
 
   it("59 understands rejection and next-result follow-ups and never repeats excluded photos", async () => {

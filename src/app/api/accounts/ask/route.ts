@@ -29,7 +29,7 @@ export async function GET(request: Request) {
       sql: `SELECT
               SUM(CASE WHEN t.status = 'analyzed' THEN 1 ELSE 0 END) AS analyzed,
               SUM(CASE WHEN i.id IS NOT NULL AND (t.status IS NULL OR t.status IN ('pending', 'processing')) THEN 1 ELSE 0 END) AS pending,
-              SUM(CASE WHEN t.status = 'analyzed' AND t.analysis_version < 2 THEN 1 ELSE 0 END) AS refreshing,
+              SUM(CASE WHEN t.status = 'analyzed' AND t.analysis_version < 3 THEN 1 ELSE 0 END) AS refreshing,
               SUM(CASE WHEN t.status = 'failed' THEN 1 ELSE 0 END) AS failed,
               COUNT(i.id) AS total
             FROM accounts a
@@ -92,7 +92,28 @@ export async function POST(request: Request) {
     const partialImageIds = new Set(result.partialImageIds ?? []);
     const matches = result.imageIds.flatMap((id) => {
       const match = byId.get(id);
-      return match ? [{ ...match, partialMatch: partialImageIds.has(id) }] : [];
+      return match ? [{
+        imageId: match.imageId,
+        accountId: match.accountId,
+        accountLabel: match.accountLabel,
+        game: match.game,
+        vehicleName: match.vehicleName,
+        brandName: match.brandName ?? "",
+        modelName: match.modelName ?? "",
+        modelConfidence: match.modelConfidence ?? null,
+        modelEvidence: match.modelEvidence ?? "",
+        subjectType: match.subjectType ?? "",
+        selectedVehicle: match.selectedVehicle ?? null,
+        analysisVersion: match.analysisVersion ?? 0,
+        displayDescription: (match.displayDescription || match.description).slice(0, 900),
+        // Return the version-gated, safe display description instead of raw
+        // analysis text; the search context applies the same safety filter.
+        description: "",
+        designNotes: "",
+        confidence: match.confidence,
+        imageUrl: match.imageUrl,
+        partialMatch: partialImageIds.has(id),
+      }] : [];
     });
     const accountsById = new Map(accounts.map((account) => [account.accountId, account]));
     const matchedAccounts = result.accountIds
@@ -103,7 +124,7 @@ export async function POST(request: Request) {
       sql: `SELECT COUNT(i.id) AS total,
               SUM(CASE WHEN t.status = 'analyzed' THEN 1 ELSE 0 END) AS analyzed,
               SUM(CASE WHEN i.id IS NOT NULL AND (t.status IS NULL OR t.status IN ('pending', 'processing')) THEN 1 ELSE 0 END) AS pending,
-              SUM(CASE WHEN t.status = 'analyzed' AND t.analysis_version < 2 THEN 1 ELSE 0 END) AS refreshing,
+              SUM(CASE WHEN t.status = 'analyzed' AND t.analysis_version < 3 THEN 1 ELSE 0 END) AS refreshing,
               SUM(CASE WHEN t.status = 'failed' THEN 1 ELSE 0 END) AS failed
             FROM accounts a
             LEFT JOIN fleet_account_images i ON i.account_id = a.id

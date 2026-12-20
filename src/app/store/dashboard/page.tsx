@@ -15,9 +15,9 @@ export const metadata: Metadata = {
     description: "View your active orders and recent purchases at VANTA GARAGE.",
     type: "website",
     url: "/store/dashboard",
-    images: [{ url: "/og-image.svg", width: 1200, height: 630, alt: "Customer Dashboard - VANTA GARAGE" }],
+    images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "Customer Dashboard - VANTA GARAGE" }],
   },
-  twitter: { card: "summary_large_image", title: "Customer Dashboard - VANTA GARAGE", description: "View your active orders and recent purchases at VANTA GARAGE.", images: ["/og-image.svg"] },
+  twitter: { card: "summary_large_image", title: "Customer Dashboard - VANTA GARAGE", description: "View your active orders and recent purchases at VANTA GARAGE.", images: ["/og-image.png"] },
 };
 
 export const dynamic = "force-dynamic";

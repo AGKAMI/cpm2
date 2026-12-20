@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { isFleetPhotoSearchContinuation } from "@/lib/fleet-image-matching";
+import { isFleetPhotoSearchContinuation, safeFleetVehicleLabel } from "@/lib/fleet-image-matching";
 
 type Match = {
   imageId: number;
@@ -10,14 +10,24 @@ type Match = {
   accountLabel: string;
   game: string;
   vehicleName: string;
+  brandName?: string;
+  modelName?: string;
+  modelConfidence?: number | null;
+  modelEvidence?: string;
+  subjectType?: string;
+  selectedVehicle?: { code: number; name: string; game: "cpm1" | "cpm2" } | null;
   description: string;
+  displayDescription?: string;
   designNotes: string;
   confidence: number | null;
   imageUrl: string;
   partialMatch?: boolean;
+  analysisVersion?: number;
 };
 type AccountMatch = { accountId: number; accountLabel: string; game: string; archived: boolean };
-type Message = { role: "user" | "assistant"; text: string; matches?: Match[]; accounts?: AccountMatch[]; searchId?: string; photoQuery?: string; hasMore?: boolean };
+type CatalogCar = { code: number; name: string; game: "cpm1" | "cpm2" };
+type CatalogGame = "cpm1" | "cpm2";
+type Message = { role: "user" | "assistant"; text: string; matches?: Match[]; accounts?: AccountMatch[]; searchId?: string };
 type PhotoSearchState = { query: string; searchId: string; excludedImageIds: number[]; shownImageIds: number[] };
 
 const progressMessages = [
@@ -52,6 +62,10 @@ export function FleetVehicleFinder() {
   const [question, setQuestion] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
   const [photoSearch, setPhotoSearch] = useState<PhotoSearchState | null>(null);
+  const [catalogs, setCatalogs] = useState<Record<CatalogGame, CatalogCar[]>>({ cpm1: [], cpm2: [] });
+  const [savingVehicleIds, setSavingVehicleIds] = useState<number[]>([]);
+  const [bulkVehicleCodes, setBulkVehicleCodes] = useState<Record<string, string>>({});
+  const [bulkSavingKey, setBulkSavingKey] = useState("");
   const [busy, setBusy] = useState(false);
   const [progressIndex, setProgressIndex] = useState(0);
   const [status, setStatus] = useState<{ analyzed: number; pending: number; refreshing?: number; failed: number; total?: number; geminiConfigured: boolean } | null>(null);
@@ -74,6 +88,17 @@ export function FleetVehicleFinder() {
       }
     };
     void refresh();
+    void Promise.all((['cpm1', 'cpm2'] as const).map(async (game) => {
+      try {
+        const response = await fetch(`/api/cars?game=${game}&all=1`, { cache: "force-cache" });
+        const data = await response.json();
+        if (alive && response.ok && Array.isArray(data.cars)) {
+          setCatalogs((current) => ({ ...current, [game]: data.cars }));
+        }
+      } catch {
+        // Search remains usable if a catalog request temporarily fails.
+      }
+    }));
     return () => {
       alive = false;
       if (timer !== undefined) window.clearTimeout(timer);
@@ -131,8 +156,6 @@ export function FleetVehicleFinder() {
         matches: resultMatches,
         accounts: data.accounts ?? [],
         searchId,
-        photoQuery: query,
-        hasMore: Boolean(data.hasMore),
       }]);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong. Try again.");
@@ -141,47 +164,77 @@ export function FleetVehicleFinder() {
     }
   }
 
-  async function loadMorePhotos(searchId: string, query: string) {
-    if (busy) return;
-    const excludedImageIds = [...new Set(messages
-      .filter((message) => message.role === "assistant" && message.searchId === searchId)
-      .flatMap((message) => message.matches ?? [])
-      .map((match) => match.imageId))];
+  function applyCatalogSelection(imageId: number, game: CatalogGame, rawCode: string) {
+    const code = rawCode ? Number(rawCode) : null;
+    const selectedVehicle = code === null ? null : catalogs[game].find((car) => car.code === code) ?? null;
+    const match = messages.flatMap((message) => message.matches ?? []).find((item) => item.imageId === imageId);
+    if (!match || (code !== null && !selectedVehicle)) return;
+    setSavingVehicleIds((ids) => [...new Set([...ids, imageId])]);
+    void (async () => {
+      try {
+        const response = await fetch(`/api/accounts/${match.accountId}/images/${match.imageId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ selectedVehicleCode: code }),
+        });
+        const data = await response.json();
+        if (!response.ok || data.error) throw new Error(data.error?.message ?? "Could not save this catalog model.");
+        setMessages((items) => items.map((message) => ({
+          ...message,
+          matches: message.matches?.map((item) => item.imageId === imageId ? {
+            ...item,
+            selectedVehicle,
+            vehicleName: safeFleetVehicleLabel({
+              brandName: item.brandName ?? "",
+              modelName: item.modelName ?? "",
+              modelConfidence: item.modelConfidence ?? null,
+              modelEvidence: item.modelEvidence ?? "",
+              subjectType: item.subjectType ?? "",
+              fallbackName: item.vehicleName,
+              selectedModel: selectedVehicle?.name,
+            }),
+          } : item),
+        })));
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Could not save this catalog model.");
+      } finally {
+        setSavingVehicleIds((ids) => ids.filter((id) => id !== imageId));
+      }
+    })();
+  }
+
+  async function applyCatalogSelectionToGroup(searchId: string, game: CatalogGame, codeValue: string, imageIds: number[]) {
+    const code = Number(codeValue);
+    const selectedVehicle = catalogs[game].find((car) => car.code === code);
+    if (!selectedVehicle || bulkSavingKey) return;
+    const groupKey = `${searchId}:${game}`;
+    const selectedIds = new Set(imageIds);
+    const matches = messages.flatMap((message) => message.searchId === searchId ? message.matches ?? [] : [])
+      .filter((match) => match.game === game && selectedIds.has(match.imageId));
+    if (!matches.length || matches.length !== selectedIds.size) return;
+    setBulkSavingKey(groupKey);
     setError("");
-    setBusy(true);
     try {
-      const response = await fetch("/api/accounts/ask", {
+      const response = await fetch("/api/accounts/ask/catalog-vehicle", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          question: query,
-          excludedImageIds,
-          history: messages.slice(-8).map(({ role, text }) => ({ role, text })),
-        }),
+        body: JSON.stringify({ imageIds: matches.map((match) => match.imageId), game, vehicleCode: code }),
       });
       const data = await response.json();
-      if (!response.ok || data.error) throw new Error(data.error?.message ?? "I couldn't load more photos right now.");
-      if (data.coverage) setStatus((previous) => ({ ...previous, ...data.coverage } as NonNullable<typeof previous>));
-      const resultMatches = (data.matches ?? []) as Match[];
-      setPhotoSearch((previous) => previous?.searchId === searchId
-        ? { ...previous, excludedImageIds, shownImageIds: [...new Set([...previous.shownImageIds, ...resultMatches.map((match) => match.imageId)])] }
-        : previous);
-      setMessages((items) => [
-        ...items.map((message) => message.searchId === searchId ? { ...message, hasMore: false } : message),
-        {
-          role: "assistant",
-          text: data.answer,
-          matches: resultMatches,
-          accounts: data.accounts ?? [],
-          searchId,
-          photoQuery: query,
-          hasMore: Boolean(data.hasMore),
-        },
-      ]);
+      if (!response.ok || data.error) throw new Error(data.error?.message ?? "Could not apply the catalog model to these photos.");
+      const ids = new Set(matches.map((match) => match.imageId));
+      setMessages((items) => items.map((message) => ({
+        ...message,
+        matches: message.matches?.map((match) => ids.has(match.imageId) ? {
+          ...match,
+          selectedVehicle,
+          vehicleName: selectedVehicle.name,
+        } : match),
+      })));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong. Try again.");
+      setError(err instanceof Error ? err.message : "Could not apply the catalog model to these photos.");
     } finally {
-      setBusy(false);
+      setBulkSavingKey("");
     }
   }
 
@@ -268,7 +321,25 @@ export function FleetVehicleFinder() {
                         </div>
                         <FleetMatchImage match={match} />
                         <div className="space-y-2.5 p-3.5">
-                          <p className="text-xs leading-5 text-foreground">{match.designNotes || match.description || "This photo was linked to the matching account."}</p>
+                          <p className="text-xs leading-5 text-foreground">{match.displayDescription || match.designNotes || match.description || "This photo was linked to the matching account."}</p>
+                          {(match.game === "cpm1" || match.game === "cpm2") ? (
+                            <div className="rounded-xl border border-border bg-panel/70 p-3">
+                              <label htmlFor={`model-${match.imageId}`} className="mb-1.5 block text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
+                                {match.selectedVehicle ? "Your catalog model selection" : "Choose model from the catalog"} · {match.game.toUpperCase()}
+                              </label>
+                              <select
+                                id={`model-${match.imageId}`}
+                                value={match.selectedVehicle?.code ?? ""}
+                                disabled={savingVehicleIds.includes(match.imageId) || catalogs[match.game].length === 0}
+                                onChange={(event) => applyCatalogSelection(match.imageId, match.game as CatalogGame, event.target.value)}
+                                className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground disabled:opacity-50"
+                              >
+                                <option value="">{match.selectedVehicle ? "Clear selection · use AI label" : `Select a ${match.game.toUpperCase()} vehicle…`}</option>
+                                {catalogs[match.game].map((car) => <option key={`${car.game}-${car.code}`} value={car.code}>#{car.code} · {car.name}</option>)}
+                              </select>
+                              {savingVehicleIds.includes(match.imageId) ? <p className="mt-1.5 text-[10px] text-muted-foreground">Saving your model choice…</p> : null}
+                            </div>
+                          ) : null}
                           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2.5">
                             <span className="min-w-0 break-all text-[11px] text-muted-foreground">{match.accountLabel} · {match.game.toUpperCase()} · Account #{match.accountId}</span>
                             <Link href={`/accounts/${match.accountId}`} onClick={() => setOpen(false)} className="shrink-0 rounded-full bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground transition hover:bg-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint">Open account ↗</Link>
@@ -276,11 +347,25 @@ export function FleetVehicleFinder() {
                         </div>
                       </article>
                     ))}
-                    {message.hasMore && message.searchId && message.photoQuery ? (
-                      <button type="button" disabled={busy} onClick={() => void loadMorePhotos(message.searchId!, message.photoQuery!)} className="w-full rounded-2xl border border-blueprint/40 bg-blueprint/5 px-4 py-3 text-sm font-semibold text-blueprint transition hover:bg-blueprint/10 disabled:opacity-50">
-                        Load the next 8 matching photos
-                      </button>
-                    ) : null}
+                    {message.searchId ? Array.from(new Set((message.matches ?? []).map((match) => match.game).filter((game): game is CatalogGame => game === "cpm1" || game === "cpm2"))).map((game) => {
+                      const group = (message.matches ?? []).filter((match) => match.game === game);
+                      if (group.length < 2) return null;
+                      const key = `${message.searchId}:${game}`;
+                      return (
+                        <div key={`bulk-${key}`} className="rounded-2xl border border-blueprint/30 bg-blueprint/5 p-3">
+                          <label htmlFor={`bulk-${key}`} className="mb-1.5 block text-[10px] font-bold uppercase tracking-[0.12em] text-blueprint">Apply one model to all {group.length} {game.toUpperCase()} photos</label>
+                          <div className="flex gap-2">
+                            <select id={`bulk-${key}`} value={bulkVehicleCodes[key] ?? ""} onChange={(event) => setBulkVehicleCodes((current) => ({ ...current, [key]: event.target.value }))} className="min-w-0 flex-1 rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground">
+                              <option value="">Choose a catalog model…</option>
+                              {catalogs[game].map((car) => <option key={`${game}-${car.code}`} value={car.code}>#{car.code} · {car.name}</option>)}
+                            </select>
+                            <button type="button" disabled={!bulkVehicleCodes[key] || bulkSavingKey === key} onClick={() => void applyCatalogSelectionToGroup(message.searchId!, game, bulkVehicleCodes[key]!, group.map((match) => match.imageId))} className="shrink-0 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-50">
+                              {bulkSavingKey === key ? "Saving…" : "Apply to all"}
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    }) : null}
                   </div>
                 </div>
               ))}

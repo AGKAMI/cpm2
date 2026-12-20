@@ -204,6 +204,13 @@ CREATE TABLE IF NOT EXISTS fleet_image_analysis (
   account_id   INTEGER NOT NULL,
   status       TEXT    NOT NULL DEFAULT 'pending',
   vehicle_name TEXT    NOT NULL DEFAULT '',
+  brand_name   TEXT    NOT NULL DEFAULT '',
+  model_name   TEXT    NOT NULL DEFAULT '',
+  model_confidence REAL,
+  model_evidence TEXT   NOT NULL DEFAULT '',
+  subject_type TEXT    NOT NULL DEFAULT '',
+  selected_vehicle_code INTEGER,
+  selected_vehicle_game TEXT,
   description  TEXT    NOT NULL DEFAULT '',
   design_notes TEXT    NOT NULL DEFAULT '',
   confidence   REAL,
@@ -404,12 +411,25 @@ export async function createTursoClient(): Promise<TursoHttpClient> {
       // with user_id included, so nothing to migrate.
     }
 
-    // Older gallery analyses were vehicle-only. Add a version marker so the
-    // background worker can refresh them using the broader visual description.
+    // Add structured make/model evidence and user-selected catalog mappings to
+    // existing galleries. Older model labels remain unconfirmed until refreshed.
     try {
       const analysisColumns = await client.execute({ sql: `PRAGMA table_info(fleet_image_analysis)`, args: [] });
-      if (!analysisColumns.rows.some((row) => row.name === "analysis_version")) {
-        await client.execute({ sql: `ALTER TABLE fleet_image_analysis ADD COLUMN analysis_version INTEGER NOT NULL DEFAULT 0`, args: [] });
+      const existing = new Set(analysisColumns.rows.map((row) => String(row.name)));
+      const migrations: Array<[string, string]> = [
+        ["analysis_version", "INTEGER NOT NULL DEFAULT 0"],
+        ["brand_name", "TEXT NOT NULL DEFAULT ''"],
+        ["model_name", "TEXT NOT NULL DEFAULT ''"],
+        ["model_confidence", "REAL"],
+        ["model_evidence", "TEXT NOT NULL DEFAULT ''"],
+        ["subject_type", "TEXT NOT NULL DEFAULT ''"],
+        ["selected_vehicle_code", "INTEGER"],
+        ["selected_vehicle_game", "TEXT"],
+      ];
+      for (const [name, definition] of migrations) {
+        if (!existing.has(name)) {
+          await client.execute({ sql: `ALTER TABLE fleet_image_analysis ADD COLUMN ${name} ${definition}`, args: [] });
+        }
       }
     } catch {
       // The idempotent schema above creates this table for new databases.

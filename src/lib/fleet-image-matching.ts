@@ -70,7 +70,6 @@ const NEGATION_WORDS = new Set(["avoid", "except", "minus", "no", "not", "withou
 const VEHICLE_ANCHORS = new Set([
   ...["acura", "alfa", "aston", "audi", "bentley", "bmw", "bugatti", "buick", "cadillac", "chevrolet", "chevy", "chrysler", "dodge", "ferrari", "fiat", "ford", "gmc", "honda", "hyundai", "infiniti", "jaguar", "jeep", "kia", "lamborghini", "landrover", "lexus", "lincoln", "lotus", "maserati", "mazda", "mclaren", "mercedes", "benz", "mini", "mitsubishi", "nissan", "opel", "pagani", "peugeot", "porsche", "ram", "renault", "rollsroyce", "subaru", "suzuki", "tesla", "toyota", "volkswagen", "vw", "volvo", "amg", "denali", "demon", "hellcat", "srt", "gti", "gtr", "type", "ralliart", "sti", "hd"].flatMap((anchor) => words(anchor)),
 ]);
-
 function fold(value: string): string {
   return value
     .normalize("NFKD")
@@ -80,6 +79,43 @@ function fold(value: string): string {
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim()
     .replace(/\s+/g, " ");
+}
+
+export function extractFleetVehicleBrand(value: string): string {
+  const text = fold(value);
+  const known: Array<[string, string]> = [
+    ["mercedes benz", "Mercedes-Benz"], ["mercedes", "Mercedes-Benz"], ["benz", "Mercedes-Benz"],
+    ["chevrolet", "Chevrolet"], ["chevy", "Chevrolet"],
+    ["volkswagen", "Volkswagen"], ["vw", "Volkswagen"],
+    ["land rover", "Land Rover"], ["landrover", "Land Rover"],
+    ["rolls royce", "Rolls-Royce"], ["rollsroyce", "Rolls-Royce"],
+    ["alfa romeo", "Alfa Romeo"], ["alfa", "Alfa Romeo"],
+    ...["Acura", "Audi", "BMW", "Bentley", "Bugatti", "Buick", "Cadillac", "Chrysler", "Dodge", "Ferrari", "Fiat", "Ford", "GMC", "Honda", "Hyundai", "Infiniti", "Jaguar", "Jeep", "Kia", "Lamborghini", "Lexus", "Lincoln", "Lotus", "Maserati", "Mazda", "McLaren", "MINI", "Mitsubishi", "Nissan", "Opel", "Pagani", "Peugeot", "Porsche", "Ram", "Renault", "Subaru", "Suzuki", "Tesla", "Toyota", "Volvo"].map((brand) => [brand.toLowerCase(), brand] as [string, string]),
+  ];
+  const padded = ` ${text} `;
+  return known.find(([alias]) => padded.includes(` ${alias} `))?.[1] ?? "";
+}
+
+export function safeFleetVehicleLabel(input: {
+  brandName: string;
+  modelName: string;
+  modelConfidence: number | null;
+  modelEvidence: string;
+  subjectType: string;
+  fallbackName: string;
+  selectedModel?: string;
+}): string {
+  if (input.selectedModel) return input.selectedModel;
+  const brand = input.brandName || extractFleetVehicleBrand(input.fallbackName);
+  const modelIsSupported = input.subjectType === "vehicle"
+    && input.modelName.trim()
+    && (input.modelConfidence ?? 0) >= 0.88
+    && ["readable_badge", "distinctive_body"].includes(input.modelEvidence);
+  if (modelIsSupported) return `${brand ? `${brand} ` : ""}${input.modelName.trim()}`;
+  if (brand || input.subjectType === "vehicle" || /\b(?:car|truck|van|sedan|coupe|suv|vehicle|hatchback|pickup)\b/i.test(input.fallbackName)) {
+    return `${brand || "Vehicle"} · model unconfirmed`;
+  }
+  return input.fallbackName.trim() || "Unknown item";
 }
 
 function words(value: string): string[] {

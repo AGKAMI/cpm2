@@ -8,6 +8,9 @@
 import { fail, ok } from "@/lib/route";
 import { resolveFleetUser } from "@/lib/fleet-identity";
 import { parseId } from "@/lib/http";
+import { getTursoDb } from "@/lib/db-turso";
+import { carByCode } from "@/lib/car-catalog";
+import { isGameType } from "@/lib/constants";
 import { readFile } from "fs/promises";
 import { existsSync } from "fs";
 import { join } from "path";
@@ -123,25 +126,49 @@ export async function PATCH(
 ) {
   try {
     const identity = await resolveFleetUser(request);
-    const userId = identity?.userId;
+    if (!identity) return fail({ status: 401, body: { error: { code: "UNAUTHORIZED", message: "Sign in to update this photo." } } });
     const { id, imageId } = await context.params;
     const accountId = parseId(id);
     const imgId = parseId(imageId);
+    const body = await request.json() as { isCover?: unknown; selectedVehicleCode?: unknown };
+    const hasSelection = Object.prototype.hasOwnProperty.call(body, "selectedVehicleCode");
 
-    const body = await request.json();
-    const { isCover } = body as { isCover?: boolean };
-
-    if (isCover === undefined) {
-      return fail({
-        status: 400,
-        body: { error: { code: "missing_field", message: "isCover field is required." } },
+    if (body.isCover === undefined && !hasSelection) {
+      return fail({ status: 400, body: { error: { code: "missing_field", message: "Provide isCover or selectedVehicleCode." } } });
+    }
+    if (body.isCover !== undefined && typeof body.isCover !== "boolean") {
+      return fail({ status: 400, body: { error: { code: "invalid_field", message: "isCover must be a boolean." } } });
+    }
+    if (hasSelection) {
+      const db = await getTursoDb();
+      const owned = await db.execute({
+        sql: `SELECT a.game FROM fleet_account_images i JOIN accounts a ON a.id = i.account_id
+               WHERE i.id = ? AND i.account_id = ? AND a.user_id = ? LIMIT 1`,
+        args: [imgId, accountId, identity.userId],
+      });
+      if (!owned.rows.length) {
+        return fail({ status: 404, body: { error: { code: "not_found", message: "Photo not found on one of your accounts." } } });
+      }
+      const gameValue = String(owned.rows[0]?.game ?? "");
+      if (!isGameType(gameValue)) {
+        return fail({ status: 409, body: { error: { code: "catalog_unavailable", message: "This account has an unsupported vehicle catalog." } } });
+      }
+      const rawCode = body.selectedVehicleCode;
+      const code = rawCode === null || rawCode === "" ? null : Number(rawCode);
+      if (code !== null && (!Number.isSafeInteger(code) || code <= 0 || !carByCode(code, gameValue))) {
+        return fail({ status: 400, body: { error: { code: "catalog_vehicle_invalid", message: `Choose a vehicle from the ${gameValue.toUpperCase()} catalog.` } } });
+      }
+      await db.execute({
+        sql: `INSERT OR IGNORE INTO fleet_image_analysis (image_id, account_id, status) VALUES (?, ?, 'pending')`,
+        args: [imgId, accountId],
+      });
+      await db.execute({
+        sql: `UPDATE fleet_image_analysis SET selected_vehicle_code = ?, selected_vehicle_game = ? WHERE image_id = ? AND account_id = ?`,
+        args: [code, code === null ? null : gameValue, imgId, accountId],
       });
     }
 
-    if (isCover) {
-      await setAccountCoverImage(accountId, imgId, userId);
-    }
-
+    if (body.isCover === true) await setAccountCoverImage(accountId, imgId, identity.userId);
     return ok({ ok: true });
   } catch (err) {
     return fail(err);

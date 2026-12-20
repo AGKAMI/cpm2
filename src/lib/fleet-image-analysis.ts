@@ -1,12 +1,16 @@
 import { getTursoDb } from "./db-turso.ts";
 import { getFleetUpload } from "./fleet-uploads.ts";
+import { carByCode } from "./car-catalog.ts";
+import { isGameType } from "./constants.ts";
 import {
+  extractFleetVehicleBrand,
   fleetImageAnchorTerms,
   fleetImageDisplayUrl,
   fleetImageQueryTermCount,
   isFleetPhotoLookup,
   isFleetPhotoSearchContinuation,
   isFleetPhotoLookupIntent,
+  safeFleetVehicleLabel,
   matchFleetImageDescriptions,
   topFleetPhotoMatches,
 } from "./fleet-image-matching.ts";
@@ -117,7 +121,7 @@ export async function analyzeFleetImageBatch(limit = 4): Promise<{ analyzed: num
             JOIN fleet_account_images i ON i.id = a.image_id
            WHERE a.status IN ('pending', 'failed')
               OR (a.status = 'processing' AND a.analyzed_at < ?)
-              OR (a.status = 'analyzed' AND a.analysis_version < 2)
+              OR (a.status = 'analyzed' AND a.analysis_version < 3)
            ORDER BY i.uploaded_at ASC
            LIMIT ?`,
     args: [staleBefore, limit],
@@ -132,7 +136,7 @@ export async function analyzeFleetImageBatch(limit = 4): Promise<{ analyzed: num
       sql: `UPDATE fleet_image_analysis
                SET status = 'processing', analyzed_at = ?
              WHERE image_id = ?
-               AND (status IN ('pending', 'failed') OR (status = 'processing' AND analyzed_at < ?) OR (status = 'analyzed' AND analysis_version < 2))`,
+               AND (status IN ('pending', 'failed') OR (status = 'processing' AND analyzed_at < ?) OR (status = 'analyzed' AND analysis_version < 3))`,
       args: [claimTime, imageId, staleBefore],
     });
     // Another concurrent post-response/cron worker claimed it first.
@@ -143,20 +147,32 @@ export async function analyzeFleetImageBatch(limit = 4): Promise<{ analyzed: num
       if (!upload) throw new Error("Image file not found in fleet storage.");
       if (!upload.contentType.startsWith("image/")) throw new Error("Stored file is not an image.");
       const raw = await geminiJson(
-        `Analyze this account-gallery image for visual search. Describe the main visible subject or item(s), not only vehicles: this may include cars, clothing, bags, accessories, animals, places, or other objects. Identify useful visible attributes such as type, colour, material, shape, brand/model only when clearly legible, distinctive markings, and setting. For vehicles, include make/model/body style, colour, modifications, livery, decals, and wheels when visible. Do not infer account credentials or personal data. If no useful subject is identifiable, say so clearly. Return JSON only: {"vehicleName":"short name for the most useful visible subject, or Unknown item","description":"plain-language visual description with searchable details","designNotes":"distinctive visible details, or empty string","confidence":0.0}. confidence must be 0 to 1.`,
+        `Analyze this account-gallery image for visual search. Describe the main visible subject or item(s), including vehicles, clothing, bags, accessories, animals, places, or other objects. For a vehicle, identify its make only when supported by a visible badge/logo/text or a genuinely distinctive, unmistakable design. Never infer a model from a make badge alone: if the photo shows only a brand emblem or the exact model is not obvious, return an empty model and say the model is unconfirmed. Report a model only when its name is readable or its body is distinctive enough to identify one specific model, with modelConfidence at least 0.88 and modelEvidence set to readable_badge or distinctive_body. Use modelEvidence=make_badge_only or unclear otherwise, and leave model empty. Do not infer account credentials or personal data. If no useful subject is identifiable, say so clearly. Return JSON only: {"subjectType":"vehicle, non_vehicle, or unknown","brandName":"visible vehicle make or empty string","modelName":"specific model only when strongly supported, otherwise empty string","modelConfidence":0.0,"modelEvidence":"readable_badge, distinctive_body, make_badge_only, unclear, or not_applicable","vehicleName":"brand plus confirmed model, or a generic subject name; never guess an unconfirmed model","description":"plain-language visual description with searchable details","designNotes":"distinctive visible details, or empty string","confidence":0.0}. Confidence values must be 0 to 1.`,
         { mimeType: upload.contentType, base64: upload.buffer.toString("base64") },
       );
       const parsed = JSON.parse(raw) as Record<string, unknown>;
-      const vehicleName = typeof parsed.vehicleName === "string" ? parsed.vehicleName.slice(0, 160) : "Unknown item";
+      const rawVehicleName = typeof parsed.vehicleName === "string" ? parsed.vehicleName.slice(0, 160) : "Unknown item";
       const description = typeof parsed.description === "string" ? parsed.description.slice(0, 1800) : "";
       const designNotes = typeof parsed.designNotes === "string" ? parsed.designNotes.slice(0, 1200) : "";
+      const subjectType = ["vehicle", "non_vehicle", "unknown"].includes(String(parsed.subjectType)) ? String(parsed.subjectType) : "unknown";
+      const brandName = (typeof parsed.brandName === "string" ? parsed.brandName.trim().slice(0, 80) : "")
+        || extractFleetVehicleBrand(`${rawVehicleName} ${description} ${designNotes}`);
+      const proposedModel = typeof parsed.modelName === "string" ? parsed.modelName.trim().slice(0, 80) : "";
+      const modelEvidence = typeof parsed.modelEvidence === "string" ? parsed.modelEvidence.slice(0, 40) : "unclear";
+      const modelConfidence = typeof parsed.modelConfidence === "number" && Number.isFinite(parsed.modelConfidence)
+        ? Math.max(0, Math.min(1, parsed.modelConfidence)) : 0;
+      const modelName = modelConfidence >= 0.88 && ["readable_badge", "distinctive_body"].includes(modelEvidence)
+        ? proposedModel : "";
+      const vehicleName = subjectType === "vehicle" || brandName
+        ? safeFleetVehicleLabel({ brandName, modelName, modelConfidence, modelEvidence, subjectType: "vehicle", fallbackName: rawVehicleName })
+        : rawVehicleName;
       const confidence = typeof parsed.confidence === "number" && Number.isFinite(parsed.confidence)
         ? Math.max(0, Math.min(1, parsed.confidence)) : null;
       await db.execute({
         sql: `UPDATE fleet_image_analysis
-                 SET status = 'analyzed', vehicle_name = ?, description = ?, design_notes = ?, confidence = ?, analysis_version = 2, analyzed_at = ?, error = ''
+                 SET status = 'analyzed', vehicle_name = ?, brand_name = ?, model_name = ?, model_confidence = ?, model_evidence = ?, subject_type = ?, description = ?, design_notes = ?, confidence = ?, analysis_version = 3, analyzed_at = ?, error = ''
                WHERE image_id = ?`,
-        args: [vehicleName, description, designNotes, confidence, new Date().toISOString(), imageId],
+        args: [vehicleName, brandName, modelName, modelConfidence, modelEvidence, subjectType, description, designNotes, confidence, new Date().toISOString(), imageId],
       });
       analyzed++;
     } catch (error) {
@@ -178,6 +194,14 @@ export type FleetVehicleMatch = {
   accountLabel: string;
   game: string;
   vehicleName: string;
+  brandName?: string;
+  modelName?: string;
+  modelConfidence?: number | null;
+  modelEvidence?: string;
+  subjectType?: string;
+  selectedVehicle?: { code: number; name: string; game: "cpm1" | "cpm2" } | null;
+  analysisVersion?: number;
+  displayDescription?: string;
   description: string;
   designNotes: string;
   confidence: number | null;
@@ -190,7 +214,8 @@ export async function fleetVehicleSearchContext(userId: number): Promise<FleetVe
   const db = await getTursoDb();
   const result = await db.execute({
     sql: `SELECT i.id AS image_id, i.account_id, i.image_url, a.email, a.game,
-                 t.vehicle_name, t.description, t.design_notes, t.confidence
+                 t.vehicle_name, t.brand_name, t.model_name, t.model_confidence, t.model_evidence, t.subject_type,
+                 t.selected_vehicle_code, t.selected_vehicle_game, t.analysis_version, t.description, t.design_notes, t.confidence
             FROM fleet_image_analysis t
             JOIN fleet_account_images i ON i.id = t.image_id
             JOIN accounts a ON a.id = i.account_id
@@ -198,17 +223,41 @@ export async function fleetVehicleSearchContext(userId: number): Promise<FleetVe
            ORDER BY t.analyzed_at DESC, i.id DESC`,
     args: [userId],
   });
-  return result.rows.map((row) => ({
-    imageId: Number(row.image_id),
-    accountId: Number(row.account_id),
-    accountLabel: String(row.email),
-    game: String(row.game),
-    vehicleName: String(row.vehicle_name ?? ""),
-    description: String(row.description ?? ""),
-    designNotes: String(row.design_notes ?? ""),
-    confidence: row.confidence === null ? null : Number(row.confidence),
-    imageUrl: fleetImageDisplayUrl(Number(row.account_id), String(row.image_url ?? "")),
-  }));
+  return result.rows.map((row) => {
+    const vehicleName = String(row.vehicle_name ?? "");
+    const description = String(row.description ?? "");
+    const designNotes = String(row.design_notes ?? "");
+    const brandName = String(row.brand_name ?? "") || extractFleetVehicleBrand(`${vehicleName} ${description} ${designNotes}`);
+    const modelName = String(row.model_name ?? "");
+    const modelConfidence = row.model_confidence === null || row.model_confidence === undefined ? null : Number(row.model_confidence);
+    const modelEvidence = String(row.model_evidence ?? "");
+    const subjectType = String(row.subject_type ?? "");
+    const analysisVersion = Number(row.analysis_version ?? 0);
+    const safeDescription = analysisVersion >= 3 ? description : (brandName ? `${brandName} vehicle; model unconfirmed.` : "");
+    const safeDesignNotes = analysisVersion >= 3 ? designNotes : "";
+    const selectedGame = isGameType(String(row.selected_vehicle_game ?? "")) ? String(row.selected_vehicle_game) as "cpm1" | "cpm2" : null;
+    const selectedCode = row.selected_vehicle_code === null || row.selected_vehicle_code === undefined ? null : Number(row.selected_vehicle_code);
+    const selectedVehicle = selectedGame && selectedCode !== null ? carByCode(selectedCode, selectedGame) ?? null : null;
+    return {
+      imageId: Number(row.image_id),
+      accountId: Number(row.account_id),
+      accountLabel: String(row.email),
+      game: String(row.game),
+      vehicleName: safeFleetVehicleLabel({ brandName, modelName, modelConfidence, modelEvidence, subjectType, fallbackName: vehicleName, selectedModel: selectedVehicle?.name }),
+      brandName,
+      modelName,
+      modelConfidence,
+      modelEvidence,
+      subjectType,
+      selectedVehicle: selectedVehicle ? { code: selectedVehicle.code, game: selectedVehicle.game, name: selectedVehicle.name } : null,
+      analysisVersion,
+      displayDescription: analysisVersion >= 3 ? description : "This older photo description is being refreshed. The model is unconfirmed until the updated analysis is ready.",
+      description: safeDescription,
+      designNotes: safeDesignNotes,
+      confidence: row.confidence === null ? null : Number(row.confidence),
+      imageUrl: fleetImageDisplayUrl(Number(row.account_id), String(row.image_url ?? "")),
+    };
+  });
 }
 
 /** Non-secret account facts available to the authenticated fleet owner. */
@@ -285,7 +334,7 @@ export async function askFleetLedgerQuestion(
   if (isFleetPhotoLookupIntent(question) || isFleetPhotoLookup(question, partialDescriptionHits)) {
     const descriptionHits = matchFleetImageDescriptions(question, searchableMatches, searchLimit, true);
     if (descriptionHits.length) {
-      const topHits = topFleetPhotoMatches(descriptionHits, 8, true);
+      const topHits = topFleetPhotoMatches(descriptionHits, descriptionHits.length, true);
       const matchedImages = topHits.map((hit) => hit.record);
       return {
         answer: `I found ${matchedImages.length} matching photo${matchedImages.length === 1 ? "" : "s"} across your accounts. Here${matchedImages.length === 1 ? " it is" : " they are"}:`,
@@ -306,7 +355,7 @@ export async function askFleetLedgerQuestion(
     const possibleHits = eligibleHits.filter((hit) =>
       hit.matchedTerms.length >= bestCoverage - 1 && hit.score >= bestScore * 0.7);
     if (possibleHits.length) {
-      const topHits = topFleetPhotoMatches(possibleHits, 5, true);
+      const topHits = topFleetPhotoMatches(possibleHits, possibleHits.length, true);
       const possibleImages = topHits.map((hit) => hit.record);
       const partialImageIds = possibleImages.map((image) => image.imageId);
       return {

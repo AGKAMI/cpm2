@@ -346,7 +346,16 @@ export async function askFleetLedgerQuestion(
 
     const termCount = fleetImageQueryTermCount(question);
     const anchorTerms = fleetImageAnchorTerms(question);
-    const minimumMatchedTerms = Math.max(1, Math.ceil(termCount * 0.6));
+    // Photo descriptions can reliably identify the vehicle make while missing
+    // a small visual-detail word such as "badge" or "emblem". Keep brand/model
+    // anchors mandatory, but allow those photos through as explicitly uncertain
+    // candidates so the user can verify the detail in the preview.
+    const visualDetailTerms = new Set(["badge", "emblem", "logo", "insignia"]);
+    const queryTerms = question.toLowerCase().match(/[a-z0-9]+/g) ?? [];
+    const hasVisualDetailCue = queryTerms.some((term) => visualDetailTerms.has(term.replace(/s$/, "")));
+    const minimumMatchedTerms = hasVisualDetailCue && anchorTerms.length
+      ? Math.max(1, termCount - [...visualDetailTerms].filter((term) => queryTerms.some((word) => word.replace(/s$/, "") === term)).length)
+      : Math.max(1, Math.ceil(termCount * 0.6));
     const eligibleHits = partialDescriptionHits.filter((hit) =>
       hit.matchedTerms.length >= minimumMatchedTerms
       && anchorTerms.every((term) => hit.matchedTerms.includes(term)));

@@ -296,6 +296,22 @@ describe("Fleet saved-description search · 50 edge cases", () => {
     assert.deepEqual(next.imageIds, [312]);
   });
 
+  it("60 returns brand-matched photos as uncertain candidates when badge wording is missing", async () => {
+    const candidates = [
+      { imageId: 601, accountId: 71, accountLabel: "vw@example.test", game: "cpm1", vehicleName: "Volkswagen Golf · model unconfirmed", description: "Blue-grey Volkswagen hatchback parked in a garage.", designNotes: "Blue-grey body; silver wheels.", confidence: 0.9, imageUrl: "/api/accounts/71/images/vw.jpg" },
+      { imageId: 602, accountId: 72, accountLabel: "bmw@example.test", game: "cpm2", vehicleName: "BMW M5", description: "Black BMW sedan in a garage.", designNotes: "Black body.", confidence: 0.9, imageUrl: "/api/accounts/72/images/bmw.jpg" },
+    ];
+    const result = await askFleetLedgerQuestion("VW badges", candidates, [
+      { accountId: 71, accountLabel: "vw@example.test", game: "cpm1", cash: 0, coins: 0, cars: 1, baseSlots: 0, extraSlots: 0, notes: "", archived: false },
+      { accountId: 72, accountLabel: "bmw@example.test", game: "cpm2", cash: 0, coins: 0, cars: 1, baseSlots: 0, extraSlots: 0, notes: "", archived: false },
+    ]);
+    assert.deepEqual(result.imageIds, [601]);
+    assert.deepEqual(result.partialImageIds, [601]);
+    assert.deepEqual(result.accountIds, [71]);
+    assert.match(result.answer, /closest photos/i);
+    assert.match(result.answer, /couldn't confirm every detail/i);
+  });
+
   it("58 returns every exact make-level photo in the first response", async () => {
     const candidates = Array.from({ length: 10 }, (_, index) => ({
       imageId: 500 + index,

@@ -13,7 +13,9 @@ import {
   isFleetPhotoSearchContinuation,
   isFleetPhotoLookupIntent,
   safeFleetVehicleLabel,
+  expandFleetPhotoTargetAlternatives,
   matchFleetImageDescriptions,
+  splitFleetPhotoSearchTargets,
   topFleetPhotoMatches,
 } from "./fleet-image-matching.ts";
 
@@ -412,20 +414,61 @@ export async function askFleetLedgerQuestion(
   accounts: FleetLedgerAccount[],
   history: Array<{ role: "user" | "assistant"; text: string }> = [],
   excludedImageIds: number[] = [],
+  gameFilter: "all" | "cpm1" | "cpm2" = "all",
 ): Promise<{ answer: string; imageIds: number[]; accountIds: number[]; partialImageIds?: number[]; hasMore?: boolean }> {
-  if (!accounts.length) {
-    return { answer: "I can't see any Fleet Ledger accounts for this signed-in profile yet. Check that you're in the right account, then try again.", imageIds: [], accountIds: [] };
+  const scopedAccounts = gameFilter === "all" ? accounts : accounts.filter((account) => account.game.toLowerCase() === gameFilter);
+  const scopedMatches = gameFilter === "all" ? matches : matches.filter((match) => match.game.toLowerCase() === gameFilter);
+  if (!scopedAccounts.length) {
+    const message = gameFilter === "all"
+      ? "I can't see any Fleet Ledger accounts for this signed-in profile yet. Check that you're in the right account, then try again."
+      : `I can't see any ${gameFilter.toUpperCase()} Fleet Ledger accounts for this signed-in profile yet.`;
+    return { answer: message, imageIds: [], accountIds: [] };
   }
   if (isFleetPhotoSearchContinuation(question)) {
     return { answer: "Tell me what item, vehicle, or detail to search for first, and I can look for another photo after that.", imageIds: [], accountIds: [] };
   }
   const excluded = new Set(excludedImageIds.filter((id) => Number.isSafeInteger(id) && id > 0));
-  const searchableMatches = matches.filter((match) => !excluded.has(match.imageId));
+  const searchableMatches = scopedMatches.filter((match) => !excluded.has(match.imageId));
   const searchLimit = Math.max(8, searchableMatches.length);
   const strictBadgeQuery = isFleetBadgeCloseupQuery(question);
   const rankedPartialHits = matchFleetImageDescriptions(question, searchableMatches, searchLimit);
   const partialDescriptionHits = strictBadgeQuery ? filterFleetBadgeCloseupHits(rankedPartialHits) : rankedPartialHits;
   if (isFleetPhotoLookupIntent(question) || isFleetPhotoLookup(question, partialDescriptionHits)) {
+    const targets = splitFleetPhotoSearchTargets(question);
+    if (targets.length > 1) {
+      const recordsById = new Map(searchableMatches.map((record) => [record.imageId, record]));
+      const groupedMatches = new Map<number, FleetVehicleMatch>();
+      let matchedTargets = 0;
+      for (const target of targets) {
+        let targetHasMatch = false;
+        for (const alternative of expandFleetPhotoTargetAlternatives(target)) {
+          const exactTargetHits = matchFleetImageDescriptions(alternative, searchableMatches, searchLimit, true);
+          if (!exactTargetHits.length) continue;
+          targetHasMatch = true;
+          for (const hit of exactTargetHits) {
+            const record = recordsById.get(hit.record.imageId);
+            if (record) groupedMatches.set(record.imageId, record);
+          }
+        }
+        if (targetHasMatch) matchedTargets++;
+      }
+      const grouped = [...groupedMatches.values()];
+      if (grouped.length) {
+        return {
+          answer: matchedTargets === targets.length
+            ? `I found exact indexed photo matches for all ${targets.length} requested vehicles.`
+            : `I found exact indexed photo matches for ${matchedTargets} of ${targets.length} requested vehicles. I left out make-only guesses and unrelated cars for the others.`,
+          imageIds: grouped.map((record) => record.imageId),
+          accountIds: [...new Set(grouped.map((record) => record.accountId))],
+        };
+      }
+      return {
+        answer: "I couldn't find photos whose saved descriptions confirm any of those specific models. I didn't include make-only guesses or unrelated cars. Some older photo descriptions may still be refreshing; try again after they finish.",
+        imageIds: [],
+        accountIds: [],
+      };
+    }
+
     const exactDescriptionHits = matchFleetImageDescriptions(question, searchableMatches, searchLimit, true);
     const descriptionHits = strictBadgeQuery ? filterFleetBadgeCloseupHits(exactDescriptionHits) : exactDescriptionHits;
     if (descriptionHits.length) {
@@ -481,7 +524,7 @@ export async function askFleetLedgerQuestion(
   }
 
   const selectedImages = relevantImageRecords(question, searchableMatches);
-  const safeAccounts = accounts.map(({ accountId, accountLabel, game, cash, coins, cars, baseSlots, extraSlots, notes, archived }) => ({
+  const safeAccounts = scopedAccounts.map(({ accountId, accountLabel, game, cash, coins, cars, baseSlots, extraSlots, notes, archived }) => ({
     accountId, accountLabel, game, cash, coins, cars, baseSlots, extraSlots, notes, archived,
   }));
   const imageContext = selectedImages.map((match) => ({
@@ -502,7 +545,7 @@ export async function askFleetLedgerQuestion(
   const imageIds = Array.isArray(parsed.imageIds)
     ? parsed.imageIds.map(Number).filter((id) => Number.isInteger(id) && allowedImages.has(id)).slice(0, 8)
     : [];
-  const allowedAccounts = new Set(accounts.map((account) => account.accountId));
+  const allowedAccounts = new Set(scopedAccounts.map((account) => account.accountId));
   const accountIds = new Set<number>();
   if (Array.isArray(parsed.accountIds)) {
     for (const value of parsed.accountIds) {

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { isFleetPhotoSearchContinuation, safeFleetVehicleLabel } from "@/lib/fleet-image-matching";
 
@@ -54,6 +55,197 @@ function FleetMatchImage({ match }: { match: Match }) {
         onError={() => setFailed(true)}
       />
     </a>
+  );
+}
+
+function FleetCatalogPicker({
+  id,
+  game,
+  options,
+  value,
+  disabled = false,
+  onChange,
+}: {
+  id: string;
+  game: CatalogGame;
+  options: CatalogCar[];
+  value: string;
+  disabled?: boolean;
+  onChange: (value: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [activeIndex, setActiveIndex] = useState(0);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const hasOpened = useRef(false);
+  const safeId = `fleet-catalog-${id.replace(/[^a-z0-9_-]/gi, "-")}`;
+  const selected = options.find((car) => String(car.code) === value);
+  const terms = query.trim().toLocaleLowerCase("en").split(/\s+/).filter(Boolean);
+  const filtered = terms.length
+    ? options.filter((car) => {
+        const searchable = `#${car.code} ${car.code} ${car.name}`.toLocaleLowerCase("en");
+        return terms.every((term) => searchable.includes(term));
+      })
+    : options;
+
+  useEffect(() => {
+    if (!open) {
+      if (hasOpened.current) triggerRef.current?.focus();
+      return;
+    }
+    hasOpened.current = true;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    searchRef.current?.focus();
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [open]);
+
+  function choose(car: CatalogCar) {
+    onChange(String(car.code));
+    setQuery("");
+    setOpen(false);
+  }
+
+  function close() {
+    setQuery("");
+    setOpen(false);
+  }
+
+  function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      close();
+    } else if (event.key === "ArrowDown" && filtered.length) {
+      event.preventDefault();
+      setActiveIndex((current) => Math.min(current + 1, filtered.length - 1));
+    } else if (event.key === "ArrowUp" && filtered.length) {
+      event.preventDefault();
+      setActiveIndex((current) => Math.max(current - 1, 0));
+    } else if (event.key === "Enter" && filtered[activeIndex]) {
+      event.preventDefault();
+      choose(filtered[activeIndex]!);
+    }
+  }
+
+  return (
+    <>
+      <button
+        id={id}
+        ref={triggerRef}
+        type="button"
+        disabled={disabled}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => { setQuery(""); setActiveIndex(0); setOpen(true); }}
+        className="flex min-h-10 w-full min-w-0 items-center gap-2 rounded-lg border border-border bg-background px-3 py-2 text-left text-xs text-foreground transition hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0 text-muted-foreground" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+          <circle cx="10.8" cy="10.8" r="6.8" />
+          <path d="m16 16 4.5 4.5" strokeLinecap="round" />
+        </svg>
+        <span className={selected ? "min-w-0 flex-1 truncate" : "min-w-0 flex-1 truncate text-muted-foreground"}>
+          {selected ? `#${selected.code} · ${selected.name}` : `Search ${game.toUpperCase()} vehicle catalog…`}
+        </span>
+        <span className="shrink-0 text-muted-foreground" aria-hidden="true">⌄</span>
+      </button>
+
+      {open && typeof document !== "undefined" ? createPortal(
+        <div
+          className="fixed inset-0 z-[120] flex items-end justify-center bg-slate-950/70 p-0 backdrop-blur-sm sm:items-center sm:p-4"
+          onMouseDown={(event) => { if (event.target === event.currentTarget) close(); }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={`${safeId}-title`}
+            className="flex max-h-[88dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl border border-border bg-panel text-foreground shadow-2xl sm:max-h-[min(80vh,720px)] sm:rounded-3xl"
+          >
+            <header className="flex items-center justify-between gap-4 border-b border-border px-4 py-4 sm:px-5">
+              <div className="min-w-0">
+                <h2 id={`${safeId}-title`} className="text-base font-semibold">Select a {game.toUpperCase()} vehicle</h2>
+                <p className="mt-0.5 text-xs text-muted-foreground">Type a make, model, or catalog number to narrow the list.</p>
+              </div>
+              <button type="button" onClick={close} aria-label="Close vehicle catalog" className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-border text-lg text-muted-foreground transition hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint">×</button>
+            </header>
+
+            <div className="border-b border-border p-3 sm:p-4">
+              <div className="flex items-center gap-2 rounded-xl border border-border bg-background px-3 focus-within:border-primary focus-within:ring-2 focus-within:ring-blueprint/30">
+                <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0 text-muted-foreground" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                  <circle cx="10.8" cy="10.8" r="6.8" />
+                  <path d="m16 16 4.5 4.5" strokeLinecap="round" />
+                </svg>
+                <input
+                  ref={searchRef}
+                  role="combobox"
+                  aria-label={`Search ${game.toUpperCase()} vehicle catalog`}
+                  aria-autocomplete="list"
+                  aria-expanded="true"
+                  aria-controls={`${safeId}-list`}
+                  aria-activedescendant={filtered.length ? `${safeId}-option-${filtered[activeIndex]?.code ?? filtered[0]?.code}` : undefined}
+                  value={query}
+                  onChange={(event) => { setQuery(event.target.value); setActiveIndex(0); }}
+                  onKeyDown={handleKeyDown}
+                  placeholder="Start typing a make or model…"
+                  className="min-h-12 min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
+                />
+                {query ? <button type="button" onClick={() => { setQuery(""); setActiveIndex(0); searchRef.current?.focus(); }} className="rounded-full px-2 py-1 text-xs text-muted-foreground hover:bg-panel hover:text-foreground">Clear search</button> : null}
+              </div>
+              <p className="mt-2 px-1 text-[11px] text-muted-foreground" aria-live="polite">
+                {filtered.length.toLocaleString()} {filtered.length === 1 ? "vehicle" : "vehicles"}{query ? " found" : " in the catalog"}
+              </p>
+            </div>
+
+            <div id={`${safeId}-list`} role="listbox" aria-label={`${game.toUpperCase()} vehicles`} className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2 sm:p-3">
+              {selected ? (
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected="false"
+                  onClick={() => { onChange(""); close(); }}
+                  className="mb-1 flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border border-dashed border-border px-3 py-2 text-left text-sm text-muted-foreground transition hover:border-primary hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint"
+                >
+                  <span>Clear selection · use the AI label</span><span aria-hidden="true">×</span>
+                </button>
+              ) : null}
+              {filtered.length ? filtered.map((car, index) => {
+                const isSelected = String(car.code) === value;
+                const isActive = index === activeIndex;
+                return (
+                  <button
+                    key={`${car.game}-${car.code}`}
+                    id={`${safeId}-option-${car.code}`}
+                    type="button"
+                    role="option"
+                    aria-selected={isSelected}
+                    onMouseEnter={() => setActiveIndex(index)}
+                    onClick={() => choose(car)}
+                    className={`flex min-h-12 w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint ${isSelected ? "bg-primary/10 text-foreground" : isActive ? "bg-background text-foreground" : "text-foreground hover:bg-background"}`}
+                  >
+                    <span className="min-w-0">
+                      <span className="mr-2 inline-block min-w-8 rounded-md bg-panel px-1.5 py-0.5 text-center text-[10px] font-bold text-muted-foreground">#{car.code}</span>
+                      <span className="text-sm">{car.name}</span>
+                    </span>
+                    {isSelected ? <span className="shrink-0 text-xs font-semibold text-primary" aria-label="Selected">✓</span> : null}
+                  </button>
+                );
+              }) : (
+                <div className="px-4 py-10 text-center">
+                  <p className="text-sm font-medium text-foreground">No matching vehicles</p>
+                  <p className="mt-1 text-xs text-muted-foreground">Try another spelling or search by catalog number.</p>
+                </div>
+              )}
+            </div>
+            <footer className="border-t border-border px-4 py-3 text-center text-[10px] text-muted-foreground sm:px-5">
+              Use ↑ and ↓ to browse, Enter to select, or Esc to close.
+            </footer>
+          </section>
+        </div>,
+        document.body,
+      ) : null}
+    </>
   );
 }
 
@@ -327,16 +519,14 @@ export function FleetVehicleFinder() {
                               <label htmlFor={`model-${match.imageId}`} className="mb-1.5 block text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
                                 {match.selectedVehicle ? "Your catalog model selection" : "Choose model from the catalog"} · {match.game.toUpperCase()}
                               </label>
-                              <select
+                              <FleetCatalogPicker
                                 id={`model-${match.imageId}`}
-                                value={match.selectedVehicle?.code ?? ""}
-                                disabled={savingVehicleIds.includes(match.imageId) || catalogs[match.game].length === 0}
-                                onChange={(event) => applyCatalogSelection(match.imageId, match.game as CatalogGame, event.target.value)}
-                                className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground disabled:opacity-50"
-                              >
-                                <option value="">{match.selectedVehicle ? "Clear selection · use AI label" : `Select a ${match.game.toUpperCase()} vehicle…`}</option>
-                                {catalogs[match.game].map((car) => <option key={`${car.game}-${car.code}`} value={car.code}>#{car.code} · {car.name}</option>)}
-                              </select>
+                                game={match.game as CatalogGame}
+                                options={catalogs[match.game as CatalogGame]}
+                                value={match.selectedVehicle ? String(match.selectedVehicle.code) : ""}
+                                disabled={savingVehicleIds.includes(match.imageId) || catalogs[match.game as CatalogGame].length === 0}
+                                onChange={(code) => applyCatalogSelection(match.imageId, match.game as CatalogGame, code)}
+                              />
                               {savingVehicleIds.includes(match.imageId) ? <p className="mt-1.5 text-[10px] text-muted-foreground">Saving your model choice…</p> : null}
                             </div>
                           ) : null}
@@ -355,10 +545,16 @@ export function FleetVehicleFinder() {
                         <div key={`bulk-${key}`} className="rounded-2xl border border-blueprint/30 bg-blueprint/5 p-3">
                           <label htmlFor={`bulk-${key}`} className="mb-1.5 block text-[10px] font-bold uppercase tracking-[0.12em] text-blueprint">Apply one model to all {group.length} {game.toUpperCase()} photos</label>
                           <div className="flex gap-2">
-                            <select id={`bulk-${key}`} value={bulkVehicleCodes[key] ?? ""} onChange={(event) => setBulkVehicleCodes((current) => ({ ...current, [key]: event.target.value }))} className="min-w-0 flex-1 rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground">
-                              <option value="">Choose a catalog model…</option>
-                              {catalogs[game].map((car) => <option key={`${game}-${car.code}`} value={car.code}>#{car.code} · {car.name}</option>)}
-                            </select>
+                            <div className="min-w-0 flex-1">
+                              <FleetCatalogPicker
+                                id={`bulk-${key}`}
+                                game={game}
+                                options={catalogs[game]}
+                                value={bulkVehicleCodes[key] ?? ""}
+                                disabled={catalogs[game].length === 0 || bulkSavingKey === key}
+                                onChange={(code) => setBulkVehicleCodes((current) => ({ ...current, [key]: code }))}
+                              />
+                            </div>
                             <button type="button" disabled={!bulkVehicleCodes[key] || bulkSavingKey === key} onClick={() => void applyCatalogSelectionToGroup(message.searchId!, game, bulkVehicleCodes[key]!, group.map((match) => match.imageId))} className="shrink-0 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-50">
                               {bulkSavingKey === key ? "Saving…" : "Apply to all"}
                             </button>

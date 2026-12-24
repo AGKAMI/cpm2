@@ -48,6 +48,8 @@ const SEARCH_ALIASES: Record<string, string[]> = {
   silver: ["chrome", "metallic"],
   chrome: ["silver"],
   challenger: ["dodge"],
+  chevy: ["chevrolet"],
+  chevrolet: ["chevy"],
   "300c": ["chrysler", "chrysler 300c"],
   chrysler: ["300c"],
   bmw: ["beemer"],
@@ -58,8 +60,9 @@ const SEARCH_ALIASES: Record<string, string[]> = {
   satchel: ["bag", "handbag", "purse"],
   backpack: ["bag", "rucksack"],
   rucksack: ["backpack", "bag"],
-  volkswagen: ["vw"],
-  vw: ["volkswagen"],
+  volkswagen: ["vw", "vws"],
+  vw: ["volkswagen", "vws"],
+  vws: ["vw", "volkswagen"],
   badge: ["emblem", "logo", "insignia", "roundel"],
   emblem: ["badge", "logo", "insignia", "roundel"],
   logo: ["badge", "emblem", "insignia", "roundel"],
@@ -69,7 +72,7 @@ const SEARCH_ALIASES: Record<string, string[]> = {
 
 const NEGATION_WORDS = new Set(["avoid", "except", "minus", "no", "not", "without"]);
 const VEHICLE_ANCHORS = new Set([
-  ...["acura", "alfa", "aston", "audi", "bentley", "bmw", "bugatti", "buick", "cadillac", "chevrolet", "chevy", "chrysler", "dodge", "ferrari", "fiat", "ford", "gmc", "honda", "hyundai", "infiniti", "jaguar", "jeep", "kia", "lamborghini", "landrover", "lexus", "lincoln", "lotus", "maserati", "mazda", "mclaren", "mercedes", "benz", "mini", "mitsubishi", "nissan", "opel", "pagani", "peugeot", "porsche", "ram", "renault", "rollsroyce", "subaru", "suzuki", "tesla", "toyota", "volkswagen", "vw", "volvo", "amg", "denali", "demon", "hellcat", "srt", "gti", "gtr", "type", "ralliart", "sti", "hd"].flatMap((anchor) => words(anchor)),
+  ...["acura", "alfa", "aston", "audi", "bentley", "bmw", "bugatti", "buick", "cadillac", "chevrolet", "chevy", "chrysler", "dodge", "ferrari", "fiat", "ford", "gmc", "honda", "hyundai", "infiniti", "jaguar", "jeep", "kia", "lamborghini", "landrover", "lexus", "lincoln", "lotus", "maserati", "mazda", "mclaren", "mercedes", "benz", "mini", "mitsubishi", "nissan", "opel", "pagani", "peugeot", "porsche", "ram", "renault", "rollsroyce", "subaru", "suzuki", "tesla", "toyota", "volkswagen", "vw", "vws", "volvo", "amg", "denali", "demon", "hellcat", "srt", "gti", "gtr", "type", "ralliart", "sti", "hd"].flatMap((anchor) => words(anchor)),
 ]);
 function fold(value: string): string {
   return value
@@ -181,11 +184,36 @@ export function filterFleetBadgeCloseupHits(hits: FleetImageSearchHit[]): FleetI
 
 /** Brand, model-code, and trim terms are required even in a possible-match result. */
 export function fleetImageAnchorTerms(question: string): string[] {
-  return queryTerms(question).positive.filter((term) => VEHICLE_ANCHORS.has(term) || /^(?=.*\d)[a-z0-9]+$/i.test(term));
+  const terms = queryTerms(question).positive;
+  const isAnchor = (term: string) => VEHICLE_ANCHORS.has(term) || /^(?=.*\d)[a-z0-9]+$/i.test(term);
+  const direct = [...new Set(terms.filter(isAnchor))];
+  if (direct.length) return direct;
+  const expanded = terms.flatMap((term) => searchAliasesForTerm(term).flatMap((alias) => words(alias)));
+  return [...new Set(expanded.filter(isAnchor))];
+}
+
+/** Split a comma-separated request into the independent vehicle targets the user listed. */
+export function splitFleetPhotoSearchTargets(question: string): string[] {
+  const withoutLeadIn = question.trim().replace(/^(?:(?:i(?:'|’)m|i am)\s+)?(?:looking for|search(?:ing)? for|find|show me)\s+/i, "");
+  const targets = withoutLeadIn.split(/[,;\n]+/).map((target) => target.trim()).filter(Boolean);
+  return targets.length > 1 ? targets : [];
+}
+
+/** Treat slash-separated model names as alternatives, not simultaneous requirements. */
+export function expandFleetPhotoTargetAlternatives(target: string): string[] {
+  const alternatives = target.split("/").map((part) => part.trim()).filter(Boolean);
+  if (alternatives.length < 2) return [target.trim()];
+  const firstWords = alternatives[0]!.split(/\s+/).filter(Boolean);
+  const prefix = firstWords.length > 1 ? firstWords.slice(0, -1).join(" ") : "";
+  return alternatives.map((alternative, index) => {
+    if (index === 0 || !prefix) return alternative;
+    return `${prefix} ${alternative}`;
+  });
 }
 
 /** Detect short conversational feedback that means continue the previous photo search. */
 export function isFleetPhotoSearchContinuation(question: string): boolean {
+  if (/^[.!?…]{2,}$/.test(question.trim())) return true;
   const text = fold(question);
   return /^(?:nope|nah|no thanks|not that|not this|the last one|last one|another(?: one)?|next|different(?: one)?|one more|show me another|try another)\b/.test(text)
     || /^(?:no|nope|nah)$/.test(text);
@@ -218,9 +246,16 @@ function candidateWords(record: FleetImageSearchRecord): { all: Set<string>; nam
   return { all: new Set([...name, ...notes, ...description]), name, notes, description };
 }
 
+function searchAliasesForTerm(term: string): string[] {
+  const direct = SEARCH_ALIASES[term];
+  if (direct) return direct;
+  const closeAlias = Object.keys(SEARCH_ALIASES).find((alias) => editDistanceAtMostOne(term, alias));
+  return closeAlias ? SEARCH_ALIASES[closeAlias] ?? [] : [];
+}
+
 function termMatches(term: string, corpus: Set<string>): boolean {
   if (corpus.has(term)) return true;
-  const aliases = SEARCH_ALIASES[term] ?? [];
+  const aliases = searchAliasesForTerm(term);
   if (aliases.some((alias) => words(alias).some((word) => corpus.has(word)))) return true;
   return [...corpus].some((word) => editDistanceAtMostOne(term, word));
 }

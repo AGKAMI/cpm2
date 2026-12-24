@@ -91,6 +91,7 @@ const queryCases: Array<{ name: string; query: string; expected: number[] }> = [
   { name: "29 exact BMW model number", query: "M5", expected: [5] },
   { name: "30 make name", query: "BMW", expected: [5] },
   { name: "31 VW abbreviation", query: "VW", expected: [4] },
+  { name: "31a plural VW shorthand", query: "vws", expected: [4] },
   { name: "32 full Volkswagen make", query: "Volkswagen", expected: [4] },
   { name: "33 compound paint name", query: "blue grey", expected: [4] },
   { name: "34 US spelling alias", query: "gray", expected: [4] },
@@ -156,6 +157,8 @@ describe("Fleet saved-description search · 50 edge cases", () => {
 
   it("47 does not classify a missing text hit as a photo lookup", () => {
     assert.equal(isFleetPhotoLookup("show me the purple car", [],), false);
+    assert.equal(isFleetPhotoLookupIntent("VW"), true);
+    assert.equal(isFleetPhotoLookupIntent("vws"), true);
     assert.equal(isFleetPhotoLookupIntent("show me the purple car"), true);
     assert.equal(isFleetPhotoLookupIntent("Which account has my red leather handbag?"), true);
   });
@@ -248,6 +251,88 @@ describe("Fleet saved-description search · 50 edge cases", () => {
     })));
     assert.equal(result.imageIds.length, brandPhotos.length);
     assert.deepEqual(new Set(result.imageIds), new Set(brandPhotos.map((photo) => photo.imageId)));
+  });
+
+  it("finds every VW photo and restricts results to the selected CPM game", async () => {
+    const vwPhotos = Array.from({ length: 9 }, (_, index) => ({
+      imageId: 3000 + index,
+      accountId: 400 + index,
+      accountLabel: `vw${index}@example.test`,
+      game: index < 4 ? "cpm1" : "cpm2",
+      vehicleName: "Volkswagen · model unconfirmed",
+      description: "Volkswagen vehicle; model unconfirmed.",
+      designNotes: "",
+      confidence: 0.8,
+      imageUrl: "",
+    }));
+    const accounts = vwPhotos.map((photo) => ({
+      accountId: photo.accountId, accountLabel: photo.accountLabel, game: photo.game,
+      cash: 0, coins: 0, cars: 1, baseSlots: 0, extraSlots: 0, notes: "", archived: false,
+    }));
+
+    const oldFetch = globalThis.fetch;
+    globalThis.fetch = async () => { throw new Error("VW photo search should use saved descriptions, not Gemini selection"); };
+    try {
+      const cpm1 = await askFleetLedgerQuestion("I'm looking for vws", vwPhotos, accounts, [], [], "cpm1");
+      assert.deepEqual(cpm1.imageIds, [3000, 3001, 3002, 3003]);
+      assert.deepEqual(cpm1.accountIds, [400, 401, 402, 403]);
+
+      const allGames = await askFleetLedgerQuestion("I'm looking for vws", vwPhotos, accounts);
+      assert.equal(allGames.imageIds.length, vwPhotos.length);
+      assert.deepEqual(new Set(allGames.imageIds), new Set(vwPhotos.map((photo) => photo.imageId)));
+    } finally {
+      globalThis.fetch = oldFetch;
+    }
+  });
+
+  it("does not return make-only cars as matches for comma-separated model requests", async () => {
+    const records = [
+      { imageId: 610, accountId: 710, accountLabel: "ford@example.test", game: "cpm1", vehicleName: "Ford · model unconfirmed", description: "Ford vehicle; model unconfirmed.", designNotes: "", confidence: 0.8, imageUrl: "" },
+      { imageId: 611, accountId: 711, accountLabel: "chevy@example.test", game: "cpm1", vehicleName: "Chevrolet · model unconfirmed", description: "Chevrolet vehicle; model unconfirmed.", designNotes: "", confidence: 0.8, imageUrl: "" },
+      { imageId: 612, accountId: 712, accountLabel: "toyota@example.test", game: "cpm1", vehicleName: "Toyota · model unconfirmed", description: "Toyota vehicle; model unconfirmed.", designNotes: "", confidence: 0.8, imageUrl: "" },
+      { imageId: 613, accountId: 713, accountLabel: "bmw@example.test", game: "cpm1", vehicleName: "BMW · model unconfirmed", description: "BMW vehicle; model unconfirmed.", designNotes: "", confidence: 0.8, imageUrl: "" },
+    ];
+    const accounts = records.map((record) => ({
+      accountId: record.accountId, accountLabel: record.accountLabel, game: record.game,
+      cash: 0, coins: 0, cars: 1, baseSlots: 0, extraSlots: 0, notes: "", archived: false,
+    }));
+    const oldFetch = globalThis.fetch;
+    globalThis.fetch = async () => { throw new Error("Multi-vehicle photo lookup must not ask Gemini to pick arbitrary images"); };
+    try {
+      const result = await askFleetLedgerQuestion(
+        "Looking for muatang GTD/darkhorse, chevrolet ZL1, ford FOCUS, toyota YARIS",
+        records,
+        accounts,
+      );
+      assert.deepEqual(result.imageIds, []);
+      assert.deepEqual(result.accountIds, []);
+      assert.match(result.answer, /didn't include make-only guesses or unrelated cars/i);
+    } finally {
+      globalThis.fetch = oldFetch;
+    }
+  });
+
+  it("finds multi-vehicle model matches separately and treats slash names as alternatives", async () => {
+    const records = [
+      { imageId: 620, accountId: 720, accountLabel: "mustang@example.test", game: "cpm1", vehicleName: "Ford Mustang GTD", description: "Ford Mustang GTD coupe.", designNotes: "", confidence: 0.95, imageUrl: "" },
+      { imageId: 621, accountId: 721, accountLabel: "chevrolet@example.test", game: "cpm1", vehicleName: "Chevrolet Camaro ZL1", description: "Chevrolet Camaro ZL1.", designNotes: "", confidence: 0.95, imageUrl: "" },
+      { imageId: 622, accountId: 722, accountLabel: "focus@example.test", game: "cpm1", vehicleName: "Ford Focus", description: "Ford Focus hatchback.", designNotes: "", confidence: 0.95, imageUrl: "" },
+      { imageId: 623, accountId: 723, accountLabel: "yaris@example.test", game: "cpm1", vehicleName: "Toyota Yaris", description: "Toyota Yaris hatchback.", designNotes: "", confidence: 0.95, imageUrl: "" },
+      { imageId: 624, accountId: 724, accountLabel: "other@example.test", game: "cpm1", vehicleName: "Ford · model unconfirmed", description: "Ford vehicle; model unconfirmed.", designNotes: "", confidence: 0.95, imageUrl: "" },
+    ];
+    const accounts = records.map((record) => ({
+      accountId: record.accountId, accountLabel: record.accountLabel, game: record.game,
+      cash: 0, coins: 0, cars: 1, baseSlots: 0, extraSlots: 0, notes: "", archived: false,
+    }));
+    const result = await askFleetLedgerQuestion(
+      "Looking for muatang GTD/darkhorse, chevrolet ZL1, ford FOCUS, toyota YARIS",
+      records,
+      accounts,
+    );
+    assert.deepEqual(result.imageIds, [620, 621, 622, 623]);
+    assert.deepEqual(result.accountIds, [720, 721, 722, 723]);
+    assert.equal(result.partialImageIds, undefined);
+    assert.match(result.answer, /exact indexed photo matches for all 4/i);
   });
 
   it("51 refuses a Chrysler/Mopar partial hit when the query also requires a Demon", async () => {
@@ -376,6 +461,7 @@ describe("Fleet saved-description search · 50 edge cases", () => {
   });
 
   it("59 understands rejection and next-result follow-ups and never repeats excluded photos", async () => {
+    assert.equal(isFleetPhotoSearchContinuation("...."), true);
     assert.equal(isFleetPhotoSearchContinuation("Nope"), true);
     assert.equal(isFleetPhotoSearchContinuation("Nah the last one ain't even a Mercedes"), true);
     assert.equal(isFleetPhotoSearchContinuation("Another one"), true);

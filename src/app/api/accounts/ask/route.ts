@@ -11,11 +11,13 @@ import {
   FLEET_IMAGE_ANALYSIS_VERSION,
 } from "@/lib/fleet-image-analysis";
 import { rateLimited } from "@/lib/auth";
+import { isFleetPhotoLookupIntent } from "@/lib/fleet-image-matching";
 
 type Body = {
   question?: unknown;
   history?: unknown;
   excludedImageIds?: unknown;
+  game?: unknown;
 };
 
 export const dynamic = "force-dynamic";
@@ -70,7 +72,7 @@ export async function POST(request: Request) {
     const db = await getTursoDb();
     const body = (await readJson(request)) as Body;
     const question = typeof body.question === "string" ? body.question.trim() : "";
-    if (question.length < 3 || question.length > 500) {
+    if ((question.length < 3 && !isFleetPhotoLookupIntent(question)) || question.length > 500) {
       return fail({ status: 400, body: { error: { code: "INVALID_QUESTION", message: "Ask a question between 3 and 500 characters." } } });
     }
     const history = Array.isArray(body.history)
@@ -84,11 +86,12 @@ export async function POST(request: Request) {
     const excludedImageIds = Array.isArray(body.excludedImageIds)
       ? body.excludedImageIds.map(Number).filter((id) => Number.isSafeInteger(id) && id > 0).slice(0, 300)
       : [];
+    const gameFilter = body.game === "cpm1" || body.game === "cpm2" ? body.game : "all";
     const [images, accounts] = await Promise.all([
       fleetVehicleSearchContext(identity.userId),
       fleetLedgerAccountContext(identity.userId),
     ]);
-    const result = await askFleetLedgerQuestion(question, images, accounts, history, excludedImageIds);
+    const result = await askFleetLedgerQuestion(question, images, accounts, history, excludedImageIds, gameFilter);
     const byId = new Map(images.map((match) => [match.imageId, match]));
     const partialImageIds = new Set(result.partialImageIds ?? []);
     const matches = result.imageIds.flatMap((id) => {

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import { isFleetPhotoSearchContinuation, safeFleetVehicleLabel } from "@/lib/fleet-image-matching";
+import { isFleetPhotoLookupIntent, isFleetPhotoSearchContinuation, safeFleetVehicleLabel } from "@/lib/fleet-image-matching";
 
 type Match = {
   imageId: number;
@@ -28,6 +28,7 @@ type Match = {
 type AccountMatch = { accountId: number; accountLabel: string; game: string; archived: boolean };
 type CatalogCar = { code: number; name: string; game: "cpm1" | "cpm2" };
 type CatalogGame = "cpm1" | "cpm2";
+type GameFilter = "all" | CatalogGame;
 type Message = { role: "user" | "assistant"; text: string; matches?: Match[]; accounts?: AccountMatch[]; searchId?: string };
 type PhotoSearchState = { query: string; searchId: string; excludedImageIds: number[]; shownImageIds: number[] };
 
@@ -254,6 +255,7 @@ export function FleetVehicleFinder() {
   const [question, setQuestion] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
   const [photoSearch, setPhotoSearch] = useState<PhotoSearchState | null>(null);
+  const [gameFilter, setGameFilter] = useState<GameFilter>("all");
   const [catalogs, setCatalogs] = useState<Record<CatalogGame, CatalogCar[]>>({ cpm1: [], cpm2: [] });
   const [savingVehicleIds, setSavingVehicleIds] = useState<number[]>([]);
   const [bulkVehicleCodes, setBulkVehicleCodes] = useState<Record<string, string>>({});
@@ -311,9 +313,10 @@ export function FleetVehicleFinder() {
     event.preventDefault();
     const text = question.trim();
     const continuing = Boolean(photoSearch && isFleetPhotoSearchContinuation(text));
-    if ((text.length < 3 && !continuing) || busy) return;
+    if ((text.length < 3 && !continuing && !isFleetPhotoLookupIntent(text)) || busy) return;
     const query = continuing && photoSearch ? photoSearch.query : text;
     const searchId = continuing && photoSearch ? photoSearch.searchId : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const searchGame = gameFilter;
     const newlyExcluded = continuing && photoSearch ? photoSearch.shownImageIds : [];
     const excludedImageIds = continuing && photoSearch
       ? [...new Set([...photoSearch.excludedImageIds, ...newlyExcluded])]
@@ -330,6 +333,7 @@ export function FleetVehicleFinder() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           question: query,
+          game: searchGame,
           excludedImageIds,
           history: messages.slice(-8).map(({ role, text: content }) => ({ role, text: content })),
         }),
@@ -570,9 +574,27 @@ export function FleetVehicleFinder() {
             </div>
 
             <form onSubmit={submit} className="shrink-0 border-t border-border bg-panel/90 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:px-5 sm:py-4">
+              <div className="mb-2 flex items-center gap-2 overflow-x-auto" role="group" aria-label="Choose which game's photos to search">
+                <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Photos from</span>
+                {([
+                  ["all", "Both games"],
+                  ["cpm1", "CPM1"],
+                  ["cpm2", "CPM2"],
+                ] as const).map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={gameFilter === value}
+                    onClick={() => setGameFilter(value)}
+                    className={`min-h-8 shrink-0 rounded-full border px-3 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blueprint ${gameFilter === value ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background text-muted-foreground hover:text-foreground"}`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
               <div className="flex items-end gap-2 rounded-[20px] border border-border bg-background p-1.5 shadow-sm focus-within:border-blueprint">
                 <input value={question} onChange={(event) => setQuestion(event.target.value)} maxLength={500} placeholder="Describe the item or photo you’re looking for…" className="min-h-11 min-w-0 flex-1 bg-transparent px-3 py-2 text-sm text-foreground outline-none placeholder:text-muted-foreground" aria-label="Describe a photo or item to find" />
-                <button type="submit" disabled={busy || (question.trim().length < 3 && !(photoSearch && isFleetPhotoSearchContinuation(question.trim())))} className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-primary text-lg font-semibold text-primary-foreground transition hover:bg-ink disabled:cursor-not-allowed disabled:opacity-40" aria-label="Send question">↑</button>
+                <button type="submit" disabled={busy || (question.trim().length < 3 && !isFleetPhotoLookupIntent(question.trim()) && !(photoSearch && isFleetPhotoSearchContinuation(question.trim())))} className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-primary text-lg font-semibold text-primary-foreground transition hover:bg-ink disabled:cursor-not-allowed disabled:opacity-40" aria-label="Send question">↑</button>
               </div>
               <p className="mt-2 text-center text-[10px] text-muted-foreground">AI answers can be imperfect. Confirm important account details in your ledger.</p>
             </form>

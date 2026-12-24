@@ -1,6 +1,7 @@
 import { fail, ok, readJson } from "@/lib/route";
 import { resolveFleetUser } from "@/lib/fleet-identity";
 import { rateLimited } from "@/lib/auth";
+import { isFleetPhotoLookupIntent } from "@/lib/fleet-image-matching";
 import {
   askFleetLedgerQuestion,
   fleetLedgerAccountContext,
@@ -9,7 +10,7 @@ import {
 
 export const dynamic = "force-dynamic";
 
-type Body = { question?: unknown; history?: unknown; excludedImageIds?: unknown };
+type Body = { question?: unknown; history?: unknown; excludedImageIds?: unknown; game?: unknown };
 
 /**
  * Compatibility endpoint for the compact Fleet chat UI, which posts to
@@ -38,7 +39,7 @@ export async function POST(request: Request) {
 
     const body = (await readJson(request)) as Body;
     const question = typeof body.question === "string" ? body.question.trim() : "";
-    if (question.length < 3 || question.length > 500) {
+    if ((question.length < 3 && !isFleetPhotoLookupIntent(question)) || question.length > 500) {
       return fail({
         status: 400,
         body: { error: { code: "INVALID_QUESTION", message: "Ask a question between 3 and 500 characters." } },
@@ -57,11 +58,12 @@ export async function POST(request: Request) {
     const excludedImageIds = Array.isArray(body.excludedImageIds)
       ? body.excludedImageIds.map(Number).filter((id) => Number.isSafeInteger(id) && id > 0).slice(0, 300)
       : [];
+    const gameFilter = body.game === "cpm1" || body.game === "cpm2" ? body.game : "all";
     const [images, accounts] = await Promise.all([
       fleetVehicleSearchContext(identity.userId),
       fleetLedgerAccountContext(identity.userId),
     ]);
-    const result = await askFleetLedgerQuestion(question, images, accounts, history, excludedImageIds);
+    const result = await askFleetLedgerQuestion(question, images, accounts, history, excludedImageIds, gameFilter);
     const imageById = new Map(images.map((image) => [image.imageId, image]));
     const accountId = result.accountIds[0] ?? null;
     const evidence = result.imageIds

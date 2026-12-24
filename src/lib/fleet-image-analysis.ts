@@ -1,12 +1,14 @@
 import { getTursoDb } from "./db-turso.ts";
 import { getFleetUpload } from "./fleet-uploads.ts";
-import { carByCode } from "./car-catalog.ts";
+import { CAR_CATALOG, carByCode } from "./car-catalog.ts";
 import { isGameType } from "./constants.ts";
 import {
   extractFleetVehicleBrand,
   fleetImageAnchorTerms,
   fleetImageDisplayUrl,
   fleetImageQueryTermCount,
+  filterFleetBadgeCloseupHits,
+  isFleetBadgeCloseupQuery,
   isFleetPhotoLookup,
   isFleetPhotoSearchContinuation,
   isFleetPhotoLookupIntent,
@@ -14,6 +16,8 @@ import {
   matchFleetImageDescriptions,
   topFleetPhotoMatches,
 } from "./fleet-image-matching.ts";
+
+export const FLEET_IMAGE_ANALYSIS_VERSION = 3;
 
 const GEMINI_ENDPOINT =
   "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent";
@@ -24,6 +28,82 @@ type GeminiResponse = {
 
 function responseText(data: GeminiResponse): string {
   return data.candidates?.[0]?.content?.parts?.map((part) => part.text ?? "").join("").trim() ?? "";
+}
+
+function modelText(value: string): string[] {
+  return value.toLocaleLowerCase("en").replace(/[^a-z0-9]+/g, " ").trim().split(/\s+/).filter(Boolean);
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * Remove unconfirmed catalog-model claims from a saved description. A Gemini
+ * label such as "Volkswagen Golf" is not enough to name a Golf when the photo
+ * only shows a VW emblem or cropped panel. Keep the make and visible details.
+ */
+export function safeFleetImageDescription(input: {
+  description: string;
+  brandName: string;
+  fallbackName: string;
+  modelName?: string;
+  modelConfidence?: number | null;
+  modelEvidence?: string;
+  subjectType?: string;
+  selectedModel?: string;
+}): string {
+  const text = input.description.trim();
+  const supported = Boolean(input.selectedModel) || (
+    input.subjectType === "vehicle"
+    && Boolean(input.modelName?.trim())
+    && (input.modelConfidence ?? 0) >= 0.92
+    && ["readable_model_badge", "distinctive_full_body"].includes(input.modelEvidence ?? "")
+  );
+  if (!text || supported) return text;
+
+  const brand = modelText(input.brandName || extractFleetVehicleBrand(input.fallbackName));
+  if (!brand.length) return text;
+  const candidates = new Set<string>();
+  const addSuffix = (value: string) => {
+    const tokens = modelText(value);
+    for (let index = 0; index <= tokens.length - brand.length; index++) {
+      if (brand.every((word, offset) => tokens[index + offset] === word)) {
+        const suffix = tokens.slice(index + brand.length).filter((word) => !["vehicle", "car", "model", "unconfirmed"].includes(word));
+        if (suffix.length) {
+          candidates.add(suffix.join(" "));
+          for (const token of suffix) if (/^mk\d+$/i.test(token)) candidates.add(token);
+        }
+        return;
+      }
+    }
+  };
+  addSuffix(input.fallbackName);
+  for (const car of CAR_CATALOG) addSuffix(car.name);
+
+  let safe = text;
+  let changed = false;
+  for (const phrase of [...candidates].sort((a, b) => b.length - a.length)) {
+    const pattern = phrase.split(" ").map(escapeRegExp).join("[\\s-]+");
+    const matcher = new RegExp(`\\b(?:(?:likely|probably|possibly|appears to be|identified as|recognizable as)\\s+(?:a|an|the)?\\s+)?${pattern}\\b(?![\\s-]+badge\\b)`, "ig");
+    safe = safe.replace(matcher, () => {
+      changed = true;
+      return "";
+    });
+  }
+  if (changed) {
+    safe = safe
+      .replace(/\b(?:likely|probably|possibly)\s+(?:to be\s+)?(?:a|an|the)\s+(?:[a-z0-9-]+\s+)?generation\b/gi, "")
+      .replace(/\bgeneration\b/gi, "")
+      .replace(/\s+([,.;:])/g, "$1")
+      .replace(/([,;:])\s*([,;:])/g, "$1")
+      .replace(/,\s*,/g, ",")
+      .replace(/\s{2,}/g, " ")
+      .replace(/\b(?:a|an|the)\s+(?=hatchback|sedan|coupe|suv|wagon|pickup|van|truck|vehicle)\b/gi, "")
+      .trim();
+  }
+  if (!/model unconfirmed/i.test(safe)) safe = `${safe.replace(/[.\s]+$/, "")}. Model unconfirmed.`;
+  return safe;
 }
 
 async function geminiJson(prompt: string, image?: { mimeType: string; base64: string }): Promise<string> {
@@ -121,7 +201,7 @@ export async function analyzeFleetImageBatch(limit = 4): Promise<{ analyzed: num
             JOIN fleet_account_images i ON i.id = a.image_id
            WHERE a.status IN ('pending', 'failed')
               OR (a.status = 'processing' AND a.analyzed_at < ?)
-              OR (a.status = 'analyzed' AND a.analysis_version < 3)
+              OR (a.status = 'analyzed' AND a.analysis_version < ${FLEET_IMAGE_ANALYSIS_VERSION})
            ORDER BY i.uploaded_at ASC
            LIMIT ?`,
     args: [staleBefore, limit],
@@ -136,7 +216,7 @@ export async function analyzeFleetImageBatch(limit = 4): Promise<{ analyzed: num
       sql: `UPDATE fleet_image_analysis
                SET status = 'processing', analyzed_at = ?
              WHERE image_id = ?
-               AND (status IN ('pending', 'failed') OR (status = 'processing' AND analyzed_at < ?) OR (status = 'analyzed' AND analysis_version < 3))`,
+               AND (status IN ('pending', 'failed') OR (status = 'processing' AND analyzed_at < ?) OR (status = 'analyzed' AND analysis_version < ${FLEET_IMAGE_ANALYSIS_VERSION}))`,
       args: [claimTime, imageId, staleBefore],
     });
     // Another concurrent post-response/cron worker claimed it first.
@@ -147,22 +227,30 @@ export async function analyzeFleetImageBatch(limit = 4): Promise<{ analyzed: num
       if (!upload) throw new Error("Image file not found in fleet storage.");
       if (!upload.contentType.startsWith("image/")) throw new Error("Stored file is not an image.");
       const raw = await geminiJson(
-        `Analyze this account-gallery image for visual search. Describe the main visible subject or item(s), including vehicles, clothing, bags, accessories, animals, places, or other objects. For a vehicle, identify its make only when supported by a visible badge/logo/text or a genuinely distinctive, unmistakable design. Never infer a model from a make badge alone: if the photo shows only a brand emblem or the exact model is not obvious, return an empty model and say the model is unconfirmed. Report a model only when its name is readable or its body is distinctive enough to identify one specific model, with modelConfidence at least 0.88 and modelEvidence set to readable_badge or distinctive_body. Use modelEvidence=make_badge_only or unclear otherwise, and leave model empty. Do not infer account credentials or personal data. If no useful subject is identifiable, say so clearly. Return JSON only: {"subjectType":"vehicle, non_vehicle, or unknown","brandName":"visible vehicle make or empty string","modelName":"specific model only when strongly supported, otherwise empty string","modelConfidence":0.0,"modelEvidence":"readable_badge, distinctive_body, make_badge_only, unclear, or not_applicable","vehicleName":"brand plus confirmed model, or a generic subject name; never guess an unconfirmed model","description":"plain-language visual description with searchable details","designNotes":"distinctive visible details, or empty string","confidence":0.0}. Confidence values must be 0 to 1.`,
+        `Analyze this account-gallery image for visual search. Describe the main visible subject or item(s), including vehicles, clothing, bags, accessories, animals, places, or other objects. For a vehicle, a readable manufacturer badge/logo may identify the MAKE only. A Volkswagen roundel means Volkswagen; it does not prove Golf, Passat, Touareg, or any other model. Never infer a model from a make badge, grille emblem, taillight, or cropped panel. A model is allowed only when a model-specific name/trim is clearly readable (not just the brand logo), or when enough of the full vehicle body is visible to distinguish one model confidently. Close-ups of badges, grilles, trunk lids, bumpers, or partial panels are not a distinctive full-body view. Require modelConfidence at least 0.92 and modelEvidence set to readable_model_badge or distinctive_full_body. Otherwise set modelName to empty, modelEvidence to make_badge_only or unclear, and vehicleName to the make plus “model unconfirmed”. The description and designNotes must also avoid naming or guessing any unconfirmed model; describe only visible details and explicitly say the model is unconfirmed. Do not infer account credentials or personal data. If no useful subject is identifiable, say so clearly. Return JSON only: {"subjectType":"vehicle, non_vehicle, or unknown","brandName":"visible vehicle make or empty string","modelName":"specific model only when strongly supported, otherwise empty string","modelConfidence":0.0,"modelEvidence":"readable_model_badge, distinctive_full_body, make_badge_only, unclear, or not_applicable","vehicleName":"brand plus confirmed model, or brand plus model unconfirmed; never guess an unconfirmed model","description":"plain-language visual description with searchable details and no unsupported model names","designNotes":"distinctive visible details, or empty string; no unsupported model names","confidence":0.0}. Confidence values must be 0 to 1.`,
         { mimeType: upload.contentType, base64: upload.buffer.toString("base64") },
       );
       const parsed = JSON.parse(raw) as Record<string, unknown>;
       const rawVehicleName = typeof parsed.vehicleName === "string" ? parsed.vehicleName.slice(0, 160) : "Unknown item";
-      const description = typeof parsed.description === "string" ? parsed.description.slice(0, 1800) : "";
-      const designNotes = typeof parsed.designNotes === "string" ? parsed.designNotes.slice(0, 1200) : "";
+      const rawDescription = typeof parsed.description === "string" ? parsed.description.slice(0, 1800) : "";
+      const rawDesignNotes = typeof parsed.designNotes === "string" ? parsed.designNotes.slice(0, 1200) : "";
       const subjectType = ["vehicle", "non_vehicle", "unknown"].includes(String(parsed.subjectType)) ? String(parsed.subjectType) : "unknown";
       const brandName = (typeof parsed.brandName === "string" ? parsed.brandName.trim().slice(0, 80) : "")
-        || extractFleetVehicleBrand(`${rawVehicleName} ${description} ${designNotes}`);
+        || extractFleetVehicleBrand(`${rawVehicleName} ${rawDescription} ${rawDesignNotes}`);
       const proposedModel = typeof parsed.modelName === "string" ? parsed.modelName.trim().slice(0, 80) : "";
       const modelEvidence = typeof parsed.modelEvidence === "string" ? parsed.modelEvidence.slice(0, 40) : "unclear";
       const modelConfidence = typeof parsed.modelConfidence === "number" && Number.isFinite(parsed.modelConfidence)
         ? Math.max(0, Math.min(1, parsed.modelConfidence)) : 0;
-      const modelName = modelConfidence >= 0.88 && ["readable_badge", "distinctive_body"].includes(modelEvidence)
+      const modelName = modelConfidence >= 0.92 && ["readable_model_badge", "distinctive_full_body"].includes(modelEvidence)
         ? proposedModel : "";
+      const description = safeFleetImageDescription({
+        description: rawDescription, brandName, fallbackName: rawVehicleName,
+        modelName, modelConfidence, modelEvidence, subjectType,
+      });
+      const designNotes = safeFleetImageDescription({
+        description: rawDesignNotes, brandName, fallbackName: rawVehicleName,
+        modelName, modelConfidence, modelEvidence, subjectType,
+      });
       const vehicleName = subjectType === "vehicle" || brandName
         ? safeFleetVehicleLabel({ brandName, modelName, modelConfidence, modelEvidence, subjectType: "vehicle", fallbackName: rawVehicleName })
         : rawVehicleName;
@@ -170,7 +258,7 @@ export async function analyzeFleetImageBatch(limit = 4): Promise<{ analyzed: num
         ? Math.max(0, Math.min(1, parsed.confidence)) : null;
       await db.execute({
         sql: `UPDATE fleet_image_analysis
-                 SET status = 'analyzed', vehicle_name = ?, brand_name = ?, model_name = ?, model_confidence = ?, model_evidence = ?, subject_type = ?, description = ?, design_notes = ?, confidence = ?, analysis_version = 3, analyzed_at = ?, error = ''
+                 SET status = 'analyzed', vehicle_name = ?, brand_name = ?, model_name = ?, model_confidence = ?, model_evidence = ?, subject_type = ?, description = ?, design_notes = ?, confidence = ?, analysis_version = ${FLEET_IMAGE_ANALYSIS_VERSION}, analyzed_at = ?, error = ''
                WHERE image_id = ?`,
         args: [vehicleName, brandName, modelName, modelConfidence, modelEvidence, subjectType, description, designNotes, confidence, new Date().toISOString(), imageId],
       });
@@ -233,11 +321,15 @@ export async function fleetVehicleSearchContext(userId: number): Promise<FleetVe
     const modelEvidence = String(row.model_evidence ?? "");
     const subjectType = String(row.subject_type ?? "");
     const analysisVersion = Number(row.analysis_version ?? 0);
-    const safeDescription = analysisVersion >= 3 ? description : (brandName ? `${brandName} vehicle; model unconfirmed.` : "");
-    const safeDesignNotes = analysisVersion >= 3 ? designNotes : "";
     const selectedGame = isGameType(String(row.selected_vehicle_game ?? "")) ? String(row.selected_vehicle_game) as "cpm1" | "cpm2" : null;
     const selectedCode = row.selected_vehicle_code === null || row.selected_vehicle_code === undefined ? null : Number(row.selected_vehicle_code);
     const selectedVehicle = selectedGame && selectedCode !== null ? carByCode(selectedCode, selectedGame) ?? null : null;
+    const safeDescription = analysisVersion >= 3
+      ? safeFleetImageDescription({ description, brandName, fallbackName: vehicleName, modelName, modelConfidence, modelEvidence, subjectType, selectedModel: selectedVehicle?.name })
+      : (brandName ? `${brandName} vehicle; model unconfirmed.` : "");
+    const safeDesignNotes = analysisVersion >= 3
+      ? safeFleetImageDescription({ description: designNotes, brandName, fallbackName: vehicleName, modelName, modelConfidence, modelEvidence, subjectType, selectedModel: selectedVehicle?.name })
+      : "";
     return {
       imageId: Number(row.image_id),
       accountId: Number(row.account_id),
@@ -251,7 +343,7 @@ export async function fleetVehicleSearchContext(userId: number): Promise<FleetVe
       subjectType,
       selectedVehicle: selectedVehicle ? { code: selectedVehicle.code, game: selectedVehicle.game, name: selectedVehicle.name } : null,
       analysisVersion,
-      displayDescription: analysisVersion >= 3 ? description : "This older photo description is being refreshed. The model is unconfirmed until the updated analysis is ready.",
+      displayDescription: analysisVersion >= 3 ? safeDescription : "This older photo description is being refreshed. The model is unconfirmed until the updated analysis is ready.",
       description: safeDescription,
       designNotes: safeDesignNotes,
       confidence: row.confidence === null ? null : Number(row.confidence),
@@ -330,9 +422,12 @@ export async function askFleetLedgerQuestion(
   const excluded = new Set(excludedImageIds.filter((id) => Number.isSafeInteger(id) && id > 0));
   const searchableMatches = matches.filter((match) => !excluded.has(match.imageId));
   const searchLimit = Math.max(8, searchableMatches.length);
-  const partialDescriptionHits = matchFleetImageDescriptions(question, searchableMatches, searchLimit);
+  const strictBadgeQuery = isFleetBadgeCloseupQuery(question);
+  const rankedPartialHits = matchFleetImageDescriptions(question, searchableMatches, searchLimit);
+  const partialDescriptionHits = strictBadgeQuery ? filterFleetBadgeCloseupHits(rankedPartialHits) : rankedPartialHits;
   if (isFleetPhotoLookupIntent(question) || isFleetPhotoLookup(question, partialDescriptionHits)) {
-    const descriptionHits = matchFleetImageDescriptions(question, searchableMatches, searchLimit, true);
+    const exactDescriptionHits = matchFleetImageDescriptions(question, searchableMatches, searchLimit, true);
+    const descriptionHits = strictBadgeQuery ? filterFleetBadgeCloseupHits(exactDescriptionHits) : exactDescriptionHits;
     if (descriptionHits.length) {
       const topHits = topFleetPhotoMatches(descriptionHits, descriptionHits.length, true);
       const matchedImages = topHits.map((hit) => hit.record);

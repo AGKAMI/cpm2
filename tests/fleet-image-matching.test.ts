@@ -12,7 +12,7 @@ const {
   matchFleetImageDescriptions,
   topFleetPhotoMatches,
 } = await import("../src/lib/fleet-image-matching.ts");
-const { askFleetLedgerQuestion } = await import("../src/lib/fleet-image-analysis.ts");
+const { askFleetLedgerQuestion, safeFleetImageDescription } = await import("../src/lib/fleet-image-analysis.ts");
 
 const images = [
   {
@@ -190,6 +190,52 @@ describe("Fleet saved-description search · 50 edge cases", () => {
     }), "MERCEDES-BENZ 280SL");
   });
 
+  it("removes guessed Volkswagen models from badge-only descriptions", () => {
+    const badgeOnly = safeFleetImageDescription({
+      description: "Close-up of a black Volkswagen grille, likely a Golf Mk7 based on the chrome bars, with a central VW emblem.",
+      brandName: "Volkswagen",
+      fallbackName: "VOLKSWAGEN GOLF MK7",
+      modelName: "Golf Mk7",
+      modelConfidence: 0.99,
+      modelEvidence: "readable_badge",
+      subjectType: "vehicle",
+    });
+    assert.match(badgeOnly, /Volkswagen/i);
+    assert.match(badgeOnly, /VW emblem/i);
+    assert.match(badgeOnly, /model unconfirmed/i);
+    assert.doesNotMatch(badgeOnly, /\bGolf\b|\bMK7\b/i);
+
+    const badgeText = safeFleetImageDescription({
+      description: "A black Volkswagen with a readable GTI badge on the tailgate, likely a Golf GTI.",
+      brandName: "Volkswagen",
+      fallbackName: "VOLKSWAGEN GOLF GTI",
+      modelEvidence: "make_badge_only",
+      subjectType: "vehicle",
+    });
+    assert.match(badgeText, /readable GTI badge/i);
+    assert.doesNotMatch(badgeText, /likely a Golf GTI/i);
+
+    const generation = safeFleetImageDescription({
+      description: "A Volkswagen hatchback, likely a Mk7 generation, shown from the front.",
+      brandName: "Volkswagen",
+      fallbackName: "VOLKSWAGEN GOLF MK7",
+      modelEvidence: "make_badge_only",
+      subjectType: "vehicle",
+    });
+    assert.doesNotMatch(generation, /likely|generation|Mk7/i);
+
+    const fullBody = safeFleetImageDescription({
+      description: "Full-body side view of a Volkswagen Golf Mk7 with distinctive hatchback proportions.",
+      brandName: "Volkswagen",
+      fallbackName: "VOLKSWAGEN GOLF MK7",
+      modelName: "Golf Mk7",
+      modelConfidence: 0.97,
+      modelEvidence: "distinctive_full_body",
+      subjectType: "vehicle",
+    });
+    assert.match(fullBody, /Golf Mk7/);
+  });
+
   it("returns every matching brand photo in one result set", async () => {
     const brandPhotos = Array.from({ length: 24 }, (_, index) => ({
       imageId: 1000 + index, accountId: 200 + index, accountLabel: `owner${index}@example.test`, game: "cpm2",
@@ -270,7 +316,7 @@ describe("Fleet saved-description search · 50 edge cases", () => {
   it("56 keeps vehicle brand and trim anchors in uncertain results", async () => {
     const query = "Looking for a Mercedes HD badge";
     const candidates = [
-      { imageId: 301, accountId: 51, accountLabel: "benz@example.test", game: "cpm1", vehicleName: "Mercedes-Benz S-Class", description: "Black sedan rear quarter with a Mercedes-Benz emblem and cyan tail light.", designNotes: "Mercedes-Benz emblem.", confidence: 0.94, imageUrl: "" },
+      { imageId: 301, accountId: 51, accountLabel: "benz@example.test", game: "cpm1", vehicleName: "Mercedes-Benz S-Class", description: "Tight close-up crop of a Mercedes-Benz emblem on the black sedan rear quarter beside a cyan tail light.", designNotes: "Close-up Mercedes-Benz emblem.", confidence: 0.94, imageUrl: "" },
       { imageId: 302, accountId: 52, accountLabel: "gmc@example.test", game: "cpm1", vehicleName: "GMC Sierra HD Denali", description: "Blue pickup with a visible DENALI HD badge and black wheels.", designNotes: "HD badge on front fender.", confidence: 0.93, imageUrl: "" },
     ];
     assert.deepEqual(fleetImageAnchorTerms(query), ["mercede", "hd"]);
@@ -284,8 +330,8 @@ describe("Fleet saved-description search · 50 edge cases", () => {
 
   it("57 finds badges described as emblems or logos without crossing into another make", async () => {
     const candidates = [
-      { imageId: 311, accountId: 61, accountLabel: "benz1@example.test", game: "cpm1", vehicleName: "Mercedes-Benz S-Class", description: "Black sedan rear quarter with a Mercedes-Benz emblem and cyan tail light.", designNotes: "Mercedes-Benz emblem.", confidence: 0.94, imageUrl: "" },
-      { imageId: 312, accountId: 62, accountLabel: "benz2@example.test", game: "cpm1", vehicleName: "Mercedes-AMG GT", description: "Black Mercedes sports coupe with a large three-pointed-star logo on the grille.", designNotes: "Mercedes logo.", confidence: 0.93, imageUrl: "" },
+      { imageId: 311, accountId: 61, accountLabel: "benz1@example.test", game: "cpm1", vehicleName: "Mercedes-Benz S-Class", description: "Tight close-up crop of a Mercedes-Benz emblem on the black sedan rear quarter beside a cyan tail light.", designNotes: "Close-up Mercedes-Benz emblem.", confidence: 0.94, imageUrl: "" },
+      { imageId: 312, accountId: 62, accountLabel: "benz2@example.test", game: "cpm1", vehicleName: "Mercedes-AMG GT", description: "Tight close-up detail of the large three-pointed-star Mercedes logo on the grille.", designNotes: "Mercedes logo close-up.", confidence: 0.93, imageUrl: "" },
       { imageId: 313, accountId: 63, accountLabel: "gmc@example.test", game: "cpm1", vehicleName: "GMC Sierra HD Denali", description: "Blue pickup with a visible DENALI HD badge.", designNotes: "HD badge on front fender.", confidence: 0.93, imageUrl: "" },
     ];
     const accounts = candidates.map(({ accountId, accountLabel, game }) => ({ accountId, accountLabel, game, cash: 0, coins: 0, cars: 1, baseSlots: 0, extraSlots: 0, notes: "", archived: false }));
@@ -296,20 +342,19 @@ describe("Fleet saved-description search · 50 edge cases", () => {
     assert.deepEqual(next.imageIds, [312]);
   });
 
-  it("60 returns brand-matched photos as uncertain candidates when badge wording is missing", async () => {
+  it("60 returns only explicitly indexed VW badge close-ups, never full-car photos", async () => {
     const candidates = [
-      { imageId: 601, accountId: 71, accountLabel: "vw@example.test", game: "cpm1", vehicleName: "Volkswagen Golf · model unconfirmed", description: "Blue-grey Volkswagen hatchback parked in a garage.", designNotes: "Blue-grey body; silver wheels.", confidence: 0.9, imageUrl: "/api/accounts/71/images/vw.jpg" },
-      { imageId: 602, accountId: 72, accountLabel: "bmw@example.test", game: "cpm2", vehicleName: "BMW M5", description: "Black BMW sedan in a garage.", designNotes: "Black body.", confidence: 0.9, imageUrl: "/api/accounts/72/images/bmw.jpg" },
+      { imageId: 601, accountId: 71, accountLabel: "vw-close@example.test", game: "cpm1", vehicleName: "Volkswagen emblem close-up", description: "Tight close-up crop of a Volkswagen VW badge emblem against black grille texture; no full car visible.", designNotes: "Close-up VW roundel badge.", confidence: 0.9, imageUrl: "/api/accounts/71/images/vw-badge.jpg" },
+      { imageId: 602, accountId: 72, accountLabel: "vw-car@example.test", game: "cpm2", vehicleName: "Volkswagen Golf · model unconfirmed", description: "Full-body side profile of a blue VW Golf hatchback with the VW badge visible on its grille.", designNotes: "Full car photo; blue body; VW grille badge.", confidence: 0.95, imageUrl: "/api/accounts/72/images/vw-golf.jpg" },
+      { imageId: 603, accountId: 73, accountLabel: "vw-wide@example.test", game: "cpm1", vehicleName: "Volkswagen in garage", description: "Wide shot of a Volkswagen parked in a garage, showing the entire vehicle and front badge.", designNotes: "Whole car; front badge visible.", confidence: 0.88, imageUrl: "/api/accounts/73/images/vw-wide.jpg" },
+      { imageId: 604, accountId: 74, accountLabel: "bmw@example.test", game: "cpm2", vehicleName: "BMW badge close-up", description: "Macro close-up of a BMW roundel emblem.", designNotes: "BMW logo detail.", confidence: 0.9, imageUrl: "/api/accounts/74/images/bmw.jpg" },
     ];
-    const result = await askFleetLedgerQuestion("VW badges", candidates, [
-      { accountId: 71, accountLabel: "vw@example.test", game: "cpm1", cash: 0, coins: 0, cars: 1, baseSlots: 0, extraSlots: 0, notes: "", archived: false },
-      { accountId: 72, accountLabel: "bmw@example.test", game: "cpm2", cash: 0, coins: 0, cars: 1, baseSlots: 0, extraSlots: 0, notes: "", archived: false },
-    ]);
+    const accounts = candidates.map(({ accountId, accountLabel, game }) => ({ accountId, accountLabel, game, cash: 0, coins: 0, cars: 1, baseSlots: 0, extraSlots: 0, notes: "", archived: false }));
+    const result = await askFleetLedgerQuestion("Show me VW badges", candidates, accounts);
     assert.deepEqual(result.imageIds, [601]);
-    assert.deepEqual(result.partialImageIds, [601]);
+    assert.deepEqual(result.partialImageIds, undefined);
     assert.deepEqual(result.accountIds, [71]);
-    assert.match(result.answer, /closest photos/i);
-    assert.match(result.answer, /couldn't confirm every detail/i);
+    assert.match(result.answer, /found 1 matching photo/i);
   });
 
   it("58 returns every exact make-level photo in the first response", async () => {

@@ -60,10 +60,11 @@ const SEARCH_ALIASES: Record<string, string[]> = {
   rucksack: ["backpack", "bag"],
   volkswagen: ["vw"],
   vw: ["volkswagen"],
-  badge: ["emblem", "logo", "insignia"],
-  emblem: ["badge", "logo", "insignia"],
-  logo: ["badge", "emblem", "insignia"],
-  insignia: ["badge", "emblem", "logo"],
+  badge: ["emblem", "logo", "insignia", "roundel"],
+  emblem: ["badge", "logo", "insignia", "roundel"],
+  logo: ["badge", "emblem", "insignia", "roundel"],
+  insignia: ["badge", "emblem", "logo", "roundel"],
+  roundel: ["badge", "emblem", "logo", "insignia"],
 };
 
 const NEGATION_WORDS = new Set(["avoid", "except", "minus", "no", "not", "without"]);
@@ -109,8 +110,10 @@ export function safeFleetVehicleLabel(input: {
   const brand = input.brandName || extractFleetVehicleBrand(input.fallbackName);
   const modelIsSupported = input.subjectType === "vehicle"
     && input.modelName.trim()
-    && (input.modelConfidence ?? 0) >= 0.88
-    && ["readable_badge", "distinctive_body"].includes(input.modelEvidence);
+    && (input.modelConfidence ?? 0) >= 0.92
+    // A make emblem is not model evidence. Only accept an explicitly readable
+    // model-specific badge or a distinctive model supported by the full body.
+    && ["readable_model_badge", "distinctive_full_body"].includes(input.modelEvidence);
   if (modelIsSupported) return `${brand ? `${brand} ` : ""}${input.modelName.trim()}`;
   if (brand || input.subjectType === "vehicle" || /\b(?:car|truck|van|sedan|coupe|suv|vehicle|hatchback|pickup)\b/i.test(input.fallbackName)) {
     return `${brand || "Vehicle"} · model unconfirmed`;
@@ -157,6 +160,23 @@ function queryTerms(question: string): { positive: string[]; negative: string[] 
 
 export function fleetImageQueryTermCount(question: string): number {
   return queryTerms(question).positive.length;
+}
+
+/** Badge/emblem searches only return records explicitly describing a tight badge detail. */
+export function isFleetBadgeCloseupQuery(question: string): boolean {
+  return queryTerms(question).positive.some((term) => ["badge", "emblem", "logo", "insignia", "roundel"].includes(term));
+}
+
+export function filterFleetBadgeCloseupHits(hits: FleetImageSearchHit[]): FleetImageSearchHit[] {
+  const closeupCue = /\b(?:close[ -]?up|macro|tight crop|cropped detail|badge[- ]only|emblem[- ]only|isolated badge|isolated emblem|detail shot)\b/i;
+  const fullVehicleCue = /\b(?:full[ -]?(?:body|car|vehicle)|entire (?:car|vehicle)|wide shot|side profile|three[ -]?quarter view|parked (?:car|vehicle)|whole (?:car|vehicle))\b/i;
+  return hits.filter(({ record }) => {
+    const subject = `${record.vehicleName} ${record.description} ${record.designNotes}`;
+    const positiveSubject = subject.replace(/\b(?:no|not|without)\s+(?:the\s+)?full[ -]?(?:body|car|vehicle)\b/gi, "");
+    return closeupCue.test(positiveSubject)
+      && /\b(?:badge|emblem|logo|insignia|roundel)\b/i.test(positiveSubject)
+      && !fullVehicleCue.test(positiveSubject);
+  });
 }
 
 /** Brand, model-code, and trim terms are required even in a possible-match result. */

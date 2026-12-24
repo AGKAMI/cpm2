@@ -8,6 +8,7 @@ import {
   fleetLedgerAccountContext,
   fleetVehicleSearchContext,
   importLegacyFleetImageAnalyses,
+  FLEET_IMAGE_ANALYSIS_VERSION,
 } from "@/lib/fleet-image-analysis";
 import { rateLimited } from "@/lib/auth";
 
@@ -29,7 +30,7 @@ export async function GET(request: Request) {
       sql: `SELECT
               SUM(CASE WHEN t.status = 'analyzed' THEN 1 ELSE 0 END) AS analyzed,
               SUM(CASE WHEN i.id IS NOT NULL AND (t.status IS NULL OR t.status IN ('pending', 'processing')) THEN 1 ELSE 0 END) AS pending,
-              SUM(CASE WHEN t.status = 'analyzed' AND t.analysis_version < 3 THEN 1 ELSE 0 END) AS refreshing,
+              SUM(CASE WHEN t.status = 'analyzed' AND t.analysis_version < ${FLEET_IMAGE_ANALYSIS_VERSION} THEN 1 ELSE 0 END) AS refreshing,
               SUM(CASE WHEN t.status = 'failed' THEN 1 ELSE 0 END) AS failed,
               COUNT(i.id) AS total
             FROM accounts a
@@ -124,7 +125,7 @@ export async function POST(request: Request) {
       sql: `SELECT COUNT(i.id) AS total,
               SUM(CASE WHEN t.status = 'analyzed' THEN 1 ELSE 0 END) AS analyzed,
               SUM(CASE WHEN i.id IS NOT NULL AND (t.status IS NULL OR t.status IN ('pending', 'processing')) THEN 1 ELSE 0 END) AS pending,
-              SUM(CASE WHEN t.status = 'analyzed' AND t.analysis_version < 3 THEN 1 ELSE 0 END) AS refreshing,
+              SUM(CASE WHEN t.status = 'analyzed' AND t.analysis_version < ${FLEET_IMAGE_ANALYSIS_VERSION} THEN 1 ELSE 0 END) AS refreshing,
               SUM(CASE WHEN t.status = 'failed' THEN 1 ELSE 0 END) AS failed
             FROM accounts a
             LEFT JOIN fleet_account_images i ON i.account_id = a.id

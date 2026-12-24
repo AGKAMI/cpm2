@@ -14,6 +14,7 @@ import { api } from "@/lib/client";
 import { carByCode } from "@/lib/car-catalog";
 import { GAME_LABELS, formatNumber, type GameType } from "@/lib/constants";
 import type { CarOwners } from "@/lib/types";
+import { AnalyzeImagesModal } from "@/components/AnalyzeImagesModal";
 
 function matchesFilter(
   account: { cash: number; coins: number; cars: number; capacity: number; slots: number },
@@ -50,6 +51,7 @@ export function GameRegister({ game }: { game: GameType }) {
 
   const [selected, setSelected] = useState<number[]>([]);
   const [carPickerOpen, setCarPickerOpen] = useState(false);
+  const [analyzeOpen, setAnalyzeOpen] = useState(false);
 
   const query = params.get("q") ?? "";
   const filter = (params.get("filter") as FleetFilter) ?? "all";
@@ -127,6 +129,21 @@ export function GameRegister({ game }: { game: GameType }) {
       cancelled = true;
     };
   }, [carParam, carValid, carParamCode, game]);
+
+  // Automatic catch-up: every visit nudges a couple of Gemini batches through
+  // any account images that are not in the vehicle log yet (images that
+  // predate the feature, plus any upload whose background analysis was
+  // interrupted). Fire-and-forget — the register never blocks on it and a
+  // failure is silent; the log fills in over repeated visits.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const timer = window.setTimeout(() => {
+      void api.fleetAnalyze({ maxBatches: 2 }).catch(() => {
+        /* automatic catch-up must never surface an error to the user */
+      });
+    }, 1500);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   /** A cached answer applies only while the URL still names the same car. */
   const carFilter = loaded?.param === carParam ? loaded.result : null;
@@ -251,8 +268,8 @@ export function GameRegister({ game }: { game: GameType }) {
             <circle cx="17" cy="17.5" r="1.6" />
           </svg>
           Filter by car
-        </Button>
-        {carFilter ? (
+                  </Button>
+                  {carFilter ? (
           <span className="flex flex-wrap items-center gap-2 rounded-full border border-racing bg-racing px-3 py-1.5">
             <span className="num text-[11px] text-racing">
               #{carFilter.carCode} {carFilter.carName}
@@ -261,14 +278,28 @@ export function GameRegister({ game }: { game: GameType }) {
               {carFilter.owners.length} account{carFilter.owners.length === 1 ? "" : "s"}
             </span>
             <Button variant="ghost" size="sm" onClick={() => patchParams({ car: null })}>
-              clear ✕
+              clear
             </Button>
           </span>
-        ) : null}
-        {carError ? (
+                  ) : null}
+                  {carError ? (
           <span className="num text-[11px] text-oxblood">{carError}</span>
-        ) : null}
-      </div>
+                  ) : null}
+
+                  {/* FLEET LEDGER vehicle features */}
+                  <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setAnalyzeOpen(true)}
+                            aria-label={`Analyze ${label} account images with Gemini`}
+                                    >
+                            Analyze images
+                                    </Button>
+                                  </div>
+
+                {analyzeOpen && (
+                  <AnalyzeImagesModal open={analyzeOpen} onClose={() => setAnalyzeOpen(false)} game={game} />
+                )}
 
       {selected.length > 0 ? (
         <div className="flex flex-wrap items-center gap-3 rounded-[16px] border border-racing bg-racing px-4 py-2.5">
@@ -391,6 +422,7 @@ export function GameRegister({ game }: { game: GameType }) {
         />
       ) : null}
     </div>
+
   );
 }
 

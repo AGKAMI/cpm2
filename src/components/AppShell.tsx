@@ -396,11 +396,17 @@ export function AppShell({ children }: { children: ReactNode }) {
         )}
 
         <main
-          id="main"
-          className="relative mx-auto max-w-[1440px] scroll-mt-20 px-4 py-6 sm:px-6 sm:py-8 bg-background pb-28 sm:pb-24"
-        >
-          {children}
-        </main>
+                  id="main"
+                  className="relative mx-auto max-w-[1440px] scroll-mt-20 px-4 py-6 sm:px-6 sm:py-8 bg-background pb-28 sm:pb-24"
+                >
+                  {children}
+                </main>
+
+                {/* The fleet register renders its own in-page "Ask" button, so the
+                                    global FAB stands down there and avoids doubling up. */}
+                                {pathname === "/" || pathname.startsWith("/store") || pathname.startsWith("/legal") ? null : (
+                                  <FleetVehicleFinder />
+                                )}
 
         <footer className="relative mx-auto max-w-[1440px] px-4 pb-12 pt-4 sm:px-6 sm:pb-16">
           <div className="border-t border-border mb-4" />
@@ -548,8 +554,6 @@ export function AppShell({ children }: { children: ReactNode }) {
             ))}
           </dl>
         </Modal>
-
-        {(pathname.startsWith("/fleet") || pathname.startsWith("/accounts")) && <FleetVehicleFinder />}
       </div>
       </ShellContext.Provider>
     </FleetProvider>

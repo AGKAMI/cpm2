@@ -10,7 +10,8 @@ export const dynamic = "force-dynamic";
  * GET /api/cars?q=supra          -> name substring matches
  * GET /api/cars?q=49             -> code prefix matches
  * GET /api/cars?game=cpm1        -> restrict to one game
- * GET /api/cars                  -> first 30 across both games
+ * GET /api/cars?game=cpm1&all=1  -> full catalog for a model picker
+ * GET /api/cars                  -> first 50 across both games
  *
  * `game` is a real discriminator, not a cosmetic filter: code 13 is a 2007
  * Peugeot 308 in CPM1 and a HONDA CIVIC in CPM2, so an unfiltered numeric
@@ -30,7 +31,11 @@ export async function GET(request: Request) {
       game = requested as GameType;
     }
 
-    const cars = searchCars(q, 50, game);
+    const includeAll = url.searchParams.get("all") === "1";
+    if (includeAll && !game) {
+      throw new ApiError(400, "game_required", "Choose CPM1 or CPM2 to load a full catalog.");
+    }
+    const cars = includeAll && game ? carsForGame(game) : searchCars(q, 50, game);
     const total = game ? carsForGame(game).length : CAR_CATALOG.length;
     return ok({ query: q, game: game ?? null, total, cars });
   } catch (err) {

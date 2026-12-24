@@ -12,6 +12,7 @@
 import { fail, ok } from "@/lib/route";
 import { constantTimeEquals } from "@/lib/auth";
 import { processJobs, sweepExpiredReservations } from "@/lib/store/jobs";
+import { analyzeFleetImageBatch } from "@/lib/fleet-image-analysis";
 
 export const dynamic = "force-dynamic";
 
@@ -31,7 +32,8 @@ async function run(request: Request) {
 
     const sweep = await sweepExpiredReservations();
     const jobs = await processJobs();
-    return ok({ ...sweep, ...jobs });
+    const fleetImages = await analyzeFleetImageBatch(2);
+    return ok({ ...sweep, ...jobs, fleetImages });
   } catch (err) {
     return fail(err);
   }

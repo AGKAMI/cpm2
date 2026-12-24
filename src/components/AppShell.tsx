@@ -15,7 +15,7 @@ import { ExportConfirmModal, SlotPurchaseConfirmModal } from "@/components/Confi
 import { ImportModal } from "@/components/ImportModal";
 import { FleetProvider, useFleet } from "@/components/FleetProvider";
 import { ThemeMenu } from "@/components/ThemeMenu";
-import { FleetChatFab } from "@/components/FleetChatFab";
+import { FleetVehicleFinder } from "@/components/FleetVehicleFinder";
 import { cn } from "@/lib/utils";
 
 export type ConfirmOptions = {
@@ -404,8 +404,8 @@ export function AppShell({ children }: { children: ReactNode }) {
 
                 {/* The fleet register renders its own in-page "Ask" button, so the
                                     global FAB stands down there and avoids doubling up. */}
-                                {pathname === "/" || pathname.startsWith("/store") || pathname.startsWith("/legal") || pathname.startsWith("/fleet") ? null : (
-                                  <FleetChatFab />
+                                {pathname === "/" || pathname.startsWith("/store") || pathname.startsWith("/legal") ? null : (
+                                  <FleetVehicleFinder />
                                 )}
 
         <footer className="relative mx-auto max-w-[1440px] px-4 pb-12 pt-4 sm:px-6 sm:pb-16">

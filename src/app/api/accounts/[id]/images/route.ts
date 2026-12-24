@@ -13,7 +13,7 @@ import {
   listAccountImages,
 } from "@/lib/service-turso";
 import { fleetUploadsMaxBytes, saveFleetUploads } from "@/lib/fleet-uploads";
-import { analyzeUserImages } from "@/lib/fleet-image-analysis";
+import { analyzeFleetImageBatch, queueFleetImageAnalysis } from "@/lib/fleet-image-analysis";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -110,18 +110,24 @@ export async function POST(
     );
 
     const inserted = await addAccountImages(accountId, imageUrls, userId);
-
-    // Gemini names + describes the new images in the background (the quick-chat
-    // feature's data source). Never blocks the upload response; analysis is
-    // idempotent and re-runnable from the backfill script if it fails.
-    if (userId) {
-      after(() => {
-        void analyzeUserImages(userId, 1).catch(() => {
-          /* analysis failure must never fail the upload */
-        });
+    // Analysis is asynchronous via the scheduled worker. A queue-write hiccup
+    // must not turn a successful image upload into a failed upload; the worker
+    // also backfills any image missing a queue row.
+    try {
+      await queueFleetImageAnalysis(inserted.map((image) => ({ id: image.id, accountId })));
+      // Next's after() is backed by the platform's post-response lifetime on
+      // Vercel. Process a small slice now; the authenticated cron worker drains
+      // the rest and backfills older galleries.
+      after(async () => {
+        try {
+          await analyzeFleetImageBatch(Math.min(inserted.length, 2));
+        } catch (error) {
+          console.error("[fleet-image-analysis] background pass failed", error);
+        }
       });
+    } catch (error) {
+      console.error("[fleet-image-analysis] unable to queue uploaded images", error);
     }
-
     return ok({ images: inserted }, 201);
   } catch (err) {
     return fail(err);

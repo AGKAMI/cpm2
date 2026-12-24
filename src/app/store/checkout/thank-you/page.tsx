@@ -15,7 +15,7 @@ export const metadata: Metadata = {
     url: "/store/checkout/thank-you",
     images: [
       {
-        url: "/og-image.svg",
+        url: "/og-image.png",
         width: 1200,
         height: 630,
         alt: "Thank You - VANTA GARAGE",
@@ -26,7 +26,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Thank You - VANTA GARAGE",
     description: "Your CPM2 vehicle order has been confirmed.",
-    images: ["/og-image.svg"],
+    images: ["/og-image.png"],
   },
 };
 

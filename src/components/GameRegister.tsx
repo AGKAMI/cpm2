@@ -15,7 +15,6 @@ import { carByCode } from "@/lib/car-catalog";
 import { GAME_LABELS, formatNumber, type GameType } from "@/lib/constants";
 import type { CarOwners } from "@/lib/types";
 import { AnalyzeImagesModal } from "@/components/AnalyzeImagesModal";
-import { VehicleChatModal } from "@/components/VehicleChatModal";
 
 function matchesFilter(
   account: { cash: number; coins: number; cars: number; capacity: number; slots: number },
@@ -53,7 +52,6 @@ export function GameRegister({ game }: { game: GameType }) {
   const [selected, setSelected] = useState<number[]>([]);
   const [carPickerOpen, setCarPickerOpen] = useState(false);
   const [analyzeOpen, setAnalyzeOpen] = useState(false);
-  const [chatOpen, setChatOpen] = useState(false);
 
   const query = params.get("q") ?? "";
   const filter = (params.get("filter") as FleetFilter) ?? "all";
@@ -302,9 +300,6 @@ export function GameRegister({ game }: { game: GameType }) {
                 {analyzeOpen && (
                   <AnalyzeImagesModal open={analyzeOpen} onClose={() => setAnalyzeOpen(false)} game={game} />
                 )}
-                {chatOpen && (
-                  <VehicleChatModal open={chatOpen} onClose={() => setChatOpen(false)} game={game} />
-                )}
 
       {selected.length > 0 ? (
         <div className="flex flex-wrap items-center gap-3 rounded-[16px] border border-racing bg-racing px-4 py-2.5">
@@ -426,18 +421,6 @@ export function GameRegister({ game }: { game: GameType }) {
           onSelect={(code) => patchParams({ car: String(code) })}
         />
       ) : null}
-      {/* Floating quick-chat: always one tap away on every fleet screen. */}
-      <button
-        type="button"
-        onClick={() => setChatOpen(true)}
-        aria-label="Vehicle chat — ask which account holds which vehicle"
-        className="fixed bottom-20 right-4 z-40 flex h-12 items-center gap-2 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-lg transition-transform duration-160 ease-out hover:scale-105 active:scale-[var(--scale-medium)] sm:bottom-24"
-      >
-        <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-          <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-        Ask
-      </button>
     </div>
 
   );

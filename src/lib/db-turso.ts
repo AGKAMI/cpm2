@@ -199,6 +199,32 @@ CREATE TABLE IF NOT EXISTS fleet_account_images (
 
 CREATE INDEX IF NOT EXISTS idx_fleet_account_images_account ON fleet_account_images (account_id);
 
+CREATE TABLE IF NOT EXISTS fleet_image_analysis (
+  image_id     INTEGER PRIMARY KEY,
+  account_id   INTEGER NOT NULL,
+  status       TEXT    NOT NULL DEFAULT 'pending',
+  vehicle_name TEXT    NOT NULL DEFAULT '',
+  brand_name   TEXT    NOT NULL DEFAULT '',
+  model_name   TEXT    NOT NULL DEFAULT '',
+  model_confidence REAL,
+  model_evidence TEXT   NOT NULL DEFAULT '',
+  subject_type TEXT    NOT NULL DEFAULT '',
+  selected_vehicle_code INTEGER,
+  selected_vehicle_game TEXT,
+  description  TEXT    NOT NULL DEFAULT '',
+  design_notes TEXT    NOT NULL DEFAULT '',
+  confidence   REAL,
+  analysis_version INTEGER NOT NULL DEFAULT 0,
+  analyzed_at  TEXT,
+  error        TEXT    NOT NULL DEFAULT '',
+  FOREIGN KEY (image_id) REFERENCES fleet_account_images(id) ON DELETE CASCADE,
+  FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE,
+  CHECK (status IN ('pending', 'processing', 'analyzed', 'failed'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_fleet_image_analysis_status ON fleet_image_analysis (status, analyzed_at);
+CREATE INDEX IF NOT EXISTS idx_fleet_image_analysis_account ON fleet_image_analysis (account_id);
+
 CREATE TABLE IF NOT EXISTS fleet_uploads (
   filename     TEXT    PRIMARY KEY,
   data_base64  TEXT    NOT NULL,
@@ -393,6 +419,30 @@ export async function createTursoClient(): Promise<TursoHttpClient> {
     } catch {
       // Probe failure means the table didn't exist yet — SCHEMA above created it
       // with user_id included, so nothing to migrate.
+    }
+
+    // Add structured make/model evidence and user-selected catalog mappings to
+    // existing galleries. Older model labels remain unconfirmed until refreshed.
+    try {
+      const analysisColumns = await client.execute({ sql: `PRAGMA table_info(fleet_image_analysis)`, args: [] });
+      const existing = new Set(analysisColumns.rows.map((row) => String(row.name)));
+      const migrations: Array<[string, string]> = [
+        ["analysis_version", "INTEGER NOT NULL DEFAULT 0"],
+        ["brand_name", "TEXT NOT NULL DEFAULT ''"],
+        ["model_name", "TEXT NOT NULL DEFAULT ''"],
+        ["model_confidence", "REAL"],
+        ["model_evidence", "TEXT NOT NULL DEFAULT ''"],
+        ["subject_type", "TEXT NOT NULL DEFAULT ''"],
+        ["selected_vehicle_code", "INTEGER"],
+        ["selected_vehicle_game", "TEXT"],
+      ];
+      for (const [name, definition] of migrations) {
+        if (!existing.has(name)) {
+          await client.execute({ sql: `ALTER TABLE fleet_image_analysis ADD COLUMN ${name} ${definition}`, args: [] });
+        }
+      }
+    } catch {
+      // The idempotent schema above creates this table for new databases.
     }
 
     return client;

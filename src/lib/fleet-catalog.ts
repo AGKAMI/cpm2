@@ -28,7 +28,7 @@
  *   4. multi-car garage shots — hero car only; the description flags extras.
  */
 
-import { getFleetDb } from "@/lib/db-turso";
+import { getFleetDb } from "./db-turso.ts";
 
 const CATALOG_DDL = `
 CREATE TABLE IF NOT EXISTS fleet_catalog (

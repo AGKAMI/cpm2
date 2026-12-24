@@ -13,6 +13,7 @@ const ASSETS = [
   "/store/support",
   "/store/checkout/thank-you",
   "/og-image.svg",
+  "/og-image.png",
     "/kami-lockup-gold.png",
 ];
 

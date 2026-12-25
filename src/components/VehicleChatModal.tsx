@@ -115,9 +115,13 @@ function TypingDots() {
 function FleetAvatar() {
   return (
     <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
-      <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor" aria-hidden="true">
-        <path d="M12 2l1.9 5.8L20 9.7l-5 3.6 1.8 5.7L12 16l-4.8 3 .8-5.7-4-3.6 5.1-1.9L12 2z" />
-      </svg>
+      <img
+        src="/gemini-2025.svg"
+        alt="Gemini"
+        className="h-4 w-4 shrink-0"
+        aria-hidden="true"
+        decoding="async"
+      />
     </div>
   );
 }

@@ -51,6 +51,9 @@ const ANALYSIS_COLUMNS: Array<{ name: string; ddl: string }> = [
   { name: "livery", ddl: "ALTER TABLE fleet_image_analyses ADD COLUMN livery TEXT NOT NULL DEFAULT ''" },
   { name: "hd_badge", ddl: "ALTER TABLE fleet_image_analyses ADD COLUMN hd_badge TEXT NOT NULL DEFAULT ''" },
   { name: "stance", ddl: "ALTER TABLE fleet_image_analyses ADD COLUMN stance TEXT NOT NULL DEFAULT ''" },
+  // Dual-model cross-check (nemotron primary, Gemini second opinion on risky rows)
+  { name: "cross_check", ddl: "ALTER TABLE fleet_image_analyses ADD COLUMN cross_check TEXT NOT NULL DEFAULT ''" },
+  { name: "second_opinion_json", ddl: "ALTER TABLE fleet_image_analyses ADD COLUMN second_opinion_json TEXT NOT NULL DEFAULT ''" },
   // Inline review: KAMI confirms or flips a Gemini judgement per image.
   { name: "reviewed", ddl: "ALTER TABLE fleet_image_analyses ADD COLUMN reviewed INTEGER NOT NULL DEFAULT 0" },
   { name: "reviewed_at", ddl: "ALTER TABLE fleet_image_analyses ADD COLUMN reviewed_at TEXT NOT NULL DEFAULT ''" },
@@ -124,7 +127,7 @@ const COLOUR_SYNONYMS: Array<[string, string[]]> = [
   ["PURPLE", ["purple", "violet", "lavender", "plum", "lilac"]],
   ["PINK", ["pink", "rose", "magenta", "hot pink", "salmon"]],
   ["SILVER", ["silver", "chrome silver", "metallic silver"]],
-  ["GOLD", ["gold", "champagne", "bronze", "copper"]],
+  ["GOLD", ["gold", "champagne", "bronze", "copper", "beige", "tan", "khaki", "desert"]],
   ["CHROME", ["chrome", "chromed", "mirror finish"]],
 ];
 
@@ -225,21 +228,30 @@ export async function linkVehicle(db: FleetDb, input: LinkInput): Promise<LinkRe
   if (!brand) return null;
   const body = normalizeBody(input.bodyType ?? "");
 
-  // 1. exact model row (brand + full model + body)
+  // 1. same model row (brand + model; body must NOT split one model into two
+  //    catalog rows — vision reads COUPE on one image and UNKNOWN on another)
   const exact = await db.execute({
-    sql: `SELECT id, canonical_name FROM fleet_catalog WHERE brand = ?1 AND model = ?2 AND body_type = ?3 LIMIT 1`,
-    args: [brand, model, body],
+    sql: `SELECT id, canonical_name, body_type FROM fleet_catalog WHERE brand = ?1 AND model = ?2 ORDER BY id LIMIT 1`,
+    args: [brand, model],
   });
   if (exact.rows.length > 0) {
-    return { catalogId: Number(exact.rows[0].id), canonicalName: String(exact.rows[0].canonical_name), brand, model, bodyType: body, created: false };
+    const row = exact.rows[0] as Record<string, unknown>;
+    const settledBody = String(row.body_type ?? "");
+    if (body && body !== "UNKNOWN" && (settledBody === "" || settledBody === "UNKNOWN")) {
+      await db.execute({
+        sql: `UPDATE fleet_catalog SET body_type = ?1 WHERE id = ?2`,
+        args: [body, Number(row.id)],
+      }).catch(() => {});
+    }
+    return { catalogId: Number(row.id), canonicalName: String(row.canonical_name), brand, model, bodyType: settledBody || body, created: false };
   }
 
-  // 2. alias index — raw name (or the same minus body) already seen before
+  // 2. alias index — same raw spelling already recorded for this brand
   const alias = await db.execute({
     sql: `SELECT id, canonical_name, brand, model, body_type FROM fleet_catalog
           WHERE (aliases_json LIKE ?1 OR canonical_name = ?2)
-            AND brand = ?3 AND body_type = ?4 LIMIT 1`,
-    args: [`%"${raw.toLowerCase()}"%`, raw, brand, body],
+            AND brand = ?3 LIMIT 1`,
+    args: [`%"${raw.toLowerCase()}"%`, raw, brand],
   });
   if (alias.rows.length > 0) {
     return {
@@ -310,8 +322,8 @@ export async function linkVehicle(db: FleetDb, input: LinkInput): Promise<LinkRe
     args: [brand, model, body, canonical, JSON.stringify([raw.toLowerCase()])],
   });
   const row = await db.execute({
-    sql: `SELECT id FROM fleet_catalog WHERE brand = ?1 AND model = ?2 AND body_type = ?3 LIMIT 1`,
-    args: [brand, model, body],
+    sql: `SELECT id FROM fleet_catalog WHERE brand = ?1 AND model = ?2 ORDER BY id LIMIT 1`,
+    args: [brand, model],
   });
   const catalogId = Number(row.rows[0]?.id ?? 0);
   return { catalogId, canonicalName: canonical, brand, model, bodyType: body, created: true };

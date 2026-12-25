@@ -29,20 +29,13 @@ export function FleetChatFab() {
         title="Ask the fleet — which account has that car?"
         className="fixed bottom-20 right-4 z-40 flex h-14 items-center gap-2 rounded-full border border-border bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-lg transition-transform duration-200 hover:scale-105 active:scale-95 sm:bottom-24 sm:right-6"
       >
-        <svg
-          viewBox="0 0 24 24"
+        <img
+          src="/gemini-2025.svg"
+          alt="Gemini"
           className="h-5 w-5 shrink-0"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
           aria-hidden="true"
-        >
-          <path
-            d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
+          decoding="async"
+        />
         Ask fleet
       </button>
 

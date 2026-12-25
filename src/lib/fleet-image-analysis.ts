@@ -21,6 +21,13 @@ import {
 
 export const FLEET_IMAGE_ANALYSIS_VERSION = 3;
 
+import { getFleetUpload } from "@/lib/fleet-uploads";
+import { getFleetDb } from "@/lib/db-turso";
+import { ensureCatalogSchema, writeStructuredAnalysis, linkVehicle, normalizeName, normalizeHdBadge, type LinkResult } from "@/lib/fleet-catalog";
+import { describeImageWithNvidia, nvidiaVisionKey, type NvidiaVisionResult } from "@/lib/fleet-vision-nvidia";
+import { describeImageWithGemini, geminiVisionKey, type GeminiVisionResult } from "@/lib/fleet-vision-gemini";
+import { needsSecondOpinion, compareReads, buildSecondOpinion } from "@/lib/fleet-crosscheck";
+
 const GEMINI_ENDPOINT =
   "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent";
 
@@ -734,11 +741,12 @@ export async function analyzeImageBatch(
     return { analyzed: 0, failed: images.length, errors: ["GEMINI_API_KEY not configured"] };
   }
 
-  const parts: GeminiPart[] = [{ text: PROMPT }];
   const usable: { image: UnanalyzedImage; base64: string }[] = [];
   const mimes: string[] = [];
   const errors: string[] = [];
   const db = await getFleetDb();
+
+  const parts: GeminiPart[] = [{ text: PROMPT }];
 
   for (const image of images) {
     let upload = await getFleetUpload(image.filename);
@@ -766,6 +774,111 @@ export async function analyzeImageBatch(
 
   if (usable.length === 0) {
     return { analyzed: 0, failed: images.length, errors };
+  }
+
+  // DUAL-MODEL PATH (KAMI 2026-12-17): nemotron classifies every upload — it
+  // labeled the whole 1,054-image backlog, so it is the reference dialect.
+  // Gemini takes two jobs: FAILOVER when NVIDIA errors or rate-limits, and
+  // SECOND OPINION on risky rows (new catalog models, named liveries, HD-badge
+  // calls, UNKNOWNs — see fleet-crosscheck.ts). On disagreement the nemotron
+  // read stays canonical, Gemini's read is stored, and the row is flagged
+  // cross_check='conflict' for the inline review queue.
+  if (nvidiaVisionKey()) {
+    await ensureTable(db);
+    let analyzed = 0;
+    let failed = 0;
+    for (let i = 0; i < usable.length; i++) {
+      const { image, base64 } = usable[i];
+      const mime = mimes[i] ?? "image/jpeg";
+      const writeError = async (message: string): Promise<void> => {
+        errors.push(`image ${image.imageId}: ${message}`);
+        await db.execute({
+          sql: `INSERT INTO fleet_image_analyses (image_id, account_id, user_id, status, error)
+                VALUES (?1, ?2, ?3, 'error', ?4)
+                ON CONFLICT(image_id) DO UPDATE SET status = 'error', error = excluded.error`,
+          args: [image.imageId, image.accountId, image.userId, message.slice(0, 200)],
+        }).catch(() => {});
+      };
+
+      let r: NvidiaVisionResult | null = null;
+      let source: "nemotron" | "gemini" = "nemotron";
+      try {
+        r = await describeImageWithNvidia(base64, mime);
+      } catch (nvidiaErr) {
+        const nvidiaMsg = (nvidiaErr as Error).message.slice(0, 120);
+        // FAILOVER: NVIDIA rate-limit / 5xx / timeout -> Gemini reads it now.
+        if (geminiVisionKey()) {
+          try {
+            r = await describeImageWithGemini(base64, mime);
+            source = "gemini";
+          } catch (geminiErr) {
+            await writeError(`nemotron: ${nvidiaMsg} | gemini failover: ${(geminiErr as Error).message.slice(0, 120)}`);
+            failed++;
+            continue;
+          }
+        } else {
+          await writeError(`nemotron: ${nvidiaMsg}`);
+          failed++;
+          continue;
+        }
+      }
+
+      // Catalog link first — "new model" is one of the risk triggers.
+      const link: LinkResult | null = await linkVehicle(db, {
+        imageId: image.imageId,
+        vehicleName: r.vehicleName,
+        bodyType: r.bodyType,
+      }).catch(() => null);
+
+      // SECOND OPINION: only on risky rows (and never when the primary IS
+      // already Gemini — a failover read has no second model to disagree with).
+      let crossCheck = source === "gemini" ? "single-gemini" : "single";
+      let secondOpinionJson = "";
+      if (source === "nemotron" && geminiVisionKey() && needsSecondOpinion(r, link)) {
+        try {
+          const g: GeminiVisionResult = await describeImageWithGemini(base64, mime);
+          const comparison = compareReads(r, g);
+          crossCheck = comparison.agree ? "agree" : "conflict";
+          // Store BOTH sides on conflict so review sees the disagreement.
+          secondOpinionJson = buildSecondOpinion(g, comparison, new Date().toISOString());
+          if (!comparison.agree) {
+            errors.push(`image ${image.imageId}: cross-check conflict (${comparison.reasons.join("; ")}) — nemotron read kept, queued for review`);
+          }
+        } catch {
+          // A failing second opinion must never block the primary write.
+        }
+      }
+
+      await db.execute({
+        sql: `INSERT INTO fleet_image_analyses
+                (image_id, account_id, user_id, vehicle_name, description, status)
+              VALUES (?1, ?2, ?3, ?4, ?5, 'done')
+              ON CONFLICT(image_id) DO UPDATE SET
+                vehicle_name = excluded.vehicle_name,
+                description = excluded.description,
+                status = 'done',
+                error = '',
+                analyzed_at = datetime('now')`,
+        args: [image.imageId, image.accountId, image.userId, r.vehicleName, r.description],
+      });
+      await writeStructuredAnalysis(db, image.imageId, {
+        brand: r.brand,
+        bodyType: r.bodyType,
+        colour: r.colour,
+        livery: r.livery,
+        hdBadge: r.hdBadge,
+        stance: r.stance,
+        vehicleName: r.vehicleName,
+      }).catch(() => {});
+      if (crossCheck !== "single" || secondOpinionJson) {
+        await db.execute({
+          sql: `UPDATE fleet_image_analyses SET cross_check = ?1, second_opinion_json = ?2 WHERE image_id = ?3`,
+          args: [crossCheck, secondOpinionJson, image.imageId],
+        }).catch(() => {});
+      }
+      analyzed++;
+    }
+    return { analyzed, failed, errors };
   }
 
   usable.forEach(({ base64 }, i) => {

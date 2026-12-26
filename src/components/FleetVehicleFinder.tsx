@@ -305,9 +305,15 @@ export function FleetVehicleFinder() {
     return () => window.clearInterval(timer);
   }, [busy]);
 
+  const prevMessageCount = useRef(messages.length);
   useEffect(() => {
-    if (open) scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
-  }, [messages, busy, open]);
+    if (!open) return;
+    // Only follow new messages. Picker edits rewrite a message in place (same
+    // length) and must NOT yank the viewport back to the bottom.
+    const grew = messages.length > prevMessageCount.current;
+    prevMessageCount.current = messages.length;
+    if (grew) scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
+  }, [messages, open]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

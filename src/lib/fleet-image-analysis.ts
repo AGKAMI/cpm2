@@ -21,7 +21,6 @@ import {
 
 export const FLEET_IMAGE_ANALYSIS_VERSION = 3;
 
-import { getFleetUpload } from "@/lib/fleet-uploads";
 import { getFleetDb } from "@/lib/db-turso";
 import { ensureCatalogSchema, writeStructuredAnalysis, linkVehicle, normalizeName, normalizeHdBadge, type LinkResult } from "@/lib/fleet-catalog";
 import { describeImageWithNvidia, nvidiaVisionKey, type NvidiaVisionResult } from "@/lib/fleet-vision-nvidia";
@@ -306,6 +305,21 @@ export type FleetVehicleMatch = {
 };
 
 /** Restrict visual-search context to every image in the authenticated owner's accounts. */
+function removePhrase(text: string, phrase: string): string {
+  const trimmed = phrase.trim();
+  if (!trimmed) return text;
+  const pattern = trimmed.split(/\s+/).map(escapeRegExp).join("[\\s-]+");
+  return text.replace(new RegExp(`\\b${pattern}\\b`, "ig"), " ");
+}
+
+function tidySearchText(text: string): string {
+  return text
+    .replace(/\s{2,}/g, " ")
+    .replace(/\s+([,.;:])/g, "$1")
+    .replace(/([,;:])\s*([,;:])/g, "$1")
+    .trim();
+}
+
 export async function fleetVehicleSearchContext(userId: number): Promise<FleetVehicleMatch[]> {
   await importLegacyFleetImageAnalyses(userId);
   const db = await getTursoDb();
@@ -339,6 +353,32 @@ export async function fleetVehicleSearchContext(userId: number): Promise<FleetVe
     const safeDesignNotes = analysisVersion >= 3
       ? safeFleetImageDescription({ description: designNotes, brandName, fallbackName: vehicleName, modelName, modelConfidence, modelEvidence, subjectType, selectedModel: selectedVehicle?.name })
       : "";
+    // When the user re-labelled the photo to a different model than the AI guessed,
+    // the stale model/brand wording still sits in the description and makes the photo
+    // resurface under the OLD model in search. Strip those tokens from the search
+    // corpus so it matches under the selected model only. (Option a.)
+    const selectedName = selectedVehicle?.name ?? "";
+    const selectedLower = selectedName.trim().toLowerCase();
+    const brandLower = brandName.trim().toLowerCase();
+    const sameBrandAsSelection = Boolean(brandLower) && selectedLower.startsWith(brandLower);
+    const modelDiffers = Boolean(modelName.trim())
+      && selectedName.trim() !== modelName.trim()
+      && !selectedName.trim().startsWith(modelName.trim());
+    const relabeled = Boolean(selectedVehicle)
+      && (modelDiffers || (!modelName.trim() && Boolean(brandLower) && !sameBrandAsSelection));
+    let searchDescription = safeDescription;
+    let searchNotes = safeDesignNotes;
+    if (relabeled) {
+      const stale: string[] = [];
+      if (modelDiffers) stale.push(modelName);
+      if (brandLower && !sameBrandAsSelection) stale.push(brandName);
+      for (const phrase of stale) {
+        searchDescription = removePhrase(searchDescription, phrase);
+        searchNotes = removePhrase(searchNotes, phrase);
+      }
+      searchDescription = tidySearchText(searchDescription);
+      searchNotes = tidySearchText(searchNotes);
+    }
     return {
       imageId: Number(row.image_id),
       accountId: Number(row.account_id),
@@ -352,9 +392,9 @@ export async function fleetVehicleSearchContext(userId: number): Promise<FleetVe
       subjectType,
       selectedVehicle: selectedVehicle ? { code: selectedVehicle.code, game: selectedVehicle.game, name: selectedVehicle.name } : null,
       analysisVersion,
-      displayDescription: analysisVersion >= 3 ? safeDescription : "This older photo description is being refreshed. The model is unconfirmed until the updated analysis is ready.",
-      description: safeDescription,
-      designNotes: safeDesignNotes,
+      displayDescription: analysisVersion >= 3 ? searchDescription : "This older photo description is being refreshed. The model is unconfirmed until the updated analysis is ready.",
+      description: searchDescription,
+      designNotes: searchNotes,
       confidence: row.confidence === null ? null : Number(row.confidence),
       imageUrl: fleetImageDisplayUrl(Number(row.account_id), String(row.image_url ?? "")),
     };
@@ -576,8 +616,6 @@ export async function askFleetLedgerQuestion(
   return { answer, imageIds, accountIds: [...accountIds].slice(0, 8) };
 }
 
-import { getFleetDb } from "./db-turso.ts";
-import { ensureCatalogSchema, writeStructuredAnalysis, normalizeName, normalizeHdBadge } from "./fleet-catalog.ts";
 
 /** Images per Gemini request (vision calls degrade past ~6 in one go). */
 export const BATCH_SIZE = 6;
